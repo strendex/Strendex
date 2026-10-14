@@ -25,7 +25,7 @@ export default function AboutPage() {
               <li>See your strength and endurance percentiles, tier, and athlete type.</li>
               <li>Understand the balance between the two sides of your profile.</li>
               <li>Export a shareable athlete card.</li>
-              <li>Go deeper with Athlete Review.</li>
+              <li>Go deeper with the Performance Blueprint.</li>
             </ul>
           </section>
   

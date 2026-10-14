@@ -51,7 +51,7 @@ export default function MethodologyPage() {
             <li>Athlete type</li>
             <li>Your strength and endurance balance, and what it means</li>
             <li>A shareable athlete card</li>
-            <li>Athlete Review, a deeper written breakdown of your result</li>
+            <li>The Performance Blueprint, a deeper breakdown of your result and what to train next</li>
           </ul>
         </section>
 

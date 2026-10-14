@@ -5,11 +5,11 @@
 
 import type { AthleteReviewReport, ReportLimiter } from "./types";
 
-export const REPORT_PROMPT_VERSION = "ar-v3";
+export const REPORT_PROMPT_VERSION = "ar-v4";
 
 // Canonical legal copy — always overwrites whatever the model wrote.
 export const CANONICAL_DISCLAIMER =
-  "Strendex Athlete Review provides informational training guidance and is not medical advice. Performance comparisons use the current Strendex reference baseline; see the methodology for details.";
+  "The Strendex Performance Blueprint provides informational training guidance and is not medical advice. Performance comparisons use the current Strendex reference baseline; see the methodology for details.";
 
 const str = { type: "string" } as const;
 const int = { type: "integer" } as const;

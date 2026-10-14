@@ -47,7 +47,7 @@ export default function Header() {
               here when rankings open. */}
           <nav className="hidden items-center gap-7 md:flex">
             <Link href="/athlete-review" className={`${NAV_LINK} inline-flex items-center gap-2`}>
-              Athlete Review
+              Performance Blueprint
               <span className="rounded border border-white/15 px-1.5 py-px text-[9px] font-medium uppercase tracking-[0.1em] text-white/50">
                 New
               </span>

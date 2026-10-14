@@ -1,13 +1,18 @@
 "use client";
 
-// Athlete Review invitation, shown directly under the key result tiles.
+// Performance Blueprint invitation, shown directly under the key result tiles
+// and above the full breakdown — the free result always comes first.
 // Builds the sessionStorage snapshot and routes into /athlete-review.
+//
+// The only invitation on the results page: no modal, no bottom sheet, nothing
+// that covers or delays the free result.
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { saveSnapshot } from "@/lib/athleteReview/snapshot";
 import { scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
-import { CTA_PREVIEW_ROWS, ctaTension } from "@/lib/athleteReview/entryCopy";
+import { ctaTension } from "@/lib/athleteReview/entryCopy";
+import { BLUEPRINT_PRICE_LINE } from "@/lib/athleteReview/pricing";
 import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
 
 export type AthleteReviewCTAProps = {
@@ -31,7 +36,7 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLElement | null>(null);
   const viewedRef = useRef(false);
-  const { variant, copy } = ctaTension(props);
+  const { variant, headline, copy } = ctaTension(props);
 
   useEffect(() => {
     if (viewedRef.current) return;
@@ -85,57 +90,33 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
     <section
       ref={cardRef}
       aria-labelledby="athlete-review-cta-heading"
-      className={`mt-5 rounded-2xl border bg-black/20 p-5 sm:p-6 ${
-        props.emphasized ? "border-white/25" : "border-white/10"
+      className={`mt-6 rounded-2xl border p-5 sm:p-6 ${
+        props.emphasized ? "border-white/25 bg-white/[0.04]" : "border-white/10 bg-white/[0.02]"
       }`}
     >
-      <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">
-        Athlete Review
+      <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/45">
+        Performance Blueprint
       </div>
+
       <h3
         id="athlete-review-cta-heading"
-        className="mt-3 text-lg font-semibold leading-snug text-white"
+        className="mt-3 text-[19px] font-semibold leading-snug tracking-[-0.01em] text-white"
       >
-        Your score shows where you stand. What would move it most?
+        {headline}
       </h3>
-      <p className="mt-2 text-sm leading-relaxed text-white/65">{copy}</p>
-
-      <ol
-        aria-label="What your Athlete Review covers"
-        className="mt-5 divide-y divide-white/[0.08] border-y border-white/[0.08]"
-      >
-        {CTA_PREVIEW_ROWS.map((row, i) => (
-          <li key={row.title} className="flex gap-4 py-3.5">
-            <span
-              aria-hidden="true"
-              className="w-5 shrink-0 pt-px text-[11px] font-medium tabular-nums text-white/35"
-            >
-              {String(i + 1).padStart(2, "0")}
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-white">{row.title}</div>
-              <div className="mt-0.5 text-xs leading-relaxed text-white/50">
-                {row.detail}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <p className="mt-4 text-xs leading-relaxed text-white/50">
-        Your lifts, run, score and profile are already loaded. Add your training,
-        goals and recovery.
-      </p>
+      <p className="mt-2 text-sm leading-relaxed text-white/60">{copy}</p>
 
       <button
         type="button"
         onClick={handleClick}
-        className="mt-4 w-full rounded-2xl bg-[#DFFF00] px-4 py-3.5 text-sm font-semibold text-black transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]"
+        className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#DFFF00] px-5 text-[15px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]"
       >
-        Build my Athlete Review
+        Build my Blueprint
       </button>
-      <p className="mt-2.5 text-center text-[11px] text-white/40">
-        Free · uses your existing results
+      <p className="mt-2.5 text-center text-[12px] leading-relaxed text-white/50">
+        {BLUEPRINT_PRICE_LINE}
+        <br />
+        Your score, lifts and run carry over.
       </p>
     </section>
   );

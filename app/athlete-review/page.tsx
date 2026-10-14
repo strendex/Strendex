@@ -1,24 +1,45 @@
 "use client";
 
-// /athlete-review — landing state, five-step guided assessment, generation and
-// structured report. The benchmark snapshot transfers via sessionStorage; the
-// server re-derives all canonical numbers from raw inputs.
+// /athlete-review — the Performance Blueprint: landing or intro, the five-step
+// questionnaire, a check-your-answers screen, generation and the report.
+//
+// The benchmark snapshot transfers via sessionStorage; the server re-derives
+// all canonical numbers from raw inputs.
+//
+// Which screen shows comes from the URL (?step=…, lib/athleteReview/flow.ts),
+// so a refresh reopens the same step and the browser's back and forward
+// buttons move between steps. Generation and the report are not in the URL:
+// they are the outcome of one request, shown over the check screen.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   QUESTIONS,
   isStepComplete,
+  missingRequired,
   visibleQuestions,
 } from "@/lib/athleteReview/questions";
 import {
   clearAnswers,
   loadAnswers,
-  loadSnapshot,
+  readSnapshot,
   snapshotHasBenchmark,
   snapshotHasRunContext,
   saveAnswers,
 } from "@/lib/athleteReview/snapshot";
 import { RECALCULATE_MESSAGE } from "@/lib/athleteReview/benchmarkValidation";
+import {
+  backTarget,
+  continueTarget,
+  goBackTo,
+  pushView,
+  settleBack,
+  viewFromSearch,
+  viewToSearch,
+  type FlowView,
+  type StepN,
+} from "@/lib/athleteReview/flow";
+import { defaultDistanceUnit, type DistanceUnit } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
   AthleteReviewResponse,
@@ -29,6 +50,7 @@ import AssessmentStep, { type AnswerValue } from "./components/AssessmentStep";
 import ReviewScreen from "./components/ReviewScreen";
 import ReportView from "./components/ReportView";
 import {
+  EXPIRED_MESSAGE,
   ErrorState,
   GeneratingScreen,
   IntroScreen,
@@ -36,17 +58,10 @@ import {
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
 
-type Phase =
-  | "booting"
-  | "landing"
-  | "intro"
-  | "assessment"
-  | "review"
-  | "generating"
-  | "report"
-  | "error";
+type Entry = "booting" | "landing" | "ready";
+type Outcome = "generating" | "report" | "error" | null;
 
-type StepN = 1 | 2 | 3 | 4 | 5;
+const ALL_STEPS: StepN[] = [1, 2, 3, 4, 5];
 
 // Drop answers whose question is no longer visible (e.g. after the primary
 // goal changed) so state, storage, and the server all agree.
@@ -72,7 +87,7 @@ function visibleAnswersOnly(
   answers: Partial<AssessmentAnswers>,
 ): Partial<AssessmentAnswers> {
   const out: Record<string, unknown> = {};
-  for (const step of [1, 2, 3, 4, 5] as StepN[]) {
+  for (const step of ALL_STEPS) {
     for (const q of visibleQuestions(step, answers)) {
       const v = answers[q.id];
       if (v !== undefined) out[q.id] = v;
@@ -81,49 +96,114 @@ function visibleAnswersOnly(
   return out as Partial<AssessmentAnswers>;
 }
 
+function allStepsComplete(answers: Partial<AssessmentAnswers>): boolean {
+  return ALL_STEPS.every((s) => isStepComplete(s, answers));
+}
+
+function missingStatus(count: number): string {
+  return count === 1
+    ? "Answer 1 more question to continue."
+    : `Answer ${count} more questions to continue.`;
+}
+
+const PATHNAME = "/athlete-review";
+
 export default function AthleteReviewPage() {
-  const [phase, setPhase] = useState<Phase>("booting");
+  // useSearchParams needs a Suspense boundary on a statically rendered page.
+  return (
+    <Suspense fallback={<div className="min-h-[40vh]" aria-hidden="true" />}>
+      <BlueprintFlow />
+    </Suspense>
+  );
+}
+
+function BlueprintFlow() {
+  const searchParams = useSearchParams();
+  const view = useMemo(() => viewFromSearch(searchParams.toString()), [searchParams]);
+  const viewKey = viewToSearch(view);
+
+  const [entry, setEntry] = useState<Entry>("booting");
   const [snapshot, setSnapshot] = useState<ResultSnapshotV1 | null>(null);
-  const [step, setStep] = useState<StepN>(1);
+  const [landingNotice, setLandingNotice] = useState<string | undefined>(undefined);
   const [answers, setAnswers] = useState<Partial<AssessmentAnswers>>({});
+  const [runUnit, setRunUnit] = useState<DistanceUnit>("km");
+  // The furthest step reached: where "Continue my Blueprint" picks up.
   const [resumeStep, setResumeStep] = useState<StepN | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
   const [result, setResult] = useState<AthleteReviewResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
-  const [recalculateNotice, setRecalculateNotice] = useState(false);
-  const [editingFromReview, setEditingFromReview] = useState(false);
-  const stepRef = useRef<StepN>(1);
-  stepRef.current = step;
+  // Analytics only: answers were already saved when the page loaded. This is
+  // what athlete_review_started's mode: "resume" has always meant.
+  const resumedOnLoad = useRef(false);
+
+  // The screen an on-page Back stepped through history to reach.
+  const pendingBack = useRef<FlowView | null>(null);
+
+  const go = useCallback(
+    (next: FlowView) => pushView(window.history, PATHNAME, view, next),
+    [view],
+  );
+  const back = useCallback((target: FlowView) => {
+    if (goBackTo(window.history, PATHNAME, target) === "back") pendingBack.current = target;
+  }, []);
 
   useEffect(() => {
-    const snap = loadSnapshot();
-    if (!snap) {
-      setPhase("landing");
+    const state = readSnapshot();
+    if (state.status !== "ok") {
+      setLandingNotice(state.status === "expired" ? EXPIRED_MESSAGE : undefined);
+      setEntry("landing");
       trackAthleteReview("athlete_review_landing_viewed");
       return;
     }
+    const snap = state.snapshot;
     // Saved before results carried their benchmark, or the run as entered: the
     // review would have to guess the dataset or the distance, so ask for a
     // recalculation instead.
     if (!snapshotHasBenchmark(snap) || !snapshotHasRunContext(snap)) {
-      setRecalculateNotice(true);
-      setPhase("landing");
+      setLandingNotice(RECALCULATE_MESSAGE);
+      setEntry("landing");
       trackAthleteReview("athlete_review_landing_viewed");
       return;
     }
     setSnapshot(snap);
+
     const saved = loadAnswers();
     if (saved && Object.keys(saved.answers).length > 0) {
       setAnswers(pruneAnswers(saved.answers));
-      const s = Math.min(5, Math.max(1, saved.step)) as StepN;
-      setStep(s);
-      setResumeStep(s);
+      setResumeStep(Math.min(5, Math.max(1, saved.step)) as StepN);
+      resumedOnLoad.current = true;
     }
-    setPhase("intro");
+    setRunUnit(saved?.runUnit ?? defaultDistanceUnit(snap.inputs.unitSystem));
+    setEntry("ready");
   }, []);
 
+  // A new screen: clear flagged questions, leave a finished outcome behind
+  // (back from the report returns to the questionnaire), start at the top.
+  // After an on-page Back through history, make sure the screen is the one
+  // Back meant (lib/athleteReview/flow.ts settleBack).
   useEffect(() => {
+    const expected = pendingBack.current;
+    pendingBack.current = null;
+    if (expected && settleBack(window.history, PATHNAME, expected, viewFromSearch(window.location.search))) return;
+    setShowErrors(false);
+    setOutcome((o) => (o === "generating" ? o : null));
     window.scrollTo({ top: 0 });
-  }, [phase, step]);
+  }, [viewKey]);
+
+  // The check screen needs every step answered (e.g. after a refresh with
+  // answers cleared): send the athlete to the intro instead.
+  useEffect(() => {
+    if (entry === "ready" && view.phase === "review" && !allStepsComplete(answers)) {
+      goBackTo(window.history, PATHNAME, { phase: "intro" });
+    }
+  }, [entry, view.phase, answers]);
+
+  // Answers, the step reached and the distance unit survive a refresh.
+  useEffect(() => {
+    if (entry !== "ready" || outcome !== null || view.phase === "intro") return;
+    saveAnswers(answers, view.phase === "assessment" ? view.step : 5, runUnit);
+  }, [entry, outcome, view, answers, runUnit]);
 
   const setAnswer = useCallback(
     (id: keyof AssessmentAnswers, value: AnswerValue) => {
@@ -131,9 +211,7 @@ export default function AthleteReviewPage() {
         const merged: Record<string, unknown> = { ...prev };
         if (value === undefined) delete merged[id];
         else merged[id] = value;
-        const next = pruneAnswers(merged as Partial<AssessmentAnswers>);
-        saveAnswers(next, stepRef.current);
-        return next;
+        return pruneAnswers(merged as Partial<AssessmentAnswers>);
       });
     },
     [],
@@ -141,59 +219,49 @@ export default function AthleteReviewPage() {
 
   function startAssessment() {
     trackAthleteReview("athlete_review_started", {
-      mode: resumeStep ? "resume" : "fresh",
+      mode: resumedOnLoad.current ? "resume" : "fresh",
     });
-    setPhase("assessment");
+    go({ phase: "assessment", step: resumeStep ?? 1, editing: false });
   }
 
   function startOver() {
     clearAnswers();
     setAnswers({});
-    setStep(1);
     setResumeStep(null);
+    resumedOnLoad.current = false;
     trackAthleteReview("athlete_review_started", { mode: "fresh" });
-    setPhase("assessment");
+    go({ phase: "assessment", step: 1, editing: false });
   }
 
-  function continueFromStep() {
+  function continueFromStep(step: StepN, editing: boolean) {
+    const missing = missingRequired(step, answers);
+    if (missing.length > 0) {
+      setShowErrors(true);
+      // Take the athlete to the first unanswered question.
+      requestAnimationFrame(() => {
+        const question = document.querySelector<HTMLElement>(`[data-question="${missing[0]}"]`);
+        question
+          ?.querySelector<HTMLElement>('[tabindex="0"], input, textarea')
+          ?.focus({ preventScroll: true });
+        question?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+      return;
+    }
     trackAthleteReview("athlete_review_step_completed", {
       step,
       visible_question_count: visibleQuestions(step, answers).length,
     });
-    if (editingFromReview || step === 5) {
-      setEditingFromReview(false);
-      setPhase("review");
-      return;
+    const target = continueTarget(step, editing);
+    if (editing) back(target);
+    else go(target);
+    if (target.phase === "assessment") {
+      setResumeStep((r) => (r === null || target.step > r ? target.step : r));
     }
-    const next = (step + 1) as StepN;
-    setStep(next);
-    saveAnswers(answers, next);
-  }
-
-  function backFromStep() {
-    if (editingFromReview) {
-      setEditingFromReview(false);
-      setPhase("review");
-      return;
-    }
-    if (step === 1) {
-      setPhase("intro");
-      return;
-    }
-    const prev = (step - 1) as StepN;
-    setStep(prev);
-    saveAnswers(answers, prev);
-  }
-
-  function editStep(target: StepN) {
-    setEditingFromReview(true);
-    setStep(target);
-    setPhase("assessment");
   }
 
   async function generate() {
     if (!snapshot) return;
-    setPhase("generating");
+    setOutcome("generating");
     const startedAt = Date.now();
     trackAthleteReview("athlete_review_generation_started", {
       primary_goal: answers.primaryGoal ?? null,
@@ -245,7 +313,7 @@ export default function AthleteReviewPage() {
       const review = data as AthleteReviewResponse;
       setResult(review);
       clearAnswers();
-      setPhase("report");
+      setOutcome("report");
       trackAthleteReview("athlete_review_generated", {
         duration_ms: Date.now() - startedAt,
         model: review.meta?.model ?? null,
@@ -261,85 +329,89 @@ export default function AthleteReviewPage() {
       setErrorMessage(
         err instanceof Error && err.message
           ? err.message
-          : "We couldn't reach the review engine. Check your connection and try again — your answers are saved.",
+          : "We couldn't build your Blueprint. Check your connection and try again — your answers are saved.",
       );
-      setPhase("error");
+      setOutcome("error");
     }
   }
 
   function retake() {
     clearAnswers();
     setAnswers({});
-    setStep(1);
     setResult(null);
     setResumeStep(null);
-    setPhase("assessment");
+    resumedOnLoad.current = false;
+    go({ phase: "assessment", step: 1, editing: false });
   }
 
-  const isReport = phase === "report";
+  const isReport = outcome === "report";
   // The entry screens use a wider two-column layout on laptops; the
   // questionnaire keeps its narrow column.
-  const isEntry = phase === "landing" || phase === "intro";
+  const isEntry = entry === "landing" || (outcome === null && view.phase === "intro");
+  const missing =
+    showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
+
+  let content: ReactNode;
+  if (entry === "booting") {
+    content = <div className="min-h-[40vh]" aria-hidden="true" />;
+  } else if (entry === "landing" || !snapshot) {
+    content = <LandingState notice={landingNotice} />;
+  } else if (outcome === "generating") {
+    content = <GeneratingScreen />;
+  } else if (outcome === "report" && result) {
+    content = <ReportView result={result} onRetake={retake} />;
+  } else if (outcome === "error") {
+    content = <ErrorState message={errorMessage} onRetry={() => setOutcome(null)} />;
+  } else if (view.phase === "assessment") {
+    const { step, editing } = view;
+    content = (
+      <div>
+        <AssessmentStep
+          step={step}
+          answers={answers}
+          unitSystem={snapshot.inputs.unitSystem}
+          runUnit={runUnit}
+          missing={missing}
+          onChange={setAnswer}
+          onRunUnitChange={setRunUnit}
+        />
+        <StepNavButtons
+          continueLabel={editing ? "Save changes" : step === 5 ? "Check my answers" : "Continue"}
+          status={missing.length > 0 ? missingStatus(missing.length) : undefined}
+          onBack={() => back(backTarget(step, editing))}
+          onContinue={() => continueFromStep(step, editing)}
+        />
+      </div>
+    );
+  } else if (view.phase === "review") {
+    content = (
+      <ReviewScreen
+        snapshot={snapshot}
+        answers={answers}
+        runUnit={runUnit}
+        isGenerating={false}
+        onEditStep={(target) => go({ phase: "assessment", step: target, editing: true })}
+        onGenerate={generate}
+      />
+    );
+  } else {
+    content = (
+      <IntroScreen
+        snapshot={snapshot}
+        resuming={Object.keys(answers).length > 0}
+        onStart={startAssessment}
+        onStartOver={Object.keys(answers).length > 0 ? startOver : null}
+      />
+    );
+  }
 
   return (
     <div
       className={`mx-auto w-full ${
-        isReport ? "max-w-2xl" : isEntry ? "max-w-4xl" : "max-w-xl"
-      } py-4`}
+        isReport ? "max-w-2xl" : isEntry ? "max-w-5xl" : "max-w-xl"
+      } py-2 sm:py-4`}
     >
-      {phase === "booting" ? (
-        <div className="min-h-[40vh]" aria-hidden="true" />
-      ) : phase === "landing" ? (
-        <LandingState notice={recalculateNotice ? RECALCULATE_MESSAGE : undefined} />
-      ) : phase === "intro" && snapshot ? (
-        <IntroScreen
-          hybridScore={snapshot.display.hybridScore}
-          tier={snapshot.display.tier}
-          archetype={snapshot.display.archetype}
-          strengthPercentile={snapshot.display.strengthPercentile}
-          endurancePercentile={snapshot.display.endurancePercentile}
-          resuming={resumeStep !== null}
-          onStart={startAssessment}
-          onStartOver={resumeStep ? startOver : null}
-        />
-      ) : phase === "assessment" && snapshot ? (
-        <div>
-          <AssessmentStep
-            step={step}
-            answers={answers}
-            unitSystem={snapshot.inputs.unitSystem}
-            onChange={setAnswer}
-          />
-          <StepNavButtons
-            canContinue={isStepComplete(step, answers)}
-            continueLabel={
-              editingFromReview
-                ? "Save changes"
-                : step === 5
-                  ? "Review my answers"
-                  : "Continue"
-            }
-            onBack={backFromStep}
-            onContinue={continueFromStep}
-          />
-        </div>
-      ) : phase === "review" && snapshot ? (
-        <ReviewScreen
-          snapshot={snapshot}
-          answers={answers}
-          isGenerating={false}
-          onEditStep={editStep}
-          onGenerate={generate}
-        />
-      ) : phase === "generating" ? (
-        <GeneratingScreen />
-      ) : phase === "report" && result ? (
-        <ReportView result={result} onRetake={retake} />
-      ) : phase === "error" ? (
-        <ErrorState message={errorMessage} onRetry={() => setPhase("review")} />
-      ) : (
-        <LandingState />
-      )}
+      {content}
     </div>
   );
 }

@@ -103,7 +103,7 @@ describe("homepage Athlete Review example is pinned to the engine", () => {
   });
 });
 
-describe("homepage Athlete Review section renders", () => {
+describe("homepage Performance Blueprint section renders", () => {
   it("shows the example numbers, labelled EXAMPLE", () => {
     assert.match(text, /Example/);
     assert.match(text, /Fictional athlete\. Not a real result\./);
@@ -113,17 +113,17 @@ describe("homepage Athlete Review section renders", () => {
   });
 
   it("leads with the outcome headline and the short support line", () => {
-    assert.match(text, /Your score shows where you stand\. Athlete Review shows what to train next\./);
+    assert.match(text, /Your score shows where you stand\. Your Blueprint shows what to train next\./);
     assert.match(text, /Built from your Strendex result, then shaped by how you train, recover and what you’re working toward\./);
   });
 
   it("shows both findings and the rest of the report", () => {
     for (const line of [
-      "What’s holding the score back",
+      "What’s limiting the score",
       REVIEW_EXAMPLE.limiter,
       "What to focus on",
       "A balanced build is the better fit here — improve endurance while still moving strength forward.",
-      "The change most likely to raise it",
+      "Which training focus fits",
       "What to keep doing",
       "Your next training focus",
     ]) {
@@ -131,24 +131,30 @@ describe("homepage Athlete Review section renders", () => {
     }
   });
 
-  it("offers 'Build my Athlete Review' with the free line", () => {
-    assert.match(text, /Build my Athlete Review/);
-    assert.match(text, /Free · uses your existing results/);
+  it("offers 'Build my Blueprint' with the one-time price, under the Blueprint name", () => {
+    assert.match(text, /Performance Blueprint/);
+    assert.match(text, /Build my Blueprint/);
+    assert.match(text, /US\$5\.00 one-time · no subscription/);
+    assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
     assert.match(html, /href="\/athlete-review"/);
   });
 
   it("puts the one CTA after the example's findings and before the rest of the report", () => {
     const order = [
-      "Score scenario",
-      "What’s holding the score back",
+      "What-if scenario",
+      "What’s limiting the score",
       "What to focus on",
-      "Build my Athlete Review",
-      "Free · uses your existing results",
-      "Also in the full review",
+      "Build my Blueprint",
+      "US$5.00 one-time",
+      "Also in your Blueprint",
     ].map((marker) => text.indexOf(marker));
     assert.ok(order.every((i) => i >= 0), "every marker is present");
     assert.deepEqual([...order].sort((a, b) => a - b), order);
     assert.equal(html.match(/href="\/athlete-review"/g)?.length, 1, "the CTA is not duplicated");
+  });
+
+  it("makes no likelihood or prediction claim", () => {
+    assert.doesNotMatch(text, /most likely|predict|guarantee|realistic improvements/i);
   });
 
   it("drops the old copy", () => {

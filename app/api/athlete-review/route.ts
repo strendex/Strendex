@@ -55,12 +55,12 @@ const MAX_PER_DAY = 5;
 const ROUTE = "/api/athlete-review";
 
 const REVIEWS_PAUSED_MESSAGE =
-  "Athlete Reviews are temporarily unavailable. Please try again later.";
+  "Blueprints are temporarily unavailable. Please try again later.";
 const DAILY_CAP_MESSAGE =
-  "Athlete Reviews have reached today's limit. Please try again tomorrow.";
+  "Blueprints have reached today's limit. Please try again tomorrow.";
 
 const AI_UNAVAILABLE_MESSAGE =
-  "The review engine returned an unusable result. Please try again — your answers are still saved.";
+  "We couldn't build your Blueprint this time. Please try again — your answers are still saved.";
 
 function nowUnixSeconds() {
   return Math.floor(Date.now() / 1000);
@@ -98,7 +98,7 @@ async function incrementAndCheckReviewLimit(
   if (minute > MAX_PER_MINUTE) {
     return {
       ok: false,
-      reason: "Please wait a minute before generating another review.",
+      reason: "Please wait a minute before building another Blueprint.",
     };
   }
 
@@ -111,7 +111,7 @@ async function incrementAndCheckReviewLimit(
   if (day > MAX_PER_DAY) {
     return {
       ok: false,
-      reason: "Daily Athlete Review limit reached. Try again tomorrow.",
+      reason: "Daily Blueprint limit reached. Try again tomorrow.",
     };
   }
 

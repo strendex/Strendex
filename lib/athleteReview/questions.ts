@@ -3,6 +3,7 @@
 // Pure module — no I/O.
 
 import type { AssessmentAnswers, GoalOption, UnitSystem } from "./types";
+import { weeklyRunVolumeOptions, type DistanceUnit } from "./runVolume";
 
 export type QuestionKind = "options" | "count" | "number" | "shorttext" | "freetext";
 
@@ -11,6 +12,13 @@ export type QuestionOption = {
   label: string;
   labelImperial?: string; // shown instead of label when the athlete uses lb/mi
 };
+
+/** Kilometre labels for the weekly running buckets, miles as the imperial label. */
+const WEEKLY_RUN_OPTIONS: QuestionOption[] = weeklyRunVolumeOptions("km").map((km, i) => ({
+  value: km.value,
+  label: km.label,
+  labelImperial: weeklyRunVolumeOptions("mi")[i].label,
+}));
 
 export type QuestionDef = {
   id: keyof AssessmentAnswers;
@@ -27,6 +35,10 @@ export type QuestionDef = {
   showIf?: (answers: Partial<AssessmentAnswers>) => boolean;
   // For questions whose choices depend on earlier answers (secondary goal).
   excludeValue?: (answers: Partial<AssessmentAnswers>) => string | null;
+  /** Shows a km / mi switch that changes the option labels, never the stored value. */
+  distanceUnitToggle?: true;
+  /** Short option labels: two columns on phones too, to cut scrolling. */
+  compact?: true;
 };
 
 export const GOAL_OPTIONS: QuestionOption[] = [
@@ -47,6 +59,7 @@ export const QUESTIONS: QuestionDef[] = [
   // ---- Step 1 · Athlete context ----
   {
     id: "ageRange",
+    compact: true,
     step: 1,
     kind: "options",
     label: "Age range",
@@ -62,6 +75,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "trainingYears",
+    compact: true,
     step: 1,
     kind: "options",
     label: "Years of consistent training",
@@ -98,6 +112,7 @@ export const QUESTIONS: QuestionDef[] = [
     step: 2,
     kind: "count",
     label: "Strength sessions per week",
+    helper: "Lifting or resistance sessions in a typical week",
     required: true,
     min: 0,
     max: 7,
@@ -107,6 +122,7 @@ export const QUESTIONS: QuestionDef[] = [
     step: 2,
     kind: "count",
     label: "Running or endurance sessions per week",
+    helper: "Runs, rides, rows or conditioning sessions",
     required: true,
     min: 0,
     max: 7,
@@ -117,27 +133,22 @@ export const QUESTIONS: QuestionDef[] = [
     kind: "options",
     label: "Average weekly running distance",
     required: true,
-    options: [
-      { value: "none", label: "None" },
-      { value: "u10", label: "Under 10 km", labelImperial: "Under 6 mi" },
-      { value: "10_20", label: "10–20 km", labelImperial: "6–12 mi" },
-      { value: "21_35", label: "21–35 km", labelImperial: "13–22 mi" },
-      { value: "36_50", label: "36–50 km", labelImperial: "23–31 mi" },
-      { value: "50p", label: "Over 50 km", labelImperial: "Over 31 mi" },
-    ],
+    options: WEEKLY_RUN_OPTIONS,
+    distanceUnitToggle: true,
   },
   {
     id: "sessionDuration",
+    compact: true,
     step: 2,
     kind: "options",
     label: "Typical session duration",
     required: true,
     options: [
-      { value: "u30", label: "Under 30 minutes" },
-      { value: "30_45", label: "30–45 minutes" },
-      { value: "46_60", label: "46–60 minutes" },
-      { value: "61_90", label: "61–90 minutes" },
-      { value: "90p", label: "Over 90 minutes" },
+      { value: "u30", label: "Under 30 min" },
+      { value: "30_45", label: "30–45 min" },
+      { value: "46_60", label: "46–60 min" },
+      { value: "61_90", label: "61–90 min" },
+      { value: "90p", label: "Over 90 min" },
     ],
   },
   {
@@ -156,6 +167,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "consistency",
+    compact: true,
     step: 2,
     kind: "options",
     label: "Consistency over the last eight weeks",
@@ -190,6 +202,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "timeline",
+    compact: true,
     step: 3,
     kind: "options",
     label: "Target timeline",
@@ -216,6 +229,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "priorityLift",
+    compact: true,
     step: 3,
     kind: "options",
     label: "Priority lift",
@@ -233,7 +247,7 @@ export const QUESTIONS: QuestionDef[] = [
     step: 3,
     kind: "number",
     label: "Target lift",
-    helper: "Optional — in your working units",
+    helper: "Optional · in your calculator unit",
     required: false,
     min: 20,
     max: 1000,
@@ -261,7 +275,7 @@ export const QUESTIONS: QuestionDef[] = [
     step: 3,
     kind: "shorttext",
     label: "Target time",
-    helper: "Optional — e.g. 22:30",
+    helper: "Optional · minutes and seconds, e.g. 22:30",
     required: false,
     maxLength: 12,
     placeholder: "mm:ss",
@@ -273,13 +287,14 @@ export const QUESTIONS: QuestionDef[] = [
     id: "daysAvailable",
     step: 4,
     kind: "count",
-    label: "Days available to train per week",
+    label: "Days you can train per week",
     required: true,
     min: 1,
     max: 7,
   },
   {
     id: "sleepHours",
+    compact: true,
     step: 4,
     kind: "options",
     label: "Average sleep per night",
@@ -295,6 +310,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "sleepQuality",
+    compact: true,
     step: 4,
     kind: "options",
     label: "Sleep quality",
@@ -309,6 +325,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "stress",
+    compact: true,
     step: 4,
     kind: "options",
     label: "Current life stress",
@@ -323,6 +340,7 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "recovery",
+    compact: true,
     step: 4,
     kind: "options",
     label: "Current recovery",
@@ -357,9 +375,9 @@ export const QUESTIONS: QuestionDef[] = [
     id: "injuryNote",
     step: 4,
     kind: "freetext",
-    label: "Briefly describe how it affects your training",
+    label: "How does it affect your training?",
     helper:
-      "Optional. Do not include private medical details — this only makes guidance more conservative.",
+      "Optional. Skip private medical details — this only makes your guidance more conservative.",
     required: false,
     maxLength: 400,
     showIf: (a) => a.mainConstraint === "injury",
@@ -370,8 +388,8 @@ export const QUESTIONS: QuestionDef[] = [
     id: "holdingBack",
     step: 5,
     kind: "freetext",
-    label: "What do you feel is currently holding you back?",
-    helper: "Optional",
+    label: "What do you feel is holding you back right now?",
+    helper: "Optional · anything your answers above don't cover",
     required: false,
     maxLength: 500,
   },
@@ -382,29 +400,29 @@ export const STEP_META: Record<
   { kicker: string; title: string; sub: string }
 > = {
   1: {
-    kicker: "STEP 1 · CONTEXT",
+    kicker: "Athlete",
     title: "About you as an athlete",
     sub: "Training age and background change what a realistic next block looks like.",
   },
   2: {
-    kicker: "STEP 2 · TRAINING",
+    kicker: "Training",
     title: "How you train right now",
-    sub: "Your current volume and structure show where the easiest gains are hiding.",
+    sub: "Your current volume and structure show where the easiest gains are.",
   },
   3: {
-    kicker: "STEP 3 · GOALS",
+    kicker: "Goals",
     title: "What you're working toward",
     sub: "Your goal decides which lever matters most for your Hybrid Score.",
   },
   4: {
-    kicker: "STEP 4 · RECOVERY",
+    kicker: "Recovery",
     title: "Recovery and constraints",
-    sub: "Recovery capacity sets how much new training you can actually absorb.",
+    sub: "Recovery sets how much new training you can actually absorb.",
   },
   5: {
-    kicker: "STEP 5 · REVIEW",
-    title: "Final context",
-    sub: "Anything else that should shape your review, then confirm your inputs.",
+    kicker: "Final",
+    title: "Anything else?",
+    sub: "Optional context that should shape your Blueprint. Then check your answers.",
   },
 };
 
@@ -417,28 +435,45 @@ export function visibleQuestions(
   );
 }
 
+function isAnswered(q: QuestionDef, answers: Partial<AssessmentAnswers>): boolean {
+  const v = answers[q.id];
+  if (q.kind === "count" || q.kind === "number") {
+    return typeof v === "number" && Number.isFinite(v);
+  }
+  return typeof v === "string" && v.length > 0;
+}
+
+/** Required questions on this step that are visible and still unanswered, in order. */
+export function missingRequired(
+  step: 1 | 2 | 3 | 4 | 5,
+  answers: Partial<AssessmentAnswers>,
+): QuestionDef["id"][] {
+  return visibleQuestions(step, answers)
+    .filter((q) => q.required && !isAnswered(q, answers))
+    .map((q) => q.id);
+}
+
 export function isStepComplete(
   step: 1 | 2 | 3 | 4 | 5,
   answers: Partial<AssessmentAnswers>,
 ): boolean {
-  return visibleQuestions(step, answers).every((q) => {
-    if (!q.required) return true;
-    const v = answers[q.id];
-    if (q.kind === "count" || q.kind === "number") {
-      return typeof v === "number" && Number.isFinite(v);
-    }
-    return typeof v === "string" && v.length > 0;
-  });
+  return missingRequired(step, answers).length === 0;
 }
 
+/**
+ * An option's label. `unit` picks the imperial label when it is "lb" or "mi":
+ * the calculator's unit system, or the distance unit chosen on a question with
+ * a km / mi switch. Labels only — the stored value never changes.
+ */
 export function optionLabel(
   q: QuestionDef,
   value: unknown,
-  unitSystem: UnitSystem = "lb",
+  unit: UnitSystem | DistanceUnit = "lb",
 ): string {
   const opt = q.options?.find((o) => o.value === value);
   if (!opt) return String(value ?? "—");
-  return unitSystem === "lb" && opt.labelImperial ? opt.labelImperial : opt.label;
+  const imperial = unit === "lb" || unit === "mi";
+  return imperial && opt.labelImperial ? opt.labelImperial : opt.label;
 }
 
 // ---- Server-side validation ----

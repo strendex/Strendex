@@ -1,52 +1,45 @@
 "use client";
 
-// Landing / intro / generating / error screens for the Athlete Review flow.
+// Entry, generating and error screens for the Performance Blueprint.
+//
+// IntroScreen: a result has carried over — show it back to the athlete, say
+// what the Blueprint gives them and what it costs, then start.
+// LandingState: no usable result — send them to the free calculator first.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { REVIEW_ANSWERS } from "@/lib/athleteReview/entryCopy";
-import { Kicker } from "./primitives";
+import {
+  BLUEPRINT_DELIVERABLES,
+  baselineStats,
+  ctaTension,
+  type Tension,
+} from "@/lib/athleteReview/entryCopy";
+import {
+  BLUEPRINT_PRICE,
+  BLUEPRINT_PRICE_LINE,
+  BLUEPRINT_PRICE_TERMS,
+} from "@/lib/athleteReview/pricing";
+import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
+import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
-const PRIMARY_CTA =
-  "block w-full rounded-2xl bg-[#DFFF00] px-4 py-3.5 text-center text-sm font-semibold text-black transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
+const DISPLAY_H1 =
+  "font-display text-[clamp(36px,10vw,64px)] uppercase leading-[0.95] tracking-[0.005em] text-white";
 
-// Two columns from lg up: the header spans both, the review index sits on the
-// right, and the baseline and action stack on the left. On mobile the index
-// comes before the action, so the athlete sees what they get first.
-const ENTRY_GRID =
-  "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-12";
-
-function ReviewIndex({ label }: { label: string }) {
+function Deliverables({ className = "" }: { className?: string }) {
   return (
-    <section
-      aria-label={label}
-      className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-2"
-    >
-      <Kicker>{label}</Kicker>
-      <ol className="mt-4 divide-y divide-white/[0.08]">
-        {REVIEW_ANSWERS.map((row, i) => (
-          <li key={row.title} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-            <span
-              aria-hidden="true"
-              className={`w-5 shrink-0 pt-px text-[11px] font-medium tabular-nums ${
-                row.primary ? "text-white/80" : "text-white/35"
-              }`}
-            >
+    <section aria-labelledby="blueprint-contents" className={className}>
+      <h2 id="blueprint-contents" className={KICKER_CLASS}>
+        What’s in your Blueprint
+      </h2>
+      <ol className="mt-4 border-t border-white/[0.08]">
+        {BLUEPRINT_DELIVERABLES.map((row, i) => (
+          <li key={row.title} className="flex gap-4 border-b border-white/[0.08] py-4">
+            <span aria-hidden="true" className="w-6 shrink-0 pt-0.5 text-[12px] font-medium tabular-nums text-white/35">
               {String(i + 1).padStart(2, "0")}
             </span>
             <div className="min-w-0">
-              <div
-                className={
-                  row.primary
-                    ? "text-[15px] font-semibold text-white"
-                    : "text-sm font-medium text-white/85"
-                }
-              >
-                {row.title}
-              </div>
-              <div className="mt-0.5 text-xs leading-relaxed text-white/50">
-                {row.detail}
-              </div>
+              <div className="text-[15px] font-semibold text-white">{row.title}</div>
+              <div className="mt-0.5 text-[13px] leading-relaxed text-white/55">{row.detail}</div>
             </div>
           </li>
         ))}
@@ -55,160 +48,323 @@ function ReviewIndex({ label }: { label: string }) {
   );
 }
 
+// ─── Landing: no usable result ───────────────────────────────────────────────
+
+export const EXPIRED_MESSAGE =
+  "Your last result expired after 24 hours. Recalculate your free score to continue — any answers you started are kept.";
+
+const HOW_IT_WORKS = [
+  { title: "Get your free Hybrid Score", detail: "Bodyweight, three lifts and one run." },
+  { title: "Tell us how you train", detail: "Five steps: training, goals and recovery." },
+  { title: "Get your Blueprint", detail: BLUEPRINT_PRICE_LINE },
+];
+
 export function LandingState({ notice }: { notice?: string } = {}) {
   return (
-    <div className={ENTRY_GRID}>
-      <header className="lg:col-span-2">
+    <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-20">
+      <div>
         {notice ? (
           <p
             role="status"
-            className="mb-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/70"
+            className="mb-8 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
           >
             {notice}
           </p>
         ) : null}
-        <Kicker>ATHLETE REVIEW</Kicker>
-        <h1 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight text-white sm:text-3xl">
-          Start with your Strendex result.
-        </h1>
-        <p className="mt-3 max-w-prose text-sm leading-relaxed text-white/60">
-          Athlete Review builds on your Hybrid Score and strength/endurance
-          profile. Take the free assessment first, then your results carry over
-          automatically.
+        <Kicker>Performance Blueprint</Kicker>
+        <h1 className={`mt-4 ${DISPLAY_H1}`}>Start with your Hybrid Score.</h1>
+        <p className="mt-5 max-w-[46ch] text-[16px] leading-relaxed text-white/70">
+          Your Blueprint is built on your real result. Get your free Hybrid
+          Score first — your lifts, run and score carry straight over, with
+          nothing to re-enter.
         </p>
-      </header>
 
-      <ReviewIndex label="What Athlete Review answers" />
+        <ol className="mt-8 space-y-4">
+          {HOW_IT_WORKS.map((s, i) => (
+            <li key={s.title} className="flex gap-4">
+              <span
+                aria-hidden="true"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/15 text-[12px] font-semibold tabular-nums text-white/70"
+              >
+                {i + 1}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <div className="text-[15px] font-semibold text-white">{s.title}</div>
+                <div className="mt-0.5 text-[13px] text-white/55">{s.detail}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
 
-      <div className="lg:col-start-1 lg:row-start-2">
-        <Link href="/tool?intent=athlete-review" className={PRIMARY_CTA}>
-          Take the free assessment
-        </Link>
-        <p className="mt-3 text-center text-xs text-white/40">
-          Free · no account required
-        </p>
+        <div className="mt-9 max-w-sm">
+          <Link href="/tool?intent=athlete-review" className={`${PRIMARY_BUTTON} w-full`}>
+            Get my free Hybrid Score
+          </Link>
+          <p className="mt-3 text-center text-xs leading-relaxed text-white/45">
+            Free · no account required. Already scored? Your result carries over
+            in the tab you scored it in.
+          </p>
+        </div>
+      </div>
+
+      <Deliverables className="lg:pt-2" />
+    </div>
+  );
+}
+
+// ─── Intro: a result has carried over ────────────────────────────────────────
+
+function ScoreBlock({ snapshot, size }: { snapshot: ResultSnapshotV1; size: "compact" | "full" }) {
+  const { display } = snapshot;
+  return (
+    <div className={`flex justify-between gap-3 ${size === "full" ? "items-end" : "items-center"}`}>
+      <div className="shrink-0">
+        {/* The compact card's heading already says "Your Hybrid Score". */}
+        {size === "full" ? <div className="whitespace-nowrap text-[13px] text-white/55">Hybrid Score</div> : null}
+        <div className={`flex items-baseline gap-1.5 whitespace-nowrap ${size === "full" ? "mt-1" : ""}`}>
+          <span
+            className={`font-display leading-[0.85] tabular-nums text-[#DFFF00] ${
+              size === "full" ? "text-[64px]" : "text-[44px]"
+            }`}
+          >
+            {display.hybridScore}
+          </span>
+          <span className="text-[14px] font-medium text-white/45">/ 100</span>
+        </div>
+      </div>
+      <div className="min-w-0 text-right">
+        <div className="inline-flex rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold tracking-widest text-white/85">
+          {display.tier}
+        </div>
+        <div className="mt-2 text-[11px] font-medium leading-snug text-white/60 sm:text-[12px]">{display.archetype}</div>
       </div>
     </div>
   );
 }
 
-function formatPercentile(value: number | null): string | null {
-  return value === null ? null : `${value.toFixed(1)}%`;
+function CarriedOver() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-white/55">
+      <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M2.5 6.2 5 8.6l4.5-5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      Carried over
+    </span>
+  );
+}
+
+/** Phones only: the athlete's result in one glance, above the price and start. */
+function CompactSummary({ snapshot, tension }: { snapshot: ResultSnapshotV1; tension: Tension }) {
+  return (
+    <section
+      aria-labelledby="summary-heading"
+      className="rounded-2xl border border-white/10 bg-[#16191F] px-4 py-3.5 sm:px-5 lg:hidden"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="summary-heading" className={KICKER_CLASS}>
+          Your Hybrid Score
+        </h2>
+        <CarriedOver />
+      </div>
+      <div className="mt-2">
+        <ScoreBlock snapshot={snapshot} size="compact" />
+      </div>
+      <p className="mt-3 border-t border-white/[0.08] pt-2.5 text-[13px] leading-snug text-white/80">
+        {tension.summary}
+      </p>
+    </section>
+  );
+}
+
+function BalanceBar({
+  label,
+  value,
+  lower,
+}: {
+  label: string;
+  value: number;
+  lower: boolean;
+}) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="flex items-center gap-2 text-[13px] text-white/70">
+          {label}
+          {lower ? (
+            <span className="rounded border border-white/20 px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              Lower side
+            </span>
+          ) : null}
+        </span>
+        <span className="text-[15px] font-semibold tabular-nums text-white">{value.toFixed(1)}%</span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+        <div className="h-full rounded-full bg-white/60" style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The full starting point. On laptops it is the right-hand panel, score
+ * included. On phones the score is already in the compact summary above the
+ * start button, so this shows the detail underneath it.
+ */
+function BaselinePanel({
+  snapshot,
+  tension,
+  className = "",
+}: {
+  snapshot: ResultSnapshotV1;
+  tension: Tension;
+  className?: string;
+}) {
+  const { display, inputs } = snapshot;
+  const stats = baselineStats(inputs);
+
+  return (
+    <section
+      aria-labelledby="baseline-heading"
+      className={`rounded-2xl border border-white/10 bg-[#16191F] ${className}`}
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5 sm:px-6">
+        <h2 id="baseline-heading" className={KICKER_CLASS}>
+          <span className="lg:hidden">Your numbers</span>
+          <span className="hidden lg:inline">Your starting point</span>
+        </h2>
+        <span className="hidden lg:inline-flex">
+          <CarriedOver />
+        </span>
+      </div>
+
+      <div className="px-5 pt-5 sm:px-6">
+        <div className="mb-6 hidden lg:block">
+          <ScoreBlock snapshot={snapshot} size="full" />
+        </div>
+
+        {display.strengthPercentile !== null || display.endurancePercentile !== null ? (
+          <div className="space-y-4">
+            {display.strengthPercentile !== null ? (
+              <BalanceBar
+                label="Strength"
+                value={display.strengthPercentile}
+                lower={tension.trailing === "strength"}
+              />
+            ) : null}
+            {display.endurancePercentile !== null ? (
+              <BalanceBar
+                label="Endurance"
+                value={display.endurancePercentile}
+                lower={tension.trailing === "endurance"}
+              />
+            ) : null}
+            <p className="text-[11px] leading-snug text-white/40">
+              Percentiles against the Strendex reference baseline.
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <dl className="mt-6 grid grid-cols-3 gap-x-3 gap-y-4 border-t border-white/[0.08] px-5 py-5 sm:px-6">
+        {stats.map((s) => (
+          <div key={s.label} className="min-w-0">
+            <dt className="truncate text-[11px] uppercase tracking-[0.12em] text-white/45">{s.label}</dt>
+            <dd className="mt-1 text-[14px] font-semibold tabular-nums text-white">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
 export function IntroScreen({
-  hybridScore,
-  tier,
-  archetype,
-  strengthPercentile,
-  endurancePercentile,
+  snapshot,
   resuming,
   onStart,
   onStartOver,
 }: {
-  hybridScore: number;
-  tier: string;
-  archetype: string;
-  strengthPercentile: number | null;
-  endurancePercentile: number | null;
+  snapshot: ResultSnapshotV1;
   resuming: boolean;
   onStart: () => void;
   onStartOver: (() => void) | null;
 }) {
-  const percentiles = [
-    { label: "Strength percentile", value: formatPercentile(strengthPercentile) },
-    { label: "Endurance percentile", value: formatPercentile(endurancePercentile) },
-  ].filter((p): p is { label: string; value: string } => p.value !== null);
+  const { display, inputs } = snapshot;
+  const tension = ctaTension({
+    strengthPercentile: display.strengthPercentile,
+    endurancePercentile: display.endurancePercentile,
+    archetype: display.archetype,
+    inputs,
+  });
 
+  // Phones read top to bottom: what it is → your result → price and start →
+  // your detailed numbers → what you get. Laptops put the full starting point
+  // in a sticky right-hand column.
   return (
-    <div className={ENTRY_GRID}>
-      <header className="lg:col-span-2">
-        <Kicker>ATHLETE REVIEW</Kicker>
-        <h1 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight text-white sm:text-3xl">
-          You know where you stand. Now find where the next points are.
-        </h1>
-        <p className="mt-3 max-w-prose text-sm leading-relaxed text-white/60">
-          Your Strendex numbers are already loaded. Add your training, goals and
-          recovery to see what is most likely to move your score.
+    <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-x-16 lg:gap-y-10">
+      <header className="lg:col-start-1 lg:row-start-1">
+        <Kicker>Performance Blueprint</Kicker>
+        <h1 className={`mt-2 sm:mt-4 ${DISPLAY_H1}`}>Know what to train next.</h1>
+        <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-white/70 sm:mt-5 sm:text-[16px]">
+          Your Hybrid Score, training and goals, turned into a clear plan for
+          your next training block.
         </p>
       </header>
 
-      <section
-        aria-label="Your baseline"
-        className="rounded-2xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-2"
-      >
-        <div className="p-5 sm:p-6">
-          <Kicker>Your baseline</Kicker>
-          <div className="mt-3 flex items-end justify-between gap-4">
-            <div>
-              <div className="text-sm text-white/55">Hybrid Score</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-5xl font-semibold tracking-tight tabular-nums text-[#DFFF00]">
-                  {hybridScore}
-                </span>
-                <span className="text-sm font-medium text-white/50">/ 100</span>
-              </div>
-            </div>
-            <div className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold tracking-widest text-white/85">
-              {tier}
-            </div>
-          </div>
+      <CompactSummary snapshot={snapshot} tension={tension} />
+
+      {/* Phones: price → start → details. Laptops: price → details → start.
+          Screen readers always meet the price and the payment line first. */}
+      <div className="flex flex-col lg:col-start-1 lg:row-start-2">
+        <div className="order-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-[24px] font-semibold leading-none tracking-tight tabular-nums text-white sm:text-[26px]">
+            {BLUEPRINT_PRICE}
+          </span>
+          <span className="text-[13px] text-white/55">{BLUEPRINT_PRICE_TERMS}</span>
         </div>
-
-        {percentiles.length > 0 ? (
-          <dl
-            className={`grid divide-x divide-white/[0.08] border-t border-white/[0.08] ${
-              percentiles.length === 2 ? "grid-cols-2" : "grid-cols-1"
-            }`}
-          >
-            {percentiles.map((p) => (
-              <div key={p.label} className="px-5 py-4 sm:px-6">
-                <dt className="text-xs text-white/55">{p.label}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
-                  {p.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-
-        <dl className="border-t border-white/[0.08] px-5 py-4 sm:px-6">
-          <dt className="text-xs text-white/55">Athlete type</dt>
-          <dd className="mt-1 text-sm font-semibold leading-snug text-white">
-            {archetype}
-          </dd>
-        </dl>
-      </section>
-
-      <ReviewIndex label="What your review will answer" />
-
-      <div className="lg:col-start-1 lg:row-start-3">
-        <button type="button" onClick={onStart} className={PRIMARY_CTA}>
-          {resuming ? "Continue my Athlete Review" : "Start my Athlete Review"}
-        </button>
-        <p className="mt-3 text-center text-xs text-white/40">
-          {resuming ? "Your answers are saved." : "Free · uses your existing results"}
+        <p className="order-3 mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/55 lg:order-2 lg:mt-2.5 lg:text-[14px] lg:text-white/60">
+          Five steps on your training, goals and recovery. Payment is required
+          to receive your completed Blueprint.
         </p>
-        {resuming && onStartOver ? (
-          <div className="mt-2 text-center">
+        <div className="order-2 mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 lg:order-3 lg:mt-5">
+          <button type="button" onClick={onStart} className={`${PRIMARY_BUTTON} w-full sm:w-auto sm:min-w-[240px]`}>
+            {resuming ? "Continue my Blueprint" : "Start my Blueprint"}
+          </button>
+          {resuming && onStartOver ? (
             <button
               type="button"
               onClick={onStartOver}
-              className="rounded-md px-2 py-2 text-xs text-white/50 underline-offset-4 transition hover:text-white hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className={`h-11 rounded-lg px-3 text-[13px] font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
             >
               Start over
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
+        {resuming ? <p className="order-4 mt-2 text-[13px] text-white/50">Your answers are saved.</p> : null}
+      </div>
+
+      <BaselinePanel
+        snapshot={snapshot}
+        tension={tension}
+        className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start"
+      />
+
+      <div className="lg:col-start-1 lg:row-start-3">
+        <Deliverables />
+        <p className="mt-5 text-xs leading-relaxed text-white/40">
+          Training guidance, not medical advice. Comparisons use the current
+          Strendex reference baseline.
+        </p>
       </div>
     </div>
   );
 }
 
+// ─── Generating and error ───────────────────────────────────────────────────
+
 const GENERATION_STAGES = [
-  "Analyzing performance balance",
-  "Mapping goals and constraints",
-  "Building your review",
+  "Analyzing your performance balance",
+  "Mapping your goals and constraints",
+  "Building your Blueprint",
 ] as const;
 
 export function GeneratingScreen() {
@@ -226,32 +382,29 @@ export function GeneratingScreen() {
   }, []);
 
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-      <div className="flex items-center gap-2">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-[#DFFF00]" />
-        <span className="text-[11px] uppercase tracking-[0.25em] text-white/60">
-          {GENERATION_STAGES[stage]}
-        </span>
-      </div>
-      <div className="mt-6 space-y-2">
+    <div role="status" className="flex min-h-[50vh] flex-col items-center justify-center text-center">
+      <Kicker>Performance Blueprint</Kicker>
+      <div className="mt-6 space-y-2.5">
         {GENERATION_STAGES.map((label, i) => (
           <div
             key={label}
-            className={`text-sm transition ${
-              i < stage
-                ? "text-white/35 line-through decoration-white/20"
-                : i === stage
-                  ? "text-white"
-                  : "text-white/25"
+            className={`flex items-center justify-center gap-2.5 text-[15px] transition-colors ${
+              i < stage ? "text-white/40" : i === stage ? "text-white" : "text-white/25"
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                i === stage ? "animate-pulse bg-white" : i < stage ? "bg-white/40" : "bg-white/15"
+              }`}
+            />
             {label}
           </div>
         ))}
       </div>
-      <p className="mt-8 max-w-xs text-xs text-white/40">
-        Your scenarios are computed by Strendex scoring — the review interprets
-        them for your goals.
+      <p className="mt-8 max-w-xs text-xs leading-relaxed text-white/40">
+        Your scenarios are computed by Strendex scoring. Your Blueprint
+        interprets them for your goals.
       </p>
     </div>
   );
@@ -266,25 +419,14 @@ export function ErrorState({
 }) {
   return (
     <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
-      <Kicker>ATHLETE REVIEW</Kicker>
-      <h1 className="mt-3 text-xl font-semibold text-white">
-        That didn&apos;t work
-      </h1>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">
-        {message}
-      </p>
+      <Kicker>Performance Blueprint</Kicker>
+      <h1 className="mt-3 text-xl font-semibold text-white">That didn&apos;t work</h1>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">{message}</p>
       <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={onRetry}
-          className="flex-1 rounded-2xl bg-[#DFFF00] px-4 py-3 text-sm font-semibold text-black transition hover:opacity-90"
-        >
+        <button type="button" onClick={onRetry} className={`${PRIMARY_BUTTON} flex-1`}>
           Back to my answers
         </button>
-        <Link
-          href="/tool"
-          className="flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
-        >
+        <Link href="/tool" className={`${SECONDARY_BUTTON} flex-1`}>
           Back to my score
         </Link>
       </div>

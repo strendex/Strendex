@@ -256,8 +256,8 @@ describe("report renderer", () => {
     // Nothing the model wrote appears before the deterministic block ends.
     const beforeAnalysis = text(html.slice(0, html.indexOf("The numbers above come from Strendex scoring")));
     assert.ok(!beforeAnalysis.includes(REPORT.headline), "AI headline is below the diagnosis");
-    assert.match(html, /<h1[^>]*>Your Athlete Review<\/h1>/);
-    const order = ["Your Athlete Review", "Performance diagnosis", "What’s holding your score back", "Best-fit scenario", "Next tier", "The numbers above come from Strendex scoring", "What this means", REPORT.headline, REPORT.athleteSummary, REPORT.profileInterpretation]
+    assert.match(html, /<h1[^>]*>Your Performance Blueprint<\/h1>/);
+    const order = ["Your Performance Blueprint", "Performance diagnosis", "What’s holding your score back", "Best-fit scenario", "Next tier", "The numbers above come from Strendex scoring", "What this means", REPORT.headline, REPORT.athleteSummary, REPORT.profileInterpretation]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), "every section present");
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -391,7 +391,7 @@ describe("prompt", () => {
   });
 
   it("bumps the prompt version", () => {
-    assert.equal(REPORT_PROMPT_VERSION, "ar-v3");
+    assert.equal(REPORT_PROMPT_VERSION, "ar-v4");
   });
 });
 

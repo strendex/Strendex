@@ -19,6 +19,7 @@
  * contents list stack flush in the right column to read as one panel.
  */
 
+import { BLUEPRINT_PRICE_LINE } from "@/lib/athleteReview/pricing";
 import CtaButton from "./CtaButton";
 import { REVIEW_CONTENTS, REVIEW_EXAMPLE } from "./demo-data";
 import { Reveal } from "./motion";
@@ -34,10 +35,10 @@ export default function AthleteReviewPreview() {
         <Reveal className="lg:col-start-1 lg:row-start-1">
           <div className="max-w-[32rem]">
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-subtle">
-              Athlete Review
+              Performance Blueprint
             </p>
             <h2 className="mt-5 text-balance text-[clamp(27px,3vw,38px)] font-semibold leading-[1.14] tracking-[-0.025em] text-ink">
-              Your score shows where you stand. Athlete Review shows what to
+              Your score shows where you stand. Your Blueprint shows what to
               train next.
             </h2>
             <p className="mt-5 max-w-[42ch] text-[16px] leading-[1.6] text-lead sm:text-[17px]">
@@ -50,12 +51,12 @@ export default function AthleteReviewPreview() {
         {/* Report excerpt: the example and its findings */}
         <Reveal delay={0.1} className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <article
-            aria-label="Example Athlete Review excerpt"
+            aria-label="Example Performance Blueprint excerpt"
             className="rounded-2xl border border-white/10 bg-white/[0.02] pb-6 lg:rounded-b-none lg:border-b-0"
           >
             <header className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
               <span className="text-[12px] font-medium uppercase tracking-[0.16em] text-lead">
-                Athlete Review
+                Performance Blueprint
               </span>
               <span className="rounded-md border border-white/25 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink">
                 Example
@@ -69,7 +70,7 @@ export default function AthleteReviewPreview() {
 
               {/* Scenario: one percentile move → the score it produces */}
               <div className="mt-5">
-                <p className={KICKER}>Score scenario</p>
+                <p className={KICKER}>What-if scenario</p>
 
                 <Reveal y={12} delay={0.15}>
                   <div className="mt-3 flex items-baseline justify-between gap-4 rounded-xl border border-white/[0.08] px-4 py-3.5">
@@ -120,7 +121,7 @@ export default function AthleteReviewPreview() {
               <Reveal y={12} delay={0.45}>
                 <dl className="mt-6 space-y-5">
                   <div>
-                    <dt className={KICKER}>What’s holding the score back</dt>
+                    <dt className={KICKER}>What’s limiting the score</dt>
                     <dd className="mt-1.5 text-[15px] leading-[1.55] text-ink">{limiter}</dd>
                   </div>
                   <div>
@@ -135,9 +136,9 @@ export default function AthleteReviewPreview() {
 
         <Reveal delay={0.05} className="lg:col-start-1 lg:row-start-2 lg:mt-9">
           <div className="flex flex-col items-stretch gap-3 sm:items-start">
-            <CtaButton href="/athlete-review">Build my Athlete Review</CtaButton>
+            <CtaButton href="/athlete-review">Build my Blueprint</CtaButton>
             <p className="text-center text-[13px] text-subtle sm:text-left">
-              Free · uses your existing results
+              {BLUEPRINT_PRICE_LINE}
             </p>
           </div>
         </Reveal>
@@ -146,7 +147,7 @@ export default function AthleteReviewPreview() {
             hairline under the findings, continuing the panel above. */}
         <Reveal delay={0.1} className="lg:col-start-2 lg:row-start-4">
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-5 pb-5 pt-4 sm:px-6 sm:pb-6 lg:rounded-t-none">
-            <p className={KICKER}>Also in the full review</p>
+            <p className={KICKER}>Also in your Blueprint</p>
             <ul className="mt-2 divide-y divide-white/[0.07]">
               {REVIEW_CONTENTS.map((row) => (
                 <li key={row.title} className="py-2.5 last:pb-0">

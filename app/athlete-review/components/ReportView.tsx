@@ -313,7 +313,7 @@ function BestFitSection({ d }: { d: AthleteReviewDiagnosis }) {
           <div className={`${PANEL} p-5 sm:p-6`}>
             <p className="text-sm leading-relaxed text-white/70">
               Strendex couldn’t project a score change for this profile, so this
-              review makes no score estimate.
+              Blueprint makes no score estimate.
             </p>
           </div>
         )}
@@ -455,7 +455,7 @@ export default function ReportView({
           findings, never AI prose. */}
       <header className="pt-2">
         <h1 className="text-2xl font-semibold leading-snug text-white sm:text-[28px]">
-          Your Athlete Review
+          Your Performance Blueprint
         </h1>
       </header>
 

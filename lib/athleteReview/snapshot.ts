@@ -3,6 +3,7 @@
 // Snapshot scores are display-only; the server always re-derives from raw inputs.
 
 import { isRunDistance } from "@/lib/scoring/core";
+import { isDistanceUnit, type DistanceUnit } from "./runVolume";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "./types";
 
 const SNAPSHOT_KEY = "strendex_ar_snapshot_v1";
@@ -68,12 +69,26 @@ export function saveSnapshot(
   }
 }
 
+/**
+ * Why there is no usable snapshot, so the entry page can say so: "missing" for
+ * a direct visit (or another tab — sessionStorage is per tab), "expired" when a
+ * result was carried over more than SNAPSHOT_MAX_AGE_MS ago.
+ */
+export type SnapshotState =
+  | { status: "ok"; snapshot: ResultSnapshotV1 }
+  | { status: "missing" | "expired" };
+
 export function loadSnapshot(): ResultSnapshotV1 | null {
+  const state = readSnapshot();
+  return state.status === "ok" ? state.snapshot : null;
+}
+
+export function readSnapshot(): SnapshotState {
   const store = storage();
-  if (!store) return null;
+  if (!store) return { status: "missing" };
   try {
     const raw = store.getItem(SNAPSHOT_KEY);
-    if (!raw) return null;
+    if (!raw) return { status: "missing" };
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) throw new Error("bad");
     const s = parsed as ResultSnapshotV1;
@@ -121,7 +136,7 @@ export function loadSnapshot(): ResultSnapshotV1 | null {
     }
 
     // Re-normalize nullable numerics defensively.
-    return {
+    const snapshot: ResultSnapshotV1 = {
       v: 1,
       savedAt: s.savedAt,
       inputs: {
@@ -154,13 +169,14 @@ export function loadSnapshot(): ResultSnapshotV1 | null {
         betterThanPercent: numOrNull(display.betterThanPercent),
       },
     };
-  } catch {
+    return { status: "ok", snapshot };
+  } catch (err) {
     try {
       store.removeItem(SNAPSHOT_KEY);
     } catch {
       // ignore
     }
-    return null;
+    return { status: err instanceof Error && err.message === "stale" ? "expired" : "missing" };
   }
 }
 
@@ -174,20 +190,25 @@ export function clearSnapshot(): void {
   }
 }
 
+// `runUnit` is the km / mi display choice for weekly running distance. It sits
+// beside `answers`, never inside it: the server's answer contract is unchanged
+// and never sees a unit.
 type SavedAnswers = {
   v: 1;
   step: number;
   answers: Partial<AssessmentAnswers>;
+  runUnit?: DistanceUnit;
 };
 
 export function saveAnswers(
   answers: Partial<AssessmentAnswers>,
   step: number,
+  runUnit?: DistanceUnit,
 ): void {
   const store = storage();
   if (!store) return;
   try {
-    const payload: SavedAnswers = { v: 1, step, answers };
+    const payload: SavedAnswers = { v: 1, step, answers, ...(runUnit ? { runUnit } : {}) };
     store.setItem(ANSWERS_KEY, JSON.stringify(payload));
   } catch {
     // ignore
@@ -197,6 +218,7 @@ export function saveAnswers(
 export function loadAnswers(): {
   step: number;
   answers: Partial<AssessmentAnswers>;
+  runUnit: DistanceUnit | null;
 } | null {
   const store = storage();
   if (!store) return null;
@@ -216,7 +238,11 @@ export function loadAnswers(): {
     ) {
       throw new Error("shape");
     }
-    return { step: Math.floor(p.step), answers: p.answers };
+    return {
+      step: Math.floor(p.step),
+      answers: p.answers,
+      runUnit: isDistanceUnit(p.runUnit) ? p.runUnit : null,
+    };
   } catch {
     try {
       store.removeItem(ANSWERS_KEY);

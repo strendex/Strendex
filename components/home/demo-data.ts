@@ -113,8 +113,8 @@ export const REVIEW_EXAMPLE = {
 /** The rest of the review, in the language of the results-page invitation. */
 export const REVIEW_CONTENTS = [
   {
-    title: "The change most likely to raise it",
-    detail: "Compare realistic improvements against your current score.",
+    title: "Which training focus fits",
+    detail: "Compare possible changes and see which focus suits your goals.",
   },
   {
     title: "What to keep doing",

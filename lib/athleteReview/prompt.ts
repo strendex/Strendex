@@ -8,6 +8,7 @@
 import type { ScoringResult } from "@/lib/scoring";
 import { kilogramsToPounds } from "@/lib/scoring/core";
 import { QUESTIONS, optionLabel } from "./questions";
+import { weeklyRunVolumePromptLabel } from "./runVolume";
 import { describeTargets } from "./targets";
 import type { AssessmentAnswers, AthleteReviewDiagnosis, Scenario } from "./types";
 
@@ -66,8 +67,11 @@ function ratio(liftKg: number | null, bodyweightKg: number): number | null {
 }
 
 // Translate enum answers into readable labels so the model never has to decode
-// internal codes.
-function readableAnswers(
+// internal codes. Weekly running distance is the canonical kilometre band with
+// its mile equivalent, the athlete's unit first: the km / mi switch in the
+// questionnaire is display-only, so the model reads the same band whichever
+// unit the athlete looked at.
+export function readableAnswers(
   answers: AssessmentAnswers,
   unitSystem: "lb" | "kg",
 ): Record<string, string | number> {
@@ -75,7 +79,9 @@ function readableAnswers(
   for (const q of QUESTIONS) {
     const value = answers[q.id];
     if (value === undefined) continue;
-    if (q.kind === "options") {
+    if (q.id === "weeklyRunVolume") {
+      out[q.id] = weeklyRunVolumePromptLabel(answers.weeklyRunVolume, unitSystem);
+    } else if (q.kind === "options") {
       out[q.id] = optionLabel(q, value, unitSystem);
     } else if (typeof value === "number" || typeof value === "string") {
       out[q.id] = value;
