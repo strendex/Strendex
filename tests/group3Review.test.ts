@@ -21,6 +21,7 @@ import { computeScore } from "../lib/scoring";
 import { SCORE_VERSION, ScoringError, datasetConfidence } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
+import { MINIMAL_REPORT } from "./fixtures/blueprint";
 
 const DATASET_A = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"; // saved result's (now retired)
 const DATASET_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"; // active now
@@ -213,22 +214,8 @@ function validAnswers(): Partial<AssessmentAnswers> {
   return out as Partial<AssessmentAnswers>;
 }
 
-const REPORT = {
-  headline: "Headline",
-  athleteSummary: "Summary",
-  profileInterpretation: "Interpretation",
-  strengths: [1, 2, 3].map((i) => ({ title: `S${i}`, explanation: "e", evidence: "v" })),
-  limiters: [1, 2, 3].map((i) => ({ title: `L${i}`, impact: "medium", explanation: "e", evidence: "v" })),
-  highestLeverageMove: { title: "t", why: "w", whatToDo: "d", whatToMaintain: "m", deprioritize: "p" },
-  priorities: [1, 2, 3].map((priority) => ({ priority, action: "a", reason: "r" })),
-  focusPlan: {
-    durationWeeks: 8, strengthFocus: "s", enduranceFocus: "e", recoveryFocus: "r",
-    // validAnswers() picks the minimum of every count: 1 day available.
-    weeklyStructure: ["d1"],
-  },
-  retest: { recommendedWeeks: 8, metricsToRetest: ["5K"], successSignal: "faster" },
-  confidenceNote: "Self-reported inputs.",
-};
+// The mocked model reply: the smallest valid ar-v5 report (fits 1 day, < 30 min).
+const REPORT = MINIMAL_REPORT;
 
 type Seen = { url: string; method: string; body: string };
 

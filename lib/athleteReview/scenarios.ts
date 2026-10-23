@@ -318,18 +318,22 @@ export function computeScenarios(args: {
   // --- Primary selection: goal override first, then percentile gap ---
   const gap = current.strengthPercentile - current.endurancePercentile;
   let primaryId: ScenarioId;
-  if (primaryGoal === "strength") primaryId = "strength_push";
+  let reason: NonNullable<Scenario["selectedFor"]>;
+  if (primaryGoal === "strength") [primaryId, reason] = ["strength_push", "goal"];
   else if (primaryGoal === "endurance" || primaryGoal === "race_prep")
-    primaryId = "endurance_push";
-  else if (gap >= 15) primaryId = "endurance_push";
-  else if (gap <= -15) primaryId = "strength_push";
-  else primaryId = "balanced";
+    [primaryId, reason] = ["endurance_push", "goal"];
+  else if (gap >= 15) [primaryId, reason] = ["endurance_push", "lower_side"];
+  else if (gap <= -15) [primaryId, reason] = ["strength_push", "lower_side"];
+  else [primaryId, reason] = ["balanced", "close_profile"];
 
   const ordered = [endurancePush, strengthPush, balanced];
-  const chosen =
-    ordered.find((s) => s.id === primaryId && s.available) ??
-    ordered.find((s) => s.available);
-  if (chosen) chosen.isPrimary = true;
+  const intended = ordered.find((s) => s.id === primaryId && s.available);
+  const chosen = intended ?? ordered.find((s) => s.available);
+  if (chosen) {
+    chosen.isPrimary = true;
+    // Why it was chosen — the rule above, recorded for the report to explain.
+    chosen.selectedFor = intended ? reason : "only_option";
+  }
 
   // Primary first, remaining in stable order.
   return ordered.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));

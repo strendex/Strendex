@@ -207,6 +207,43 @@ input, select, textarea {
   font-size: 16px;
 }
 
+/* ============================================================
+   PRINT — Performance Blueprint
+   Only when a Blueprint is on the page. Dark surfaces become a
+   plain white page; bars keep their fill so charts stay legible.
+   ============================================================ */
+@media print {
+  body:has(.blueprint-report) {
+    background: #fff !important;
+  }
+  body:has(.blueprint-report) > .fixed,
+  body:has(.blueprint-report) > div > header,
+  body:has(.blueprint-report) > div > footer,
+  body:has(.blueprint-report) nextjs-portal,
+  .blueprint-report [data-print-hide] {
+    display: none !important;
+  }
+  .blueprint-report,
+  .blueprint-report * {
+    color: #111 !important;
+    background: transparent !important;
+    border-color: #d4d4d8 !important;
+    box-shadow: none !important;
+  }
+  .blueprint-report [data-print-bar] {
+    background: #111 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .blueprint-report [data-report-section] {
+    break-inside: avoid-page;
+  }
+  .blueprint-report li,
+  .blueprint-report tr {
+    break-inside: avoid;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -46,6 +46,7 @@ import type {
   ResultSnapshotV1,
 } from "@/lib/athleteReview/types";
 import { scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
+import { isCurrentReport } from "@/lib/athleteReview/reportFormat";
 import AssessmentStep, { type AnswerValue } from "./components/AssessmentStep";
 import ReviewScreen from "./components/ReviewScreen";
 import ReportView from "./components/ReportView";
@@ -311,6 +312,11 @@ function BlueprintFlow() {
       }
 
       const review = data as AthleteReviewResponse;
+      // A response in another report format is never drawn half-empty.
+      if (!isCurrentReport(review)) {
+        failType = "unsupported_report";
+        throw new Error("We couldn't show this Blueprint. Please try again — your answers are still saved.");
+      }
       setResult(review);
       clearAnswers();
       setOutcome("report");
@@ -408,7 +414,7 @@ function BlueprintFlow() {
   return (
     <div
       className={`mx-auto w-full ${
-        isReport ? "max-w-2xl" : isEntry ? "max-w-5xl" : "max-w-xl"
+        isReport ? "max-w-3xl" : isEntry ? "max-w-5xl" : "max-w-xl"
       } py-2 sm:py-4`}
     >
       {content}

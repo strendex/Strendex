@@ -156,51 +156,100 @@ export type Scenario = {
     };
   } | null;
   isPrimary: boolean;
+  /**
+   * Why computeScenarios recommended this scenario (set on the primary only):
+   * the athlete's goal names a side, the lower side trails by 15+ points, the
+   * two sides are close, or it was the only scenario that could be projected.
+   */
+  selectedFor?: "goal" | "lower_side" | "close_profile" | "only_option";
 };
+
+// ---- The AI-written part of the Blueprint (prompt version ar-v11) ----------
+// Everything here is interpretation and coaching. No field carries a score,
+// percentile or scenario number: those are server-owned (diagnosis/scenarios).
 
 export type ReportStrength = {
   title: string;
-  explanation: string;
+  detail: string;
+  /** The athlete data this rests on, in plain words. */
   evidence: string;
 };
 
+/**
+ * A TRAINING limitation — how the athlete trains, recovers or plans. The
+ * scoring limitation (which side is lower) is Strendex's own, shown from the
+ * diagnosis, and is never written by the model.
+ */
 export type ReportLimiter = {
   title: string;
-  impact: "high" | "medium" | "low";
-  explanation: string;
+  detail: string;
   evidence: string;
+};
+
+export const SESSION_TYPES = ["strength", "run", "hybrid", "conditioning", "mobility"] as const;
+export type SessionType = (typeof SESSION_TYPES)[number];
+
+export const SESSION_INTENSITIES = ["easy", "moderate", "hard"] as const;
+export type SessionIntensity = (typeof SESSION_INTENSITIES)[number];
+
+/** One training day in a typical week of the block. Days are numbered by the server. */
+export type PlanSession = {
+  type: SessionType;
+  intensity: SessionIntensity;
+  title: string;
+  durationMinutes: number;
+  /** What to do: sets, reps and effort; run structure and effort. No invented loads or paces. */
+  prescription: string;
+  /** Why this session is in the week, for this athlete. */
+  purpose: string;
+};
+
+/** The three phases of the eight-week block; week ranges are server-owned. */
+export type PlanPhase = {
+  focus: string;
+  guidance: string;
 };
 
 export type AthleteReviewReport = {
   headline: string;
-  athleteSummary: string;
-  profileInterpretation: string;
-  strengths: ReportStrength[]; // exactly 3
-  limiters: ReportLimiter[]; // exactly 3
-  highestLeverageMove: {
-    title: string;
+  /** Two or three sentences: why the profile looks this way, for this athlete. */
+  insight: string;
+  strengths: ReportStrength[]; // 1–3
+  limiters: ReportLimiter[]; // 1–3
+  trainingDirection: {
+    emphasis: string;
     why: string;
-    whatToDo: string;
-    whatToMaintain: string;
-    /** What to stop chasing this block, and the trade-off it buys. */
-    deprioritize: string;
+    prioritize: string[]; // 1–3
+    maintain: string[]; // 1–2
+    reduce: string[]; // 1–2
   };
-  priorities: { priority: number; action: string; reason: string }[]; // exactly 3
-  focusPlan: {
-    durationWeeks: number;
-    strengthFocus: string;
-    enduranceFocus: string;
-    recoveryFocus: string;
-    weeklyStructure: string[];
+  weekPlan: {
+    sessions: PlanSession[]; // 1 … days available
+    /** How to arrange the days (spacing, order, what to do when a day is lost). */
+    arrangement: string;
   };
+  phases: PlanPhase[]; // exactly 3: weeks 1–2, 3–6, 7–8
+  recoveryGuardrails: string[]; // 1–3
   retest: {
-    recommendedWeeks: number;
-    metricsToRetest: string[];
+    /**
+     * What the retest measures. Server-owned: named by Strendex from the
+     * athlete's own benchmark (RetestPlan.measures), never by the model.
+     */
+    metrics: string[];
+    /** Exactly how to test in week 8 (and record a baseline in week 1 when needed). */
+    protocol: string;
     successSignal: string;
+    /** When and how to decide the next block's emphasis. */
+    nextDecision: string;
   };
   confidenceNote: string;
+  /** Server-owned legal copy; never the model's. */
   disclaimer: string;
 };
+
+/** Server-owned week ranges for the three phases of the eight-week block. */
+export const PHASE_WEEKS = ["Weeks 1–2", "Weeks 3–6", "Weeks 7–8"] as const;
+export const BLOCK_WEEKS = 8;
 
 export type AthleteReviewComputed = {
   hq: number;
@@ -243,7 +292,16 @@ export type AthleteReviewDiagnosis = {
     reachesHigherTier: boolean;
     /** The scenario's exact projected inputs, in the athlete's run distance and units. */
     targets: ScenarioTargets;
+    selectedFor: NonNullable<Scenario["selectedFor"]>;
   } | null;
+
+  /**
+   * The projected scenario with the largest modelled score change, or null when
+   * none is projected or several tie for it. A selection among the scenarios'
+   * own numbers — never a new calculation. The scenarios assume different
+   * changes, so this is not the most achievable or the most appropriate one.
+   */
+  largestModelled: ScenarioId | null;
 
   /** The athlete's own benchmark as they entered it: run distance and time, lifts in their unit. */
   benchmark: CurrentBenchmark;

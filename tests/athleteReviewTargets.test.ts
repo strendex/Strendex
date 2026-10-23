@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ReportView from "../app/athlete-review/components/ReportView";
 import { RECALCULATE_MESSAGE, validateBenchmark } from "../lib/athleteReview/benchmarkValidation";
 import { diagnose } from "../lib/athleteReview/diagnosis";
-import { CANONICAL_DISCLAIMER, REPORT_PROMPT_VERSION, isRestLine, validateReport } from "../lib/athleteReview/reportSchema";
+import { REPORT_PROMPT_VERSION, isRestLine, validateReport } from "../lib/athleteReview/reportSchema";
 import { computeScenarios } from "../lib/athleteReview/scenarios";
 import { loadSnapshot, saveSnapshot, snapshotHasRunContext } from "../lib/athleteReview/snapshot";
 import {
@@ -33,6 +33,7 @@ import {
   toCanonicalEnduranceSeconds,
   toKilograms,
 } from "../lib/scoring/core";
+import { FIXTURE_REPORT } from "./fixtures/blueprint";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -67,18 +68,13 @@ function scenariosFor(input: ScoringInput, primaryGoal: GoalOption) {
   return { computed, scenarios: computeScenarios({ input, dataset: DATASET, current: computed, primaryGoal }) };
 }
 
+// Hand-written example content in the current report shape (tests/fixtures/blueprint.ts),
+// with its lb-specific evidence made unit-neutral: these tests render it for
+// kg and lb athletes alike and check that Strendex's own numbers follow.
 const REPORT: AthleteReviewReport = {
-  headline: "Shift capacity toward your run.",
-  athleteSummary: "Summary.",
-  profileInterpretation: "Interpretation.",
-  strengths: [1, 2, 3].map((i) => ({ title: `S${i}`, explanation: "e", evidence: "v" })),
-  limiters: [1, 2, 3].map((i) => ({ title: `L${i}`, impact: "medium" as const, explanation: "e", evidence: "v" })),
-  highestLeverageMove: { title: "t", why: "w", whatToDo: "d", whatToMaintain: "m", deprioritize: "p" },
-  priorities: [1, 2, 3].map((priority) => ({ priority, action: "a", reason: "r" })),
-  focusPlan: { durationWeeks: 8, strengthFocus: "s", enduranceFocus: "e", recoveryFocus: "r", weeklyStructure: ["Mon — run", "Wed — lift", "Fri — run", "Sat — lift"] },
-  retest: { recommendedWeeks: 8, metricsToRetest: ["5K time"], successSignal: "faster" },
-  confidenceNote: "Self-reported.",
-  disclaimer: CANONICAL_DISCLAIMER,
+  ...FIXTURE_REPORT,
+  strengths: FIXTURE_REPORT.strengths.map((x) => ({ ...x, evidence: "Your training history and lifts." })),
+  limiters: FIXTURE_REPORT.limiters.map((l) => ({ ...l, evidence: "Your run time against your lifts." })),
 };
 
 function renderFor(input: ScoringInput, athlete: AthleteBenchmark, goal: GoalOption) {
@@ -318,13 +314,20 @@ describe("the report speaks in the athlete's units and distance", () => {
     assert.match(page, /Half marathon 1:55:00 → to ~1:5\d:\d\d/);
   });
 
-  it("the best fit leads with the athlete's numbers, then the Hybrid Score", () => {
+  it("the recommended focus shows its modelled score, then the athlete's own target, then every scenario's numbers", () => {
     const { input, athlete } = fiveKAthlete("kg");
     const { html, diagnosis } = renderFor(input, athlete, "endurance");
     const page = text(html);
     const bf = diagnosis.bestFit!;
-    const order = ["Best-fit scenario", "What this would mean in your numbers", `5K 22:10 → to ~${bf.targets.run!.target}`, "Lifts Hold current performance", `${bf.currentHybridScore} → to ${bf.projectedHybridScore}`]
-      .map((m) => page.indexOf(m));
+    const order = [
+      "Focus for this block",
+      "Endurance emphasis",
+      `${bf.currentHybridScore} → to ${bf.projectedHybridScore}`,
+      `Scenario assumes · 5K 22:10 → to ~${bf.targets.run!.target}`,
+      "Three ways your score could move",
+      `5K: 22:10 → ~${bf.targets.run!.target}`,
+      "Lifts: hold current performance",
+    ].map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
   });
@@ -333,37 +336,51 @@ describe("the report speaks in the athlete's units and distance", () => {
     const { input, athlete } = fiveKAthlete("kg");
     const { html, diagnosis } = renderFor(input, athlete, "endurance");
     const page = text(html);
-    const success = page.slice(page.indexOf("What success looks like"));
-    assert.match(success, new RegExp(`5K 22:10 → to ~${diagnosis.bestFit!.targets.run!.target}`));
-    assert.match(success, /Modeled Hybrid Score/);
-    assert.match(success, /not a promised result/);
-    assert.doesNotMatch(success, /percentile/i);
+    const success = page.slice(page.indexOf("How you’ll know it worked"));
+    assert.match(success, new RegExp(`5K 22:10 ~${diagnosis.bestFit!.targets.run!.target}`));
+    assert.match(success, /Scenario assumed/);
+    assert.match(success, /for comparison, not a target/);
+    assert.doesNotMatch(success.slice(0, success.indexOf("Compare fairly")), /percentile/i);
   });
 });
 
 describe("the weekly plan respects the athlete's training days", () => {
-  function reportWith(lines: string[]) {
-    return { ...REPORT, focusPlan: { ...REPORT.focusPlan, weeklyStructure: lines } };
+  const session = (n: number) => ({
+    type: "strength" as const,
+    intensity: "moderate" as const,
+    title: `Session ${n}`,
+    durationMinutes: 40,
+    prescription: "3 × 5, 2 reps in reserve.",
+    purpose: "p",
+  });
+  function reportWith(sessions: AthleteReviewReport["weekPlan"]["sessions"]) {
+    return { ...REPORT, weekPlan: { ...REPORT.weekPlan, sessions } };
   }
-  const training = (n: number) => Array.from({ length: n }, (_, i) => `Day ${i + 1}: session`);
+  const training = (n: number) => Array.from({ length: n }, (_, i) => session(i + 1));
+  const limitsFor = (days: number) => ({
+    maxSessions: days, maxMinutes: 60, maxLongRunMinutes: 60, maxRunSessions: days, maxHardSessions: days, allowHardRuns: true,
+    recoveryLimited: false, noAddedSessions: false, injury: false, newToTraining: false, lowRunBase: false,
+  });
 
   for (const days of [4, 5, 6, 7]) {
     it(`${days} days available: up to ${days} training days, never more`, () => {
-      const ok = validateReport(reportWith(training(days)), { daysAvailable: days });
+      const ok = validateReport(reportWith(training(days)), { limits: limitsFor(days) });
       assert.equal(ok.ok, true);
-      if (ok.ok) assert.equal(ok.report.focusPlan.weeklyStructure.length, days);
-      assert.equal(validateReport(reportWith(training(days - 1)), { daysAvailable: days }).ok, true);
+      if (ok.ok) assert.equal(ok.report.weekPlan.sessions.length, days);
+      assert.equal(validateReport(reportWith(training(days - 1)), { limits: limitsFor(days) }).ok, true);
       if (days < 7) {
-        const over = validateReport(reportWith(training(days + 1)), { daysAvailable: days });
+        const over = validateReport(reportWith(training(days + 1)), { limits: limitsFor(days) });
         assert.equal(over.ok, false);
       }
     });
   }
 
-  it("drops rest-day lines instead of counting them as training days", () => {
-    const r = validateReport(reportWith([...training(6), "Day 7: Rest"]), { daysAvailable: 6 });
+  it("drops rest-day sessions instead of counting them as training days", () => {
+    const r = validateReport(reportWith([...training(6), { ...session(7), type: "mobility", title: "Day 7: Rest" }]), {
+      limits: limitsFor(6),
+    });
     assert.equal(r.ok, true);
-    if (r.ok) assert.deepEqual(r.report.focusPlan.weeklyStructure, training(6));
+    if (r.ok) assert.deepEqual(r.report.weekPlan.sessions, training(6));
   });
 
   it("recognises rest lines, and only rest lines", () => {
@@ -375,11 +392,10 @@ describe("the weekly plan respects the athlete's training days", () => {
     }
   });
 
-  it("the rendered plan states how many training days it uses", () => {
+  it("the rendered plan states how many training days and minutes it uses", () => {
     const { input, athlete } = fiveKAthlete("kg");
     const page = text(renderFor(input, athlete, "endurance").html);
-    assert.match(page, /The next 8 weeks · 4 training days a week/);
-    assert.match(page, /Rest or easy recovery on the other days\./);
+    assert.match(page, /5 training days a week, up to 55 minutes each\. Rest or easy movement on the other days\./);
   });
 });
 
@@ -394,33 +410,40 @@ describe("AI reports may not use internal scoring terms", () => {
   ];
 
   it("a normal report passes", () => {
-    const r = validateReport(REPORT, { daysAvailable: 4 });
+    const r = validateReport(REPORT);
     assert.equal(r.ok, true);
     // Ordinary words around the terms are fine.
-    const plain = { ...REPORT, athleteSummary: "Your endurance work and your strength sessions both matter; the index finger is fine." };
-    assert.equal(validateReport(plain, { daysAvailable: 4 }).ok, true);
+    const plain = { ...REPORT, insight: "Your endurance work and your strength sessions both matter; the index finger is fine." };
+    assert.equal(validateReport(plain).ok, true);
   });
 
   for (const phrase of PHRASES) {
     it(`rejects "${phrase}" wherever the model writes it`, () => {
       const placements: AthleteReviewReport[] = [
         { ...REPORT, headline: `Your ${phrase} is the gap.` },
-        { ...REPORT, limiters: REPORT.limiters.map((l, i) => (i === 2 ? { ...l, evidence: `Your ${phrase} of 6900.` } : l)) },
-        { ...REPORT, highestLeverageMove: { ...REPORT.highestLeverageMove, deprioritize: `Chasing ${phrase}.` } },
-        { ...REPORT, focusPlan: { ...REPORT.focusPlan, weeklyStructure: [...REPORT.focusPlan.weeklyStructure.slice(0, 3), `Sat — ${phrase} work`] } },
-        { ...REPORT, retest: { ...REPORT.retest, metricsToRetest: [phrase] } },
+        { ...REPORT, limiters: REPORT.limiters.map((l, i) => (i === 1 ? { ...l, evidence: `Your ${phrase} of 6900.` } : l)) },
+        { ...REPORT, trainingDirection: { ...REPORT.trainingDirection, reduce: [`Chasing ${phrase}.`] } },
+        {
+          ...REPORT,
+          weekPlan: {
+            ...REPORT.weekPlan,
+            sessions: REPORT.weekPlan.sessions.map((x, i) => (i === 3 ? { ...x, prescription: `${phrase} work` } : x)),
+          },
+        },
+        { ...REPORT, phases: REPORT.phases.map((p, i) => (i === 2 ? { ...p, guidance: `Retest your ${phrase}.` } : p)) },
+        { ...REPORT, retest: { ...REPORT.retest, protocol: `Retest your ${phrase} on a flat loop.` } },
       ];
       for (const report of placements) {
-        const r = validateReport(report, { daysAvailable: 4 });
+        const r = validateReport(report);
         assert.equal(r.ok, false, phrase);
-        if (!r.ok) assert.equal(r.error, "internal terminology in report");
+        if (!r.ok) assert.equal(r.error, "internal_terms");
       }
     });
   }
 
   it("matches case-insensitively, hyphenated or not", () => {
     for (const variant of ["HALF-MARATHON EQUIVALENT", "Half Marathon Equivalent", "Canonical Time", "ENDURANCE INDEX", "Strength-Index", "canonical-endurance"]) {
-      const r = validateReport({ ...REPORT, profileInterpretation: `About your ${variant}.` }, { daysAvailable: 4 });
+      const r = validateReport({ ...REPORT, insight: `About your ${variant}.` });
       assert.equal(r.ok, false, variant);
     }
   });
@@ -429,7 +452,7 @@ describe("AI reports may not use internal scoring terms", () => {
     const route = read("../app/api/athlete-review/route.ts");
     assert.match(
       route,
-      /if \(!reportResult\.ok\) \{\s*logError\("openai output unusable", \{ route: ROUTE, code: "report_invalid" \}\);\s*return NextResponse\.json\(\{ error: AI_UNAVAILABLE_MESSAGE \}, \{ status: 502 \}\);/,
+      /if \(!reportResult\.ok\) \{[\s\S]*?logError\("openai output unusable", \{ route: ROUTE, code: "report_invalid", reason: reportResult\.error \}\);\s*return NextResponse\.json\(\{ error: AI_UNAVAILABLE_MESSAGE \}, \{ status: 502 \}\);/,
     );
   });
 });

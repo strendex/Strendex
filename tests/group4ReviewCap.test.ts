@@ -18,6 +18,14 @@ import { QUESTIONS } from "../lib/athleteReview/questions";
 import type { AssessmentAnswers } from "../lib/athleteReview/types";
 import { SCORE_VERSION, datasetConfidence } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
+import { MINIMAL_REPORT } from "./fixtures/blueprint";
+import {
+  DEFAULT_REVIEW_MODEL,
+  REASONING_TOKEN_ALLOWANCE,
+  REPORT_MAX_TOKENS,
+  isReasoningModel,
+  reviewModelSettings,
+} from "../lib/athleteReview/modelSettings";
 
 // --- configuration ------------------------------------------------------------------
 
@@ -149,16 +157,8 @@ function validAnswers(): Partial<AssessmentAnswers> {
   return out as Partial<AssessmentAnswers>;
 }
 
-const REPORT = {
-  headline: "Headline", athleteSummary: "Summary", profileInterpretation: "Interpretation",
-  strengths: [1, 2, 3].map((i) => ({ title: `S${i}`, explanation: "e", evidence: "v" })),
-  limiters: [1, 2, 3].map((i) => ({ title: `L${i}`, impact: "medium", explanation: "e", evidence: "v" })),
-  highestLeverageMove: { title: "t", why: "w", whatToDo: "d", whatToMaintain: "m", deprioritize: "p" },
-  priorities: [1, 2, 3].map((priority) => ({ priority, action: "a", reason: "r" })),
-  focusPlan: { durationWeeks: 8, strengthFocus: "s", enduranceFocus: "e", recoveryFocus: "r", weeklyStructure: ["1"] },
-  retest: { recommendedWeeks: 8, metricsToRetest: ["5K"], successSignal: "faster" },
-  confidenceNote: "Self-reported.",
-};
+// The mocked model reply: the smallest valid ar-v5 report (fits 1 day, < 30 min).
+const REPORT = MINIMAL_REPORT;
 
 type OpenAIMode = "ok" | "http500" | "network" | "timeout" | "abort";
 type CapMode = "count" | "error" | "garbage";
@@ -167,7 +167,7 @@ type CapMode = "count" | "error" | "garbage";
 function fakeBackend(opts: { capStart?: number; capMode?: CapMode; openai?: OpenAIMode; delayMs?: () => number } = {}) {
   const counters = new Map<string, number>();
   if (opts.capStart) counters.set(`${REVIEW_CAP_KEY}|day`, opts.capStart);
-  const state = { openaiCalls: 0, capHits: 0, perIpHits: 0, datasetReads: 0 };
+  const state = { openaiCalls: 0, capHits: 0, perIpHits: 0, datasetReads: 0, openaiBody: null as Record<string, unknown> | null };
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -187,6 +187,7 @@ function fakeBackend(opts: { capStart?: number; capMode?: CapMode; openai?: Open
     if (url.includes("/rest/v1/scoring_dataset_versions")) { state.datasetReads++; return json([DATASET_ROW]); }
     if (url.startsWith("https://api.openai.com/")) {
       state.openaiCalls++;
+      state.openaiBody = JSON.parse(String(init?.body));
       if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs!()));
       switch (opts.openai ?? "ok") {
         case "http500": return json({ error: { message: "upstream exploded with secret-ish detail" } }, 500);
@@ -308,14 +309,61 @@ describe("POST /api/athlete-review: global cap and single attempt", () => {
     });
   }
 
-  it("keeps the 3,500 output-token limit and SDK retries off; no manual retry loop", () => {
+  it("sends gpt-6-astra with medium reasoning, a bounded output limit, strict schema and no sampling parameters", async () => {
+    const b = fakeBackend();
+    try {
+      const r = await post(validBody());
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const sent = b.state.openaiBody!;
+      assert.equal(sent.model, "gpt-6-astra");
+      assert.deepEqual(sent.reasoning, { effort: "medium" });
+      assert.equal(sent.max_output_tokens, REPORT_MAX_TOKENS + REASONING_TOKEN_ALLOWANCE);
+      assert.equal(sent.store, false);
+      assert.equal((sent.text as { format: { strict: boolean } }).format.strict, true);
+      for (const k of ["temperature", "top_p", "top_logprobs", "include"]) assert.equal(k in sent, false, k);
+      assert.equal(r.body.meta.model, "gpt-6-astra");
+    } finally { b.restore(); }
+  });
+
+  it("keeps a bounded output-token limit and SDK retries off; no manual retry loop", () => {
     const src = readFileSync(new URL("../app/api/athlete-review/route.ts", import.meta.url), "utf8");
-    assert.match(src, /const MAX_OUTPUT_TOKENS = 3500;/);
+    assert.match(src, /max_output_tokens: SETTINGS\.maxOutputTokens/);
+    assert.match(src, /export const maxDuration = 300;/);
     assert.match(src, /maxRetries: 0/);
     assert.equal(/attempt < 2|isTransientOpenAIError/.test(src), false);
     assert.equal((src.match(/openai\.responses\.create\(/g) ?? []).length, 1);
     assert.ok(src.indexOf("reserveReviewAttempt(") < src.indexOf("openai.responses.create("), "reserve before the call");
     assert.ok(src.indexOf("validateAnswers(") < src.indexOf("reserveReviewAttempt("), "validate before reserving");
+  });
+});
+
+describe("Blueprint model settings", () => {
+  it("defaults to gpt-6-astra at medium effort, with room for reasoning and a timeout inside maxDuration", () => {
+    assert.equal(DEFAULT_REVIEW_MODEL, "gpt-6-astra");
+    for (const override of [undefined, "", "   "]) {
+      const s = reviewModelSettings(override);
+      assert.equal(s.model, "gpt-6-astra");
+      assert.deepEqual(s.reasoning, { effort: "medium" });
+      assert.equal(s.maxOutputTokens, REPORT_MAX_TOKENS + REASONING_TOKEN_ALLOWANCE);
+      assert.ok(s.timeoutMs > 60_000 && s.timeoutMs < 300_000, "inside the route's 300 s maxDuration");
+    }
+  });
+
+  it("a rollback to a non-reasoning model sends no reasoning settings and keeps the 4,500-token cap", () => {
+    const s = reviewModelSettings("gpt-4.1-mini");
+    assert.deepEqual(s, { model: "gpt-4.1-mini", reasoning: null, maxOutputTokens: REPORT_MAX_TOKENS, timeoutMs: 60_000 });
+    assert.equal(REPORT_MAX_TOKENS, 4500);
+  });
+
+  it("recognises reasoning families only", () => {
+    for (const m of ["gpt-6-astra", "gpt-6-sol", "gpt-5.2", "o4-mini"]) assert.equal(isReasoningModel(m), true, m);
+    for (const m of ["gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o"]) assert.equal(isReasoningModel(m), false, m);
+  });
+
+  it("the generic OPENAI_MODEL no longer selects the Blueprint model", () => {
+    const src = readFileSync(new URL("../app/api/athlete-review/route.ts", import.meta.url), "utf8");
+    assert.equal(src.includes("OPENAI_MODEL"), false);
+    assert.match(src, /reviewModelSettings\(process\.env\.OPENAI_REVIEW_MODEL\)/);
   });
 });
 

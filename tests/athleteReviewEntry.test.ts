@@ -365,6 +365,7 @@ describe("analytics", () => {
       flat("../app/athlete-review/page.tsx"),
       flat("../components/AthleteReviewCTA.tsx"),
       flat("../app/athlete-review/components/ReportView.tsx"),
+      flat("../app/athlete-review/components/report/ScenarioComparison.tsx"),
     ].join(" ");
     for (const event of [
       "athlete_review_cta_viewed",

@@ -31,6 +31,8 @@ import {
 } from "@/lib/athleteReview/benchmarkValidation";
 import { computeScenarios } from "@/lib/athleteReview/scenarios";
 import { diagnose } from "@/lib/athleteReview/diagnosis";
+import { planLimits } from "@/lib/athleteReview/planLimits";
+import { retestPlanFor } from "@/lib/athleteReview/coachingContext";
 import { buildAthleteReviewInput } from "@/lib/athleteReview/prompt";
 import {
   REPORT_JSON_SCHEMA,
@@ -40,13 +42,16 @@ import {
 import type { AthleteReviewResponse } from "@/lib/athleteReview/types";
 import { logError, logInfo, logWarn } from "@/lib/server/logging";
 import { parseReviewDailyCap, reserveReviewAttempt } from "@/lib/server/reviewCap";
+import { reviewModelSettings } from "@/lib/athleteReview/modelSettings";
 
 export const runtime = "nodejs";
+// A reasoning model can take minutes; the OpenAI timeout sits inside this.
+export const maxDuration = 300;
 
-const MODEL =
-  process.env.OPENAI_REVIEW_MODEL || process.env.OPENAI_MODEL || "gpt-4.1-mini";
-const MAX_OUTPUT_TOKENS = 3500;
-const OPENAI_TIMEOUT_MS = 60_000;
+// Model, reasoning effort, output-token limit and timeout:
+// lib/athleteReview/modelSettings.ts.
+const SETTINGS = reviewModelSettings(process.env.OPENAI_REVIEW_MODEL);
+const MODEL = SETTINGS.model;
 
 // The review is the most expensive endpoint — keep limits tight.
 const MAX_PER_MINUTE = 2;
@@ -314,12 +319,13 @@ export async function POST(req: Request) {
       diagnosis,
       answers,
       unitSystem: benchmark.unitSystem,
+      run: benchmark.run,
     });
 
     const openai = new OpenAI({
       apiKey: openaiApiKey,
       maxRetries: 0, // retry policy is handled explicitly below
-      timeout: OPENAI_TIMEOUT_MS,
+      timeout: SETTINGS.timeoutMs,
     });
 
     // Reserve ONE attempt against the shared daily cap, after every check
@@ -353,7 +359,8 @@ export async function POST(req: Request) {
             schema: REPORT_JSON_SCHEMA as unknown as Record<string, unknown>,
           },
         },
-        max_output_tokens: MAX_OUTPUT_TOKENS,
+        ...(SETTINGS.reasoning ? { reasoning: SETTINGS.reasoning } : {}),
+        max_output_tokens: SETTINGS.maxOutputTokens,
         store: false,
       });
     } catch (err) {
@@ -392,9 +399,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: AI_UNAVAILABLE_MESSAGE }, { status: 502 });
     }
 
-    const reportResult = validateReport(parsed, { daysAvailable: answers.daysAvailable });
+    const limits = planLimits(answers);
+    const reportResult = validateReport(parsed, {
+      limits,
+      focus: diagnosis.bestFit?.id ?? null,
+      // What the retest measures is Strendex's, from the athlete's own benchmark.
+      retest: retestPlanFor(answers, limits, diagnosis.benchmark),
+    });
     if (!reportResult.ok) {
-      logError("openai output unusable", { route: ROUTE, code: "report_invalid" });
+      // `reason` is a fixed validation code (REPORT_ERROR_CODES) — never the
+      // model's text or anything the athlete entered.
+      logError("openai output unusable", { route: ROUTE, code: "report_invalid", reason: reportResult.error });
       return NextResponse.json({ error: AI_UNAVAILABLE_MESSAGE }, { status: 502 });
     }
 

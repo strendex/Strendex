@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ReportView from "../app/athlete-review/components/ReportView";
 import { diagnose, nextTierFor } from "../lib/athleteReview/diagnosis";
 import { buildAthleteReviewInput } from "../lib/athleteReview/prompt";
-import { CANONICAL_DISCLAIMER, REPORT_PROMPT_VERSION } from "../lib/athleteReview/reportSchema";
+import { CANONICAL_DISCLAIMER, REPORT_JSON_SCHEMA, REPORT_PROMPT_VERSION } from "../lib/athleteReview/reportSchema";
 import { computeScenarios } from "../lib/athleteReview/scenarios";
 import { scenarioTargets, type AthleteBenchmark } from "../lib/athleteReview/targets";
 import type {
@@ -22,6 +22,8 @@ import type {
   Scenario,
 } from "../lib/athleteReview/types";
 import { computeScore, getArchetype, type ScoringInput } from "../lib/scoring";
+import { FIXTURE_ANSWERS, FIXTURE_REPORT } from "./fixtures/blueprint";
+import { planLimits } from "../lib/athleteReview/planLimits";
 
 // A reference population of 0..99, so a percentile reads close to the index.
 const DATASET = {
@@ -56,19 +58,8 @@ function stated(sp: number, ep: number, hq: number, archetype: string) {
   return { hq, archetype, strengthPercentile: sp, endurancePercentile: ep };
 }
 
-const REPORT: AthleteReviewReport = {
-  headline: "Your run is where the next points are.",
-  athleteSummary: "Summary prose.",
-  profileInterpretation: "Interpretation prose.",
-  strengths: [1, 2, 3].map((i) => ({ title: `Strength ${i}`, explanation: "e", evidence: "v" })),
-  limiters: [1, 2, 3].map((i) => ({ title: `Limiter ${i}`, impact: "medium" as const, explanation: "e", evidence: "v" })),
-  highestLeverageMove: { title: "Build the aerobic base", why: "w", whatToDo: "d", whatToMaintain: "m", deprioritize: "Chasing strength PRs." },
-  priorities: [1, 2, 3].map((priority) => ({ priority, action: "a", reason: "r" })),
-  focusPlan: { durationWeeks: 8, strengthFocus: "s", enduranceFocus: "e", recoveryFocus: "r", weeklyStructure: ["1", "2", "3", "4", "5"] },
-  retest: { recommendedWeeks: 8, metricsToRetest: ["5K"], successSignal: "faster" },
-  confidenceNote: "Self-reported inputs.",
-  disclaimer: CANONICAL_DISCLAIMER,
-};
+// Hand-written example content in the current report shape (tests/fixtures/blueprint.ts).
+const REPORT: AthleteReviewReport = FIXTURE_REPORT;
 
 function response(r: ReturnType<typeof review>, report: AthleteReviewReport = REPORT): AthleteReviewResponse {
   return {
@@ -91,10 +82,10 @@ function response(r: ReturnType<typeof review>, report: AthleteReviewReport = RE
 const render = (res: AthleteReviewResponse) =>
   renderToStaticMarkup(createElement(ReportView, { result: res, onRetake: () => {} }));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-/** The deterministic block at the top of the report. */
+/** The deterministic block at the top of the report, up to the model's interpretation. */
 function diagnosisBlock(html: string): string {
   const start = html.indexOf('data-section="diagnosis"');
-  const end = html.indexOf("The numbers above come from Strendex scoring");
+  const end = html.indexOf('data-ai="interpretation"');
   assert.ok(start >= 0 && end > start, "diagnosis block present before the written analysis");
   return html.slice(start, end);
 }
@@ -174,6 +165,7 @@ describe("diagnosis: best-fit scenario", () => {
         projectedTier: primary.projected.tier,
         reachesHigherTier: diagnosis.bestFit!.reachesHigherTier,
         targets: scenarioTargets(primary, athleteFor(input)),
+        selectedFor: primary.selectedFor,
       });
     }
   });
@@ -190,10 +182,9 @@ describe("diagnosis: best-fit scenario", () => {
     const r = review(STRENGTH_HEAVY);
     const html = render(response({ ...r, diagnosis: { ...r.diagnosis, bestFit: null } }));
     const top = text(diagnosisBlock(html));
-    assert.match(top, /couldn’t project a score change for this profile/);
-    assert.doesNotMatch(top, /→|pts\b|Estimated over/);
-    assert.match(text(html), /Your best-fit training direction/);
-    assert.doesNotMatch(text(html), /How to apply your best-fit scenario/);
+    assert.match(top, /couldn’t model a score change from your numbers/);
+    assert.doesNotMatch(top, /→|pts\b|Modelled Hybrid Score/);
+    assert.doesNotMatch(text(html), /Matches your goal|Based on your profile/);
   });
 });
 
@@ -250,16 +241,29 @@ describe("diagnosis: next tier", () => {
 });
 
 describe("report renderer", () => {
-  it("H. leads with the diagnosis, before any AI prose", () => {
+  it("H. leads with Strendex's numbers, then the model's interpretation, then the plan", () => {
     const html = render(response(review(STRENGTH_HEAVY)));
     const page = text(html);
     // Nothing the model wrote appears before the deterministic block ends.
-    const beforeAnalysis = text(html.slice(0, html.indexOf("The numbers above come from Strendex scoring")));
+    const beforeAnalysis = text(html.slice(0, html.indexOf('data-ai="interpretation"')));
     assert.ok(!beforeAnalysis.includes(REPORT.headline), "AI headline is below the diagnosis");
     assert.match(html, /<h1[^>]*>Your Performance Blueprint<\/h1>/);
-    const order = ["Your Performance Blueprint", "Performance diagnosis", "What’s holding your score back", "Best-fit scenario", "Next tier", "The numbers above come from Strendex scoring", "What this means", REPORT.headline, REPORT.athleteSummary, REPORT.profileInterpretation]
-      .map((m) => page.indexOf(m));
-    assert.ok(order.every((i) => i >= 0), "every section present");
+    const order = [
+      "Your Performance Blueprint",
+      "01 · Your performance",
+      "Hybrid Score",
+      "Focus for this block",
+      REPORT.headline,
+      "What’s limiting your score",
+      "Three ways your score could move",
+      REPORT.trainingDirection.emphasis,
+      "Your training week",
+      "How the 8 weeks progress",
+      "Recovery guardrails",
+      "How you’ll know it worked",
+      "Print or save as PDF",
+    ].map((m) => page.indexOf(m));
+    assert.ok(order.every((i) => i >= 0), `every section present: ${JSON.stringify(order)}`);
     assert.deepEqual([...order].sort((a, b) => a - b), order);
   });
 
@@ -269,11 +273,10 @@ describe("report renderer", () => {
     const top = text(diagnosisBlock(render(response(r))));
     assert.ok(top.includes(`${d.strengthPercentile.toFixed(1)}%`));
     assert.ok(top.includes(`${d.endurancePercentile.toFixed(1)}%`));
-    assert.ok(top.includes(`Endurance is your lower side, ${d.percentileGap} percentile points behind strength.`));
+    assert.ok(top.includes(`Your endurance trails your strength by ${d.percentileGap} percentile points.`));
     assert.ok(top.includes(`${d.bestFit!.currentHybridScore} → to ${d.bestFit!.projectedHybridScore} +${d.bestFit!.projectedGain} pts`));
-    assert.equal(d.bestFit!.reachesHigherTier, false, "fixture stays in its tier");
-    assert.ok(top.includes(`Estimated over ~${d.bestFit!.horizonWeeks} weeks · stays ${d.bestFit!.projectedTier}`));
-    if (d.nextTier) assert.ok(top.includes(`${d.nextTier.tier} starts at ${d.nextTier.threshold}`));
+    assert.match(top, /What-if Hybrid Score/);
+    if (d.nextTier) assert.ok(top.includes(`Next tier: ${d.nextTier.tier} from ${d.nextTier.threshold}`));
   });
 
   it("H. the diagnosis block does not change with the AI text, only with the diagnosis", () => {
@@ -281,8 +284,8 @@ describe("report renderer", () => {
     const decoy: AthleteReviewReport = {
       ...REPORT,
       headline: "You will reach 99 and gain +40 pts in 2 weeks.",
-      athleteSummary: "Your score will be 97.",
-      highestLeverageMove: { ...REPORT.highestLeverageMove, title: "+25 pts guaranteed" },
+      insight: "Your score will be 97.",
+      trainingDirection: { ...REPORT.trainingDirection, emphasis: "+25 pts guaranteed" },
     };
     const a = diagnosisBlock(render(response(r)));
     const b = diagnosisBlock(render(response(r, decoy)));
@@ -293,40 +296,57 @@ describe("report renderer", () => {
     assert.match(text(diagnosisBlock(render(response({ ...r, diagnosis: moved })))), /77 \+13 pts/);
   });
 
-  it("does not repeat the best-fit scenario under other scenarios", () => {
+  it("explains why the recommended scenario was chosen", () => {
+    const top = (goal: GoalOption, input = STRENGTH_HEAVY) => text(diagnosisBlock(render(response(review(input, goal)))));
+    assert.match(top("strength"), /Matches your goal: your main goal is strength-focused\./);
+    assert.match(top("endurance"), /Matches your goal: your main goal is endurance-focused\./);
+    // A scoring rule, not a training-safety assessment: never "recommended for you".
+    assert.doesNotMatch(text(render(response(review(STRENGTH_HEAVY, "strength")))), /Recommended for you|Recommended because/);
     const r = review(STRENGTH_HEAVY);
-    const page = text(render(response(r)));
-    const others = page.slice(page.indexOf("Other modeled scenarios"));
-    assert.ok(page.includes("Other modeled scenarios"));
-    assert.ok(!others.includes(r.diagnosis.bestFit!.title));
+    if (r.diagnosis.bestFit!.selectedFor === "lower_side") {
+      assert.match(top("raise_score"), /trails your strength by 15 or more percentile points/);
+    }
   });
 
-  it("uses athlete-facing section names", () => {
+  it("uses athlete-facing section names and never shows raw indices", () => {
     const page = text(render(response(review(STRENGTH_HEAVY))));
-    for (const label of ["What this means", "What’s already working", "What’s getting in the way", "How to apply your best-fit scenario", "The main shift", "Keep", "Deprioritize this block", "Your priorities", "Your next training block", "Recovery and constraint guardrail", "What success looks like"]) {
+    for (const label of ["What’s limiting your score", "What’s already working", "Prioritise", "Maintain", "Reduce", "Your training week", "Arranging your week.", "Compare fairly", "Then decide your next block:"]) {
       assert.ok(page.includes(label), label);
     }
-    // The best fit is chosen for goal and profile fit, not as the largest gain.
-    assert.doesNotMatch(page, /one change most likely to raise/i);
-    assert.doesNotMatch(page, /LIMITERS|HIGHEST-LEVERAGE|Locked/i);
+    assert.doesNotMatch(page, /\bindex\b|LIMITERS|HIGHEST-LEVERAGE|Locked/i);
+    assert.doesNotMatch(page, /one change most likely to raise|biggest opportunity/i);
   });
 
-  it("keeps the raw indices out of the headline numbers", () => {
-    const html = render(response(review(STRENGTH_HEAVY)));
-    assert.match(html, /<details[^>]*>[\s\S]*Underlying index values/);
-  });
-
-  it("links the disclaimer to the methodology", () => {
+  it("links the disclaimer to the methodology and offers print, score and retake", () => {
     const html = render(response(review(STRENGTH_HEAVY)));
     assert.match(html, /href="\/methodology"[^>]*>Read the methodology/);
+    assert.match(text(html), /Print or save as PDF/);
+    assert.match(text(html), /Back to my Hybrid Score/);
+    assert.match(text(html), /Retake assessment/);
+    assert.match(text(html), /kept in this browser tab only/);
+  });
+
+  it("is print-ready: the report is marked, actions are hidden, bars keep their fill", () => {
+    const html = render(response(review(STRENGTH_HEAVY)));
+    assert.match(html, /class="blueprint-report/);
+    assert.match(html, /data-print-hide/);
+    assert.ok((html.match(/data-print-bar/g) ?? []).length >= 4, "bars and tracks are marked for print");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const print = css.slice(css.indexOf("@media print"));
+    assert.match(print, /body:has\(\.blueprint-report\)/);
+    // The layout's fixed dark backdrop must not print under the report.
+    assert.match(print, /body:has\(\.blueprint-report\) > \.fixed,/);
+    assert.match(print, /\[data-print-hide\][\s\S]*display: none !important/);
+    assert.match(print, /\[data-print-bar\][\s\S]*print-color-adjust: exact/);
   });
 });
 
 describe("prompt", () => {
   const r = review(STRENGTH_HEAVY);
-  const answers = {
+  const answers: AssessmentAnswers = {
+    ...FIXTURE_ANSWERS,
     primaryGoal: "raise_score", strengthSessions: 6, enduranceSessions: 3, daysAvailable: 6, mainConstraint: "time",
-  } as AssessmentAnswers;
+  };
   const { system, user } = buildAthleteReviewInput({
     computed: r.computed,
     benchmark: STRENGTH_HEAVY,
@@ -354,13 +374,15 @@ describe("prompt", () => {
   });
 
   it("requires synthesis, not restatement", () => {
-    assert.match(system, /must connect at least two pieces of athlete context/);
+    assert.match(system, /links at least two pieces of athlete context .* and explains the decision they imply, once\./);
     assert.match(system, /Do not restate a number merely to prove you saw it/);
-    assert.match(system, /highestLeverageMove\.deprioritize: what to deliberately stop chasing this block/);
+    assert.match(system, /reduce: what to deliberately stop chasing this block/);
+    assert.match(system, /EACH SECTION HAS ONE JOB — say each thing once, where it belongs:/);
+    assert.match(system, /Fewer, better items\./);
   });
 
   it("favours reallocation over added workload when time or recovery is the constraint", () => {
-    assert.match(system, /If the main constraint is time or recovery, or the athlete already does as many sessions as days available .* do not add total workload: reallocate the sessions they already do\./);
+    assert.match(system, /If the main constraint is time or recovery, or the athlete already does as many sessions as days available .* do not add total workload: change what the sessions they already do contain\./);
     assert.deepEqual(data.trainingLoad, {
       strengthSessionsPerWeek: 6,
       enduranceSessionsPerWeek: 3,
@@ -370,12 +392,34 @@ describe("prompt", () => {
     });
   });
 
-  it("asks for one weekly line per training day, never a rest day", () => {
-    assert.match(system, /one line per TRAINING day, at most DATA\.trainingLoad\.daysAvailable lines\. Never include a rest day as a line/);
+  it("asks for one session per training day within the athlete's limits, never a rest day", () => {
+    assert.match(system, /one entry per TRAINING day of a typical week, at most DATA\.planLimits\.maxSessions, in a sensible order but not tied to particular days\. Never include a rest day/);
+    assert.deepEqual(data.planLimits, planLimits(answers));
+    assert.equal(data.blockWeeks, 8);
   });
 
-  it("retests the athlete's own run and lifts", () => {
-    assert.match(system, /retest\.metricsToRetest: the athlete's own run distance and lifts .* never a percentile, index or score/);
+  it("forbids invented loads, paces and heart-rate numbers, and sudden running increases", () => {
+    assert.match(system, /never prescribe a load in kg or lb or as a percentage of a max/);
+    assert.match(system, /Never give a pace per km or mile, or a heart-rate number or range/);
+    assert.match(system, /never name an equipment weight either/);
+    assert.match(system, /if you say "zone 2", describe it as easy, conversational effort, never as a heart-rate figure/);
+    assert.match(system, /may not be one-repetition maximums/);
+    assert.match(system, /A faster modelled run time is never a reason to add sudden mileage/);
+    assert.match(system, /gets simpler sessions and no intervals/);
+  });
+
+  it("never treats the scenarios as equal effort or the largest gain as best", () => {
+    assert.match(system, /The scenarios assume DIFFERENT changes/);
+    assert.match(system, /never call the largest modelled gain the easiest or the best option/);
+    assert.ok(Array.isArray(data.scoreScenarios[0].assumes));
+    assert.equal("largestModelledScenario" in data.diagnosis, true);
+    assert.equal(data.diagnosis.bestFit.selectedFor, r.diagnosis.bestFit!.selectedFor);
+  });
+
+  it("retests what Strendex measures, never a score: the model does not name the measures", () => {
+    assert.equal("metrics" in REPORT_JSON_SCHEMA.properties.retest.properties, false);
+    assert.match(system, /Strendex shows DATA\.retestPlan\.measures by name above your protocol — you do not name the measures/);
+    assert.match(system, /Retest results show whether training is working; they never change the Hybrid Score/);
   });
 
   it("carries no internal endurance or index values", () => {
@@ -391,7 +435,7 @@ describe("prompt", () => {
   });
 
   it("bumps the prompt version", () => {
-    assert.equal(REPORT_PROMPT_VERSION, "ar-v4");
+    assert.equal(REPORT_PROMPT_VERSION, "ar-v11");
   });
 });
 

@@ -1,0 +1,55 @@
+"use client";
+
+// Section G — context, the server-owned disclaimer and actions. Printing uses
+// the browser's own print / save-as-PDF; the print stylesheet lives in
+// app/globals.css under body:has(.blueprint-report).
+
+import Link from "next/link";
+import type { AthleteReviewReport } from "@/lib/athleteReview/types";
+import { FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../primitives";
+
+export default function ReportActions({
+  report,
+  onRetake,
+}: {
+  report: AthleteReviewReport;
+  onRetake: () => void;
+}) {
+  return (
+    <footer className="border-t border-white/10 pb-4 pt-8">
+      <p className="text-[13px] leading-relaxed text-white/55">{report.confidenceNote}</p>
+      <p className="mt-3 text-xs leading-relaxed text-white/40">
+        {report.disclaimer}{" "}
+        <Link
+          href="/methodology"
+          className={`rounded text-white/60 underline underline-offset-4 hover:text-white ${FOCUS_RING}`}
+        >
+          Read the methodology
+        </Link>
+      </p>
+
+      <div data-print-hide>
+        <p className="mt-6 text-[13px] leading-relaxed text-white/55">
+          This Blueprint is kept in this browser tab only. Print it or save it as a PDF to keep a copy.
+        </p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => window.print()} className={`${PRIMARY_BUTTON} sm:flex-1`}>
+            Print or save as PDF
+          </button>
+          <Link href="/tool" className={`${SECONDARY_BUTTON} sm:flex-1`}>
+            Back to my Hybrid Score
+          </Link>
+        </div>
+        <div className="mt-2 text-center sm:text-left">
+          <button
+            type="button"
+            onClick={onRetake}
+            className={`h-11 rounded-lg px-2 text-[13px] font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+          >
+            Retake assessment
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}
