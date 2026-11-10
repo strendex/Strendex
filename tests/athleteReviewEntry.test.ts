@@ -121,7 +121,7 @@ describe("results page: Blueprint invitation", () => {
 
   it("states the one-time price once and says the numbers carry over", () => {
     assert.equal(BLUEPRINT_PRICE, "US$5.00");
-    assert.equal(BLUEPRINT_PRICE_LINE, "US$5.00 one-time · no subscription");
+    assert.equal(BLUEPRINT_PRICE_LINE, "US$5.00 one-time, tax included · no subscription");
     assert.equal(cta.match(/BLUEPRINT_PRICE_LINE\}/g)?.length, 1);
     assert.doesNotMatch(cta, /US\$5(?!\.00)/);
     assert.match(cta, /Your score, lifts and run carry over\./);
@@ -332,7 +332,7 @@ describe("landing for direct visitors", () => {
 
   it("discloses the Blueprint price before anything starts", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
-    assert.match(page, /US\$5\.00 one-time · no subscription/);
+    assert.match(page, /US\$5\.00 one-time, tax included · no subscription/);
     assert.match(page, /Five steps: training, goals and recovery\./);
   });
 

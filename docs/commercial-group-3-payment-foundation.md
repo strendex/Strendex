@@ -1,8 +1,24 @@
 # Commercial Group 3 — Stripe payment foundation
 
-**Status: local only.** Nothing is deployed, and the migration is applied nowhere.
+**Status:** commit `30d848b` is on a Vercel Preview with no Stripe credentials, so payments there are off. The migration is applied to staging Supabase only. The Managed Payments changes below are local and untested against Stripe.
 
-This foundation lets the server freeze a validated questionnaire, open a $5.00 USD one-time, card-only Checkout Session bound to the buyer's browser, and record verified payments, refunds and disputes. Each paid order gets a separate eligibility record. Nothing reads that eligibility yet.
+This foundation lets the server freeze a validated questionnaire, open a US$5.00 one-time, tax-inclusive Stripe Managed Payments Checkout Session bound to the buyer's browser, and record verified payments, refunds and disputes. Each paid order gets a separate eligibility record. Nothing reads that eligibility yet.
+
+## Stripe Managed Payments
+
+Stripe, appearing to buyers as Link, is the merchant of record: it calculates, collects and remits sales tax, VAT and GST, sends receipts, and handles disputes and transaction support. Buyers' statements read `LINK.COM* …`.
+
+| Setting | Value | Why |
+|---|---|---|
+| `managed_payments` | `{ enabled: true }` | Turns Managed Payments on for the session. Requires API version `2025-03-31.basil` or later; `stripe@23.1.0` pins `2026-10-28.endive`. |
+| `price_data.tax_behavior` | `inclusive` | Tax comes out of the US$5.00, so the buyer pays US$5.00 and the session and line-item totals stay `500` `usd`. The webhook and database checks depend on this. |
+| `product_data.tax_code` | `txcd_10701411` | Electronically Delivered Information Services, Personal Use. On Stripe's list of codes eligible for Managed Payments. Products are inline, so nothing is created in the Stripe Dashboard. |
+| `adaptive_pricing` | not sent | Managed Payments refuses it: Adaptive Pricing is always on. The buyer may pay in local currency, at a 2–4% conversion fee they pay. The session and PaymentIntent still report the integration amount and currency, `500` `usd`, with the local amount in `presentment_details`. |
+| payment method parameters | not sent | Stripe chooses the methods. Cards, Apple Pay, Google Pay and Link can't be turned off. |
+
+**Payment methods.** Until Stripe Support switches the account to its "No local payment methods" configuration, Stripe's default Managed Payments configuration offers local methods, such as Cash App Pay, Pix, UPI, Bancontact, and Korean cards and wallets, to eligible buyers. Klarna and Afterpay are off by default. Request the change before launch. If a delayed method is used anyway, its completed-but-unpaid session goes to `needs_review` and is never marked paid, because `async_payment_succeeded` isn't handled.
+
+**Refunds and disputes.** Stripe can refund a buyer within 60 days, including when you don't answer a Link support escalation within 48 hours, and it handles disputes itself, possibly by accepting them. Both still arrive as `charge.refunded`, `refund.*` and `charge.dispute.*` events and are handled as below. A refund returns the tax the buyer paid; in some jurisdictions Stripe still deducts that tax from your balance.
 
 **Not in this slice:** the checkout button, a page that shows an order to its browser, report generation, email and email-based recovery.
 
@@ -79,7 +95,7 @@ The Supabase project decides the Stripe mode, and `VERCEL_ENV` and the key prefi
 | Payment record | Meaning |
 |---|---|
 | `awaiting_payment` | Checkout created and not finished. |
-| `paid` | Stripe reports the session complete and paid, with one item at $5.00 USD. Refunds and disputes are recorded beside it, not instead of it. |
+| `paid` | Stripe reports the session complete and paid, with one item totalling $5.00 USD, tax included. Refunds and disputes are recorded beside it, not instead of it. |
 | `expired` | The session expired unpaid. |
 | `needs_review` | Anything inconsistent, such as a wrong amount or mode, or a payment after expiry. A person resolves it. |
 
@@ -112,7 +128,7 @@ Making an order eligible requires a recorded payment that matches the order's pr
 
 - **What `service_role` can't do:** write payment, refund, dispute or eligibility columns, write the event ledger, delete anything, or call manual resolution.
 - **What it can do:** call `blueprint_apply_stripe_fact`. So the service key must stay server-only, because whoever holds it can assert a fact. The function still enforces the fixed price and one-way eligibility.
-- **Price:** fixed in the database at `500` and `usd`. Adaptive Pricing is off, and payment methods are limited to `card`, which covers eligible Apple Pay and Google Pay.
+- **Price:** fixed in the database at `500` and `usd`, tax included. Managed Payments' Adaptive Pricing and tax change what the buyer sees, not those totals. A session that totals anything else, such as tax added on top, goes to review.
 - **Stored data:** no customer details are stored, and logs contain no keys or Stripe or order identifiers.
 
 ## Testing
@@ -126,6 +142,11 @@ tests/sql/run-disposable.sh                                # throwaway local Pos
 
 ## Before this can go live
 
-1. Apply the migration to staging and run an end-to-end Stripe sandbox test. That test must check that a card-only session shows Apple Pay and Google Pay, and that a refund, a partial refund and a dispute behave as above.
+1. Enable Managed Payments in the Stripe sandbox, ask Stripe Support for the "No local payment methods" configuration, and set the support email in business details. Then run an end-to-end sandbox test against staging, which already has the migration:
+   - Stripe accepts the session parameters.
+   - Taxed US and EU billing addresses each pay US$5.00, with session and line-item totals of `500` `usd`.
+   - A local-currency payment (a `+location_XX` test email) still reports `500` `usd` on the session, PaymentIntent and Charge.
+   - Only cards, Apple Pay, Google Pay and Link are offered once Support has changed the configuration.
+   - A refund, a partial refund and a dispute behave as above.
 2. Gate `/api/athlete-review` behind an eligible order, generating from the stored snapshot. **Until then, don't add an OpenAI key to any environment that also has `SUPABASE_SERVICE_ROLE_KEY`.**
-3. Add the return page, which reads the order through the browser's cookie, and the email recovery link. Decide how long paid snapshots are kept, and update the privacy policy and terms.
+3. Add the return page, which reads the order through the browser's cookie, and the email recovery link. Decide how long paid snapshots are kept, and update the privacy policy and terms, including that Link (Stripe) is the merchant of record and collects the buyer's name, email and billing address.

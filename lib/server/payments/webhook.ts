@@ -90,7 +90,14 @@ const EMPTY: Omit<FactCore, "kind"> = {
 /**
  * What the current Checkout Session proves. Null means nothing to record yet.
  * Stricter than `payment_status != unpaid`: this product always costs money and
- * allows only cards, so anything but complete-and-paid is an anomaly.
+ * launches without delayed payment methods, so anything but complete-and-paid is
+ * an anomaly. A delayed method that Stripe offers anyway ends in review, never
+ * in a paid order: `async_payment_succeeded` is not handled.
+ *
+ * Amounts: the price is tax-inclusive, so with Managed Payments tax comes out of
+ * the 500 and the line item's and session's totals stay 500 USD. Adaptive
+ * Pricing reports the buyer's local amount only in `presentment_details`. A
+ * session whose total is not 500 USD, such as tax added on top, is an anomaly.
  */
 export function checkoutFactFrom(session: Stripe.Checkout.Session, orderId: string): FactCore | null {
   if (session.status === "open") return null;

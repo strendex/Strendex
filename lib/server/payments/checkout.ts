@@ -34,6 +34,8 @@ import {
   BLUEPRINT_CURRENCY,
   BLUEPRINT_PRODUCT,
   BLUEPRINT_PRODUCT_NAME,
+  BLUEPRINT_TAX_BEHAVIOR,
+  BLUEPRINT_TAX_CODE,
 } from "./product";
 import { SNAPSHOT_SCHEMA_VERSION, buildSnapshot } from "./questionnaire";
 
@@ -90,21 +92,24 @@ export function buildSessionParams(
 
   return {
     mode: "payment",
-    // Cards only, which includes eligible Apple Pay and Google Pay. No delayed
-    // methods. On the pinned API version payment_method_types is not accepted.
-    allowed_payment_method_types: ["card"],
+    // Stripe Managed Payments: Stripe (as Link) is the merchant of record and
+    // handles tax. Under it Stripe chooses the payment methods and Adaptive
+    // Pricing is always on, so this sends no payment method or adaptive_pricing
+    // parameters. Cards, Apple Pay, Google Pay and Link are always offered; local
+    // methods depend on the account's Managed Payments configuration, set by
+    // Stripe Support. Adaptive Pricing still reports the session in USD.
+    managed_payments: { enabled: true },
     line_items: [
       {
         quantity: 1,
         price_data: {
           currency: order.currency,
           unit_amount: order.amountCents,
-          product_data: { name: BLUEPRINT_PRODUCT_NAME },
+          tax_behavior: BLUEPRINT_TAX_BEHAVIOR,
+          product_data: { name: BLUEPRINT_PRODUCT_NAME, tax_code: BLUEPRINT_TAX_CODE },
         },
       },
     ],
-    // Exactly the advertised price: Adaptive Pricing adds a conversion fee.
-    adaptive_pricing: { enabled: false },
     client_reference_id: order.id,
     metadata,
     payment_intent_data: { metadata },

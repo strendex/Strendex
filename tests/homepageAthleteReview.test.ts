@@ -134,7 +134,7 @@ describe("homepage Performance Blueprint section renders", () => {
   it("offers 'Build my Blueprint' with the one-time price, under the Blueprint name", () => {
     assert.match(text, /Performance Blueprint/);
     assert.match(text, /Build my Blueprint/);
-    assert.match(text, /US\$5\.00 one-time · no subscription/);
+    assert.match(text, /US\$5\.00 one-time, tax included · no subscription/);
     assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
     assert.match(html, /href="\/athlete-review"/);
   });

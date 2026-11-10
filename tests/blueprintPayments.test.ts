@@ -51,7 +51,12 @@ import {
   type ReconcileCandidate,
   type StripeFact,
 } from "../lib/server/payments/orderRepository";
-import { BLUEPRINT_AMOUNT_CENTS, BLUEPRINT_PRODUCT } from "../lib/server/payments/product";
+import {
+  BLUEPRINT_AMOUNT_CENTS,
+  BLUEPRINT_PRODUCT,
+  BLUEPRINT_PRODUCT_NAME,
+  BLUEPRINT_TAX_CODE,
+} from "../lib/server/payments/product";
 import { buildSnapshot, canonicalJson } from "../lib/server/payments/questionnaire";
 import {
   HANDLED_EVENT_TYPES,
@@ -424,19 +429,43 @@ const asBrowser = (token: string) => ({ cookie: `${SECURE_COOKIE_NAME}=${token}`
 describe("checkout session parameters", () => {
   const params = buildSessionParams({ id: ORDER_ID, amountCents: 500, currency: "usd", createdAt: new Date(NOW).toISOString() }, CHECKOUT_CONFIG);
 
-  it("sells exactly one $5.00 USD one-time product, cards only", () => {
+  it("sells exactly one $5.00 USD one-time product, tax included, through Managed Payments", () => {
     assert.equal(params.mode, "payment");
+    assert.deepEqual(params.managed_payments, { enabled: true });
     assert.equal(params.line_items?.length, 1);
     const item = params.line_items?.[0];
     assert.equal(item?.quantity, 1);
     assert.equal(item?.price_data?.unit_amount, 500);
     assert.equal(item?.price_data?.currency, "usd");
+    assert.equal(item?.price_data?.tax_behavior, "inclusive");
     assert.equal(item?.price_data?.recurring, undefined);
+    assert.deepEqual(item?.price_data?.product_data, { name: BLUEPRINT_PRODUCT_NAME, tax_code: "txcd_10701411" });
+    assert.equal(BLUEPRINT_TAX_CODE, "txcd_10701411");
     assert.equal(BLUEPRINT_PRICE, `US$${(BLUEPRINT_AMOUNT_CENTS / 100).toFixed(2)}`);
-    assert.deepEqual(params.allowed_payment_method_types, ["card"]);
-    assert.equal("payment_method_types" in params, false);
-    assert.deepEqual(params.adaptive_pricing, { enabled: false });
     assert.equal(params.allow_promotion_codes, undefined);
+    assert.equal(params.subscription_data, undefined);
+  });
+
+  it("sends none of the parameters Managed Payments refuses or controls itself", () => {
+    // From Stripe's "Remove unsupported parameters" list for one-time payments.
+    // allowed_payment_method_types is not on it, but Stripe picks the methods.
+    for (const key of [
+      "adaptive_pricing",
+      "automatic_tax",
+      "tax_id_collection",
+      "payment_method_types",
+      "allowed_payment_method_types",
+      "excluded_payment_method_types",
+      "payment_method_configuration",
+      "customer_update",
+      "shipping_address_collection",
+      "shipping_options",
+      "invoice_creation",
+    ]) {
+      assert.equal(key in params, false, key);
+    }
+    // No shipping, Connect, statement descriptor or receipt settings on the PaymentIntent.
+    assert.deepEqual(Object.keys(params.payment_intent_data ?? {}), ["metadata"]);
   });
 
   it("names this environment and order, and carries no questionnaire data", () => {
@@ -1027,6 +1056,8 @@ describe("POST /api/stripe/webhook: checkout events read the current session", (
       [{ line_items: { has_more: true, data: [{ quantity: 1, amount_total: 500, currency: "usd" }] } }, "line_items_mismatch"],
       [{ line_items: { has_more: false, data: [{ quantity: 2, amount_total: 500, currency: "usd" }] } }, "line_items_mismatch"],
       [{ line_items: { has_more: false, data: [{ quantity: 1, amount_total: 100, currency: "usd" }] } }, "line_items_mismatch"],
+      // Tax added on top of the price instead of included in it.
+      [{ line_items: { has_more: false, data: [{ quantity: 1, amount_subtotal: 500, amount_tax: 41, amount_total: 541, currency: "usd" }] } }, "line_items_mismatch"],
       [{ line_items: { has_more: false, data: [{ quantity: 1, amount_total: 500, currency: "eur" }] } }, "line_items_mismatch"],
       [{ line_items: { has_more: false, data: [] } }, "line_items_mismatch"],
     ];
@@ -1035,6 +1066,28 @@ describe("POST /api/stripe/webhook: checkout events read the current session", (
       assert.equal(fact?.kind, "checkout_review", reason);
       assert.equal(fact?.reviewReason, reason);
     }
+  });
+
+  it("records a tax-inclusive Managed Payments session paid in local currency as $5.00 USD", () => {
+    // Tax comes out of the 500, and Adaptive Pricing reports the local amount
+    // only in presentment_details, so the totals checked stay 500 USD.
+    const fact = checkoutFactFrom(
+      sessionObject({
+        managed_payments: { enabled: true },
+        amount_subtotal: 500,
+        total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 83 },
+        presentment_details: { presentment_amount: 445, presentment_currency: "eur" },
+        line_items: {
+          object: "list",
+          has_more: false,
+          data: [{ quantity: 1, amount_subtotal: 500, amount_tax: 83, amount_total: 500, currency: "usd" }],
+        },
+      }),
+      ORDER_ID,
+    );
+    assert.equal(fact?.kind, "checkout_paid");
+    assert.equal(fact?.amountCents, 500);
+    assert.equal(fact?.currency, "usd");
   });
 
   it("passes the reported amount through so the database can refuse a wrong price", () => {
