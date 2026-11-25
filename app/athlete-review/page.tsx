@@ -1,21 +1,25 @@
 "use client";
 
 // /athlete-review — the Performance Blueprint: landing or intro, the five-step
-// questionnaire, a check-your-answers screen, generation and the report.
+// questionnaire, a check-your-answers screen and the paywall.
+//
+// The flow stops at the paywall until Checkout is connected. This page requests
+// no report and opens no checkout: generating a Blueprint needs a paid order,
+// which the server does not check yet. The report components stay in
+// ./components for the delivery release.
 //
 // The benchmark snapshot transfers via sessionStorage; the server re-derives
 // all canonical numbers from raw inputs.
 //
 // Which screen shows comes from the URL (?step=…, lib/athleteReview/flow.ts),
 // so a refresh reopens the same step and the browser's back and forward
-// buttons move between steps. Generation and the report are not in the URL:
-// they are the outcome of one request, shown over the check screen.
+// buttons move between steps. Answers are kept in this tab throughout.
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   QUESTIONS,
-  isStepComplete,
+  isQuestionnaireComplete,
   missingRequired,
   visibleQuestions,
 } from "@/lib/athleteReview/questions";
@@ -29,6 +33,7 @@ import {
 } from "@/lib/athleteReview/snapshot";
 import { RECALCULATE_MESSAGE } from "@/lib/athleteReview/benchmarkValidation";
 import {
+  allowedView,
   backTarget,
   continueTarget,
   goBackTo,
@@ -42,27 +47,20 @@ import {
 import { defaultDistanceUnit, type DistanceUnit } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
-  AthleteReviewResponse,
   ResultSnapshotV1,
 } from "@/lib/athleteReview/types";
-import { scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
-import { isCurrentReport } from "@/lib/athleteReview/reportFormat";
+import { trackAthleteReview } from "@/lib/athleteReview/analytics";
 import AssessmentStep, { type AnswerValue } from "./components/AssessmentStep";
+import PaywallScreen from "./components/PaywallScreen";
 import ReviewScreen from "./components/ReviewScreen";
-import ReportView from "./components/ReportView";
 import {
   EXPIRED_MESSAGE,
-  ErrorState,
-  GeneratingScreen,
   IntroScreen,
   LandingState,
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
 
 type Entry = "booting" | "landing" | "ready";
-type Outcome = "generating" | "report" | "error" | null;
-
-const ALL_STEPS: StepN[] = [1, 2, 3, 4, 5];
 
 // Drop answers whose question is no longer visible (e.g. after the primary
 // goal changed) so state, storage, and the server all agree.
@@ -82,23 +80,6 @@ function pruneAnswers(
     }
   }
   return next as Partial<AssessmentAnswers>;
-}
-
-function visibleAnswersOnly(
-  answers: Partial<AssessmentAnswers>,
-): Partial<AssessmentAnswers> {
-  const out: Record<string, unknown> = {};
-  for (const step of ALL_STEPS) {
-    for (const q of visibleQuestions(step, answers)) {
-      const v = answers[q.id];
-      if (v !== undefined) out[q.id] = v;
-    }
-  }
-  return out as Partial<AssessmentAnswers>;
-}
-
-function allStepsComplete(answers: Partial<AssessmentAnswers>): boolean {
-  return ALL_STEPS.every((s) => isStepComplete(s, answers));
 }
 
 function missingStatus(count: number): string {
@@ -131,9 +112,6 @@ function BlueprintFlow() {
   // The furthest step reached: where "Continue my Blueprint" picks up.
   const [resumeStep, setResumeStep] = useState<StepN | null>(null);
   const [showErrors, setShowErrors] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [result, setResult] = useState<AthleteReviewResponse | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string>("");
   // Analytics only: answers were already saved when the page loaded. This is
   // what athlete_review_started's mode: "resume" has always meant.
   const resumedOnLoad = useRef(false);
@@ -152,6 +130,8 @@ function BlueprintFlow() {
   useEffect(() => {
     const state = readSnapshot();
     if (state.status !== "ok") {
+      // Storage is only readable after hydration, so the entry is set here once.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLandingNotice(state.status === "expired" ? EXPIRED_MESSAGE : undefined);
       setEntry("landing");
       trackAthleteReview("athlete_review_landing_viewed");
@@ -179,32 +159,32 @@ function BlueprintFlow() {
     setEntry("ready");
   }, []);
 
-  // A new screen: clear flagged questions, leave a finished outcome behind
-  // (back from the report returns to the questionnaire), start at the top.
-  // After an on-page Back through history, make sure the screen is the one
-  // Back meant (lib/athleteReview/flow.ts settleBack).
+  // A new screen: clear flagged questions, start at the top. After an on-page
+  // Back through history, make sure the screen is the one Back meant (lib/athleteReview/flow.ts settleBack).
   useEffect(() => {
     const expected = pendingBack.current;
     pendingBack.current = null;
     if (expected && settleBack(window.history, PATHNAME, expected, viewFromSearch(window.location.search))) return;
+    // Follows the browser's history, an external system; not derivable in render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowErrors(false);
-    setOutcome((o) => (o === "generating" ? o : null));
     window.scrollTo({ top: 0 });
   }, [viewKey]);
 
-  // The check screen needs every step answered (e.g. after a refresh with
-  // answers cleared): send the athlete to the intro instead.
+  // The check screen and the paywall need every step answered. A direct link,
+  // or a refresh with answers cleared, goes to the intro instead; `shown` keeps
+  // the gated screen from rendering for even one frame on the way.
+  const shown = allowedView(view, isQuestionnaireComplete(answers));
+  const gated = entry === "ready" && shown !== view;
   useEffect(() => {
-    if (entry === "ready" && view.phase === "review" && !allStepsComplete(answers)) {
-      goBackTo(window.history, PATHNAME, { phase: "intro" });
-    }
-  }, [entry, view.phase, answers]);
+    if (gated) goBackTo(window.history, PATHNAME, { phase: "intro" });
+  }, [gated]);
 
   // Answers, the step reached and the distance unit survive a refresh.
   useEffect(() => {
-    if (entry !== "ready" || outcome !== null || view.phase === "intro") return;
+    if (entry !== "ready" || gated || view.phase === "intro") return;
     saveAnswers(answers, view.phase === "assessment" ? view.step : 5, runUnit);
-  }, [entry, outcome, view, answers, runUnit]);
+  }, [entry, gated, view, answers, runUnit]);
 
   const setAnswer = useCallback(
     (id: keyof AssessmentAnswers, value: AnswerValue) => {
@@ -260,100 +240,9 @@ function BlueprintFlow() {
     }
   }
 
-  async function generate() {
-    if (!snapshot) return;
-    setOutcome("generating");
-    const startedAt = Date.now();
-    trackAthleteReview("athlete_review_generation_started", {
-      primary_goal: answers.primaryGoal ?? null,
-    });
-
-    let failType = "network";
-    let status: number | null = null;
-    try {
-      const res = await fetch("/api/athlete-review", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          benchmark: {
-            bodyweight_kg: snapshot.inputs.bodyweightKg,
-            bench_kg: snapshot.inputs.benchKg,
-            squat_kg: snapshot.inputs.squatKg,
-            deadlift_kg: snapshot.inputs.deadliftKg,
-            endurance_seconds: snapshot.inputs.enduranceSeconds,
-            run_distance:
-              snapshot.inputs.enduranceSeconds === null ? null : snapshot.inputs.runDistance,
-            run_seconds:
-              snapshot.inputs.enduranceSeconds === null ? null : snapshot.inputs.runSeconds,
-            unit_system: snapshot.inputs.unitSystem,
-            dataset_version_id: snapshot.benchmark.datasetVersionId,
-            score_version: snapshot.benchmark.scoreVersion,
-          },
-          answers: visibleAnswersOnly(answers),
-        }),
-      });
-      status = res.status;
-      const data: unknown = await res.json();
-
-      if (!res.ok) {
-        failType =
-          res.status === 429
-            ? "rate_limit"
-            : res.status === 400
-              ? "validation"
-              : "ai_unavailable";
-        const message =
-          typeof data === "object" &&
-          data !== null &&
-          typeof (data as { error?: unknown }).error === "string"
-            ? (data as { error: string }).error
-            : "Something went wrong. Please try again.";
-        throw new Error(message);
-      }
-
-      const review = data as AthleteReviewResponse;
-      // A response in another report format is never drawn half-empty.
-      if (!isCurrentReport(review)) {
-        failType = "unsupported_report";
-        throw new Error("We couldn't show this Blueprint. Please try again — your answers are still saved.");
-      }
-      setResult(review);
-      clearAnswers();
-      setOutcome("report");
-      trackAthleteReview("athlete_review_generated", {
-        duration_ms: Date.now() - startedAt,
-        model: review.meta?.model ?? null,
-        primary_scenario_id:
-          review.scenarios?.find((s) => s.isPrimary)?.id ?? null,
-        score_band: scoreBand(review.computed.hq),
-      });
-    } catch (err) {
-      trackAthleteReview("athlete_review_generation_failed", {
-        error_type: failType,
-        http_status: status,
-      });
-      setErrorMessage(
-        err instanceof Error && err.message
-          ? err.message
-          : "We couldn't build your Blueprint. Check your connection and try again — your answers are saved.",
-      );
-      setOutcome("error");
-    }
-  }
-
-  function retake() {
-    clearAnswers();
-    setAnswers({});
-    setResult(null);
-    setResumeStep(null);
-    resumedOnLoad.current = false;
-    go({ phase: "assessment", step: 1, editing: false });
-  }
-
-  const isReport = outcome === "report";
   // The entry screens use a wider two-column layout on laptops; the
   // questionnaire keeps its narrow column.
-  const isEntry = entry === "landing" || (outcome === null && view.phase === "intro");
+  const isEntry = entry === "landing" || shown.phase === "intro";
   const missing =
     showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
 
@@ -362,14 +251,8 @@ function BlueprintFlow() {
     content = <div className="min-h-[40vh]" aria-hidden="true" />;
   } else if (entry === "landing" || !snapshot) {
     content = <LandingState notice={landingNotice} />;
-  } else if (outcome === "generating") {
-    content = <GeneratingScreen />;
-  } else if (outcome === "report" && result) {
-    content = <ReportView result={result} onRetake={retake} />;
-  } else if (outcome === "error") {
-    content = <ErrorState message={errorMessage} onRetry={() => setOutcome(null)} />;
-  } else if (view.phase === "assessment") {
-    const { step, editing } = view;
+  } else if (shown.phase === "assessment") {
+    const { step, editing } = shown;
     content = (
       <div>
         <AssessmentStep
@@ -389,15 +272,22 @@ function BlueprintFlow() {
         />
       </div>
     );
-  } else if (view.phase === "review") {
+  } else if (shown.phase === "review") {
     content = (
       <ReviewScreen
         snapshot={snapshot}
         answers={answers}
         runUnit={runUnit}
-        isGenerating={false}
         onEditStep={(target) => go({ phase: "assessment", step: target, editing: true })}
-        onGenerate={generate}
+        onContinue={() => go({ phase: "paywall" })}
+      />
+    );
+  } else if (shown.phase === "paywall") {
+    content = (
+      <PaywallScreen
+        snapshot={snapshot}
+        answers={answers}
+        onBack={() => back({ phase: "review" })}
       />
     );
   } else {
@@ -414,7 +304,7 @@ function BlueprintFlow() {
   return (
     <div
       className={`mx-auto w-full ${
-        isReport ? "max-w-3xl" : isEntry ? "max-w-5xl" : "max-w-xl"
+        isEntry ? "max-w-5xl" : "max-w-xl"
       } py-2 sm:py-4`}
     >
       {content}

@@ -146,12 +146,10 @@ describe("the run as entered reaches the server, and is re-converted there", () 
     assert.equal(validateBenchmark({ ...base, endurance_seconds: null }).ok, true);
   });
 
-  it("the calculator and the review page send the run as entered", () => {
+  it("the calculator carries the run as entered, and the review page requires it", () => {
     const tool = read("../app/tool/page.tsx");
     assert.match(tool.slice(tool.indexOf("<AthleteReviewCTA")), /runSeconds: saved\.inputs\.run_seconds/);
     const page = read("../app/athlete-review/page.tsx");
-    assert.match(page, /run_distance:\s*snapshot\.inputs\.enduranceSeconds === null \? null : snapshot\.inputs\.runDistance/);
-    assert.match(page, /run_seconds:\s*snapshot\.inputs\.enduranceSeconds === null \? null : snapshot\.inputs\.runSeconds/);
     assert.match(page, /!snapshotHasRunContext\(snap\)/);
   });
 });

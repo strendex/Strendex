@@ -362,13 +362,11 @@ describe("invented precision and malformed output are rejected", () => {
 });
 
 describe("report version compatibility", () => {
-  it("the page renders only the current report format", () => {
+  it("recognises only the current report format", () => {
     assert.equal(REPORT_PROMPT_VERSION, "ar-v11");
     assert.equal(isCurrentReport(fixtureResponse()), true);
     assert.equal(isCurrentReport({ meta: { ...fixtureResponse().meta, promptVersion: "ar-v4" } }), false);
     assert.equal(isCurrentReport(null), false);
-    const page = read("../app/athlete-review/page.tsx").replace(/\s+/g, " ");
-    assert.match(page, /if \(!isCurrentReport\(review\)\) \{/);
   });
 
   it("a legacy (ar-v4) report is rejected by the validator", () => {

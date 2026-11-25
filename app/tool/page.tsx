@@ -6,6 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import StrendexChart from "./StrendexChart";
 import AthleteReviewCTA from "@/components/AthleteReviewCTA";
 import { createResultViewTracker, scoreBand } from "@/lib/athleteReview/analytics";
+import { clearSnapshot } from "@/lib/athleteReview/snapshot";
 import { EASE, usePrefersReducedMotion } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
@@ -672,6 +673,9 @@ export default function ToolPage() {
     // One assignment clears every scored value, because there is only one
     // place they live now.
     setSaved(null);
+    // The result on screen is being discarded, so it stops carrying over to the
+    // Blueprint too. With no result on screen there is nothing to discard.
+    if (saved) clearSnapshot();
     // The submission session is deliberately NOT reset. The stored key is
     // keyed to the INPUTS: re-entering the same numbers is the same logical
     // submission and must replay the existing row, not write a second one,
@@ -1339,8 +1343,9 @@ export default function ToolPage() {
                   ) : null}
                 </motion.div>
 
-                {/* Athlete Review sits under the key result and above the
-                    breakdown: the score stays the first thing the athlete sees. */}
+                {/* The Blueprint sits under the key result and above the
+                    breakdown: the score stays the first thing the athlete sees,
+                    and this is the one lime action after it. */}
                 {saved && savedView && !isWorking && (
                   <AthleteReviewCTA
                     /* Scores from the SAVED row, inputs from the SAME submission.
@@ -1459,7 +1464,7 @@ export default function ToolPage() {
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <button
                               onClick={downloadScorecard}
-                              className="rounded-2xl bg-[#DFFF00] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#c9e600]"
+                              className={`rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
                             >
                               Download
                             </button>

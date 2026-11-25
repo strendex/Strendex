@@ -1,14 +1,15 @@
 // Performance Blueprint entry flow — the results-page invitation, the intro
-// once a result has carried over, and the landing for direct visitors. The
-// screens are rendered to markup; the results page is checked at source level
+// once a result has carried over, the landing for direct visitors, and the
+// paywall. The screens are rendered to markup; the results page is checked at source level
 // because it needs the app router. Layout and motion are verified in a browser.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import PaywallScreen from "../app/athlete-review/components/PaywallScreen";
 import { EXPIRED_MESSAGE, IntroScreen, LandingState } from "../app/athlete-review/components/screens";
 import { createResultViewTracker } from "../lib/athleteReview/analytics";
 import {
@@ -17,12 +18,15 @@ import {
   ctaTension,
   type TensionInput,
 } from "../lib/athleteReview/entryCopy";
-import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_LINE, BLUEPRINT_PRICE_TERMS } from "../lib/athleteReview/pricing";
-import type { ResultSnapshotV1 } from "../lib/athleteReview/types";
+import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "../lib/athleteReview/pricing";
+import type { AssessmentAnswers, ResultSnapshotV1 } from "../lib/athleteReview/types";
 import { getArchetype, toCanonicalEnduranceSeconds } from "../lib/scoring/core";
 
 /** Wording that would claim the lower side is the best place to gain. */
 const OVERCLAIM = /biggest|opportunit|greatest|most room|best (place|lever|chance)|fastest|worth more|pinpoint|guarantee|will (raise|reach|score|hit)/i;
+
+/** Any amount of money, in the ways a page might write one. */
+const AMOUNT = /US\$|\$\s?\d|\bUSD\b|\b5\.00\b|BLUEPRINT_PRICE/;
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 // JSX text wraps across source lines; compare it as rendered.
@@ -112,18 +116,17 @@ describe("results page: Blueprint placement", () => {
 describe("results page: Blueprint invitation", () => {
   const cta = flat("../components/AthleteReviewCTA.tsx");
 
-  it("is labelled Performance Blueprint, with the personal headline and line", () => {
+  it("leads with the approved copy and the athlete's own line", () => {
     assert.match(cta, />\s*Performance Blueprint\s*</);
-    assert.match(cta, /\{headline\}/);
+    assert.match(cta, /Your score is the starting point\./);
+    assert.match(cta, /Build a training plan around your strengths, weaknesses and goals\./);
+    assert.match(cta, /\{summary\}/);
     assert.match(cta, /\{copy\}/);
     assert.doesNotMatch(cta, /Athlete Review</);
   });
 
-  it("states the one-time price once and says the numbers carry over", () => {
-    assert.equal(BLUEPRINT_PRICE, "US$5.00");
-    assert.equal(BLUEPRINT_PRICE_LINE, "US$5.00 one-time, tax included · no subscription");
-    assert.equal(cta.match(/BLUEPRINT_PRICE_LINE\}/g)?.length, 1);
-    assert.doesNotMatch(cta, /US\$5(?!\.00)/);
+  it("shows no price and says the numbers carry over", () => {
+    assert.doesNotMatch(cta, AMOUNT);
     assert.match(cta, /Your score, lifts and run carry over\./);
     assert.doesNotMatch(cta, /Free ·/);
   });
@@ -138,6 +141,25 @@ describe("results page: Blueprint invitation", () => {
   it("makes no duration claim", () => {
     assert.doesNotMatch(cta, /minute/i);
   });
+
+  it("is the one lime action after the score: the share card's Download is not lime", () => {
+    const tool = read("../app/tool/page.tsx");
+    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"));
+    assert.match(results, /onClick=\{downloadScorecard\}/);
+    assert.match(results, /onClick=\{copyShareLink\}/);
+    assert.match(results, /onClick=\{downloadFromBar\}/);
+    assert.doesNotMatch(results, /(?<![\w/])bg-\[#DFFF00\] px/);
+    assert.equal(cta.match(/bg-\[#DFFF00\]/g)?.length, 1);
+  });
+
+  it("saves the result as soon as it shows, not only on click", () => {
+    assert.match(cta, /useEffect\(\(\) => \{ saveSnapshot\(JSON\.parse\(snapshotKey\)\); \}, \[snapshotKey\]\);/);
+    assert.match(cta, /function handleClick\(\) \{ saveSnapshot\(snapshot\);/);
+  });
+
+  it("Reset discards the carried-over result only when there is one on screen", () => {
+    assert.match(read("../app/tool/page.tsx"), /if \(saved\) clearSnapshot\(\);/);
+  });
 });
 
 describe("results page: personal tension line", () => {
@@ -150,9 +172,7 @@ describe("results page: personal tension line", () => {
     });
     assert.equal(t.variant, "gap");
     assert.equal(t.trailing, "endurance");
-    assert.equal(t.headline, "Your endurance trails your strength.");
     assert.equal(t.summary, "Your endurance trails your strength by 18 percentile points.");
-    assert.match(t.copy, /^By 18 percentile points\./);
     assert.match(t.copy, /fits your goals/);
   });
 
@@ -165,8 +185,7 @@ describe("results page: personal tension line", () => {
     });
     assert.equal(t.variant, "gap");
     assert.equal(t.trailing, "strength");
-    assert.equal(t.headline, "Your strength trails your endurance.");
-    assert.match(t.copy, /^By 52 percentile points\./);
+    assert.equal(t.summary, "Your strength trails your endurance by 52 percentile points.");
   });
 
   it("uses the balanced branch for a balanced athlete", () => {
@@ -178,7 +197,7 @@ describe("results page: personal tension line", () => {
     });
     assert.equal(t.variant, "balanced");
     assert.equal(t.trailing, null);
-    assert.equal(t.headline, "Your strength and endurance are closely matched.");
+    assert.equal(t.summary, "Your strength and endurance are closely matched.");
   });
 
   it("does not call a leaning athlete balanced beside their athlete type", () => {
@@ -189,7 +208,7 @@ describe("results page: personal tension line", () => {
       inputs: FULL_INPUTS,
     });
     assert.equal(t.variant, "gap");
-    assert.match(t.copy, /^By 15 percentile points\./);
+    assert.match(t.summary, /by 15 percentile points\.$/);
   });
 
   it("stays truthful when part of the profile is missing", () => {
@@ -200,7 +219,7 @@ describe("results page: personal tension line", () => {
       inputs: { ...FULL_INPUTS, benchKg: null, squatKg: null },
     });
     assert.equal(t.variant, "incomplete");
-    assert.match(t.headline, /still missing/);
+    assert.match(t.summary, /still missing/);
   });
 
   it("never claims the lower side is the biggest opportunity, at any percentile pair", () => {
@@ -211,7 +230,7 @@ describe("results page: personal tension line", () => {
     for (let sp = 0; sp <= 100; sp += 3) {
       for (let ep = 0; ep <= 100; ep += 3) {
         const t = ctaTension({ strengthPercentile: sp, endurancePercentile: ep, archetype: getArchetype(sp, ep), inputs: FULL_INPUTS });
-        const line = `${t.headline} ${t.summary} ${t.copy}`;
+        const line = `${t.summary} ${t.copy}`;
         assert.doesNotMatch(line, OVERCLAIM, `${sp}/${ep}: ${line}`);
         if (t.variant !== "incomplete") assert.match(t.copy, /fits your goals/, `${sp}/${ep}`);
       }
@@ -225,7 +244,7 @@ describe("results page: personal tension line", () => {
       [60, 58, "BALANCED HYBRID"],
     ] as const) {
       const t = ctaTension({ strengthPercentile: sp, endurancePercentile: ep, archetype, inputs: FULL_INPUTS });
-      const line = `${t.headline} ${t.copy}`;
+      const line = `${t.summary} ${t.copy}`;
       assert.doesNotMatch(line, /\+\s*\d|\d+\s*(pts|points? (higher|more))|\d+:\d{2}|will (reach|score|hit)/i);
     }
   });
@@ -235,7 +254,8 @@ describe("intro once a result has carried over", () => {
   it("leads with the Blueprint and the athlete's own baseline", () => {
     const page = text(intro(false));
     assert.match(page, /Performance Blueprint/);
-    assert.match(page, /Know what to train next\./);
+    assert.match(page, /Build a plan that fits how you train\./);
+    assert.match(page, /personalized eight-week training plan/);
     assert.match(page, /Your endurance trails your strength by 18 percentile points\./);
     for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72.4%", "54.1%", "Carried over"]) {
       assert.ok(page.includes(value), value);
@@ -244,9 +264,9 @@ describe("intro once a result has carried over", () => {
     assert.doesNotMatch(page, OVERCLAIM);
   });
 
-  it("puts the athlete's result, then the price, then the start button first on phones", () => {
+  it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Know what to train next.", "Carried over", BLUEPRINT_PRICE, "Start my Blueprint", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "The complete Blueprint is paid.", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -275,15 +295,13 @@ describe("intro once a result has carried over", () => {
     }
   });
 
-  it("discloses the US$5.00 one-time price, once, before the questionnaire can start", () => {
+  it("says the Blueprint is paid, without the amount", () => {
+    for (const resuming of [false, true]) {
+      const page = text(intro(resuming));
+      assert.doesNotMatch(page, AMOUNT);
+      assert.match(page, /The complete Blueprint is paid\. Your Hybrid Score stays free\./);
+    }
     const page = text(intro(false));
-    const price = page.indexOf("US$5.00");
-    const terms = page.indexOf(BLUEPRINT_PRICE_TERMS);
-    const start = page.indexOf("Start my Blueprint");
-    assert.ok(price >= 0 && terms >= 0 && start >= 0);
-    assert.ok(price < start && terms < start, "price is shown before the start button");
-    assert.equal(page.match(/US\$5\.00/g)?.length, 1, "the price is not repeated");
-    assert.match(page, /Payment is required to receive your completed Blueprint\./);
     assert.match(page, /Five steps/);
     assert.doesNotMatch(page, /Five short steps/);
     assert.doesNotMatch(page, /checkout|pay now|card details/i);
@@ -330,10 +348,11 @@ describe("landing for direct visitors", () => {
     assert.doesNotMatch(page, /already loaded|Carried over/);
   });
 
-  it("discloses the Blueprint price before anything starts", () => {
+  it("says the Blueprint is paid, without the amount", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
-    assert.match(page, /US\$5\.00 one-time, tax included · no subscription/);
-    assert.match(page, /Five steps: training, goals and recovery\./);
+    assert.doesNotMatch(page, AMOUNT);
+    assert.match(page, /The complete Blueprint is paid\./);
+    assert.match(page, /Five steps on your background, training, goals and recovery\./);
   });
 
   it("uses valid heading markup: no block elements inside headings", () => {
@@ -350,6 +369,66 @@ describe("landing for direct visitors", () => {
   });
 });
 
+describe("the paywall", () => {
+  const answers: Partial<AssessmentAnswers> = { primaryGoal: "strength", daysAvailable: 4 };
+  const html = renderToStaticMarkup(createElement(PaywallScreen, { snapshot: snapshot(), answers, onBack: () => {} }));
+  const page = text(html);
+  const source = flat("../app/athlete-review/components/PaywallScreen.tsx");
+
+  it("discloses the full price and terms, once", () => {
+    assert.match(page, /Unlock your Performance Blueprint\./);
+    assert.equal(BLUEPRINT_PRICE, "US$5.00");
+    assert.equal(page.match(/US\$5\.00/g)?.length, 1);
+    assert.equal(BLUEPRINT_PRICE_TERMS, "One-time payment · tax included · no subscription");
+    assert.ok(page.includes(BLUEPRINT_PRICE_TERMS));
+    assert.ok(page.indexOf("US$5.00") < page.indexOf("Payment not available yet"), "price before the payment action");
+  });
+
+  it("has a truly disabled payment action that says why, and no lime", () => {
+    const button = html.match(/<button[^>]*>Payment not available yet<\/button>/)?.[0] ?? "";
+    assert.match(button, / disabled=""/);
+    assert.match(button, /aria-describedby="checkout-status"/);
+    assert.match(page, /you can’t buy a Blueprint today and nothing has been charged/);
+    assert.doesNotMatch(html, /DFFF00|bg-accent/);
+  });
+
+  it("calls nothing: no request, checkout, link or form", () => {
+    assert.doesNotMatch(source, /fetch\(|\/api\/|stripe|<form|<Link|href=|window\.location/i);
+    assert.equal(source.match(/onClick=/g)?.length, 1, "only Back to my answers");
+    assert.match(source, /onClick=\{onBack\}/);
+  });
+
+  it("shows the athlete's own result and answers, and lists only real report sections", () => {
+    assert.match(page, /Hybrid Score 61/);
+    assert.match(page, /Goal Improve strength/);
+    assert.match(page, /Training 4 days a week/);
+    for (const row of BLUEPRINT_DELIVERABLES) assert.ok(page.includes(row.title), row.title);
+    assert.doesNotMatch(page, OVERCLAIM);
+    assert.doesNotMatch(page, /week[- ]by[- ]week/i);
+  });
+});
+
+describe("nothing client-side can generate or sell a Blueprint", () => {
+  // Every source file the browser can receive, outside the API routes.
+  const files = ["../app", "../components"].flatMap((dir) =>
+    readdirSync(new URL(dir, import.meta.url), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("api/"))
+      .map((f) => `${dir}/${f}`),
+  );
+
+  it("no page or component requests a report or a checkout", () => {
+    assert.ok(files.length > 30);
+    for (const f of files) {
+      assert.doesNotMatch(read(f), /["'`]\/api\/(athlete-review|blueprint)/, f);
+    }
+  });
+
+  it("the price is shown by the paywall and nowhere else", () => {
+    const users = files.filter((f) => /athleteReview\/pricing|US\$\s?5|\$5\b/.test(read(f)));
+    assert.deepEqual(users, ["../app/athlete-review/components/PaywallScreen.tsx"]);
+  });
+});
+
 describe("no duration claims on the entry surfaces", () => {
   it("none of the touched surfaces says how many minutes it takes", () => {
     for (const html of [intro(false), intro(true), renderToStaticMarkup(createElement(LandingState))]) {
@@ -360,7 +439,8 @@ describe("no duration claims on the entry surfaces", () => {
 });
 
 describe("analytics", () => {
-  it("keeps every existing Athlete Review event name", () => {
+  // The three generation events return with paid delivery: nothing generates now.
+  it("keeps every existing Athlete Review event name that can still fire", () => {
     const sources = [
       flat("../app/athlete-review/page.tsx"),
       flat("../components/AthleteReviewCTA.tsx"),
@@ -373,9 +453,6 @@ describe("analytics", () => {
       "athlete_review_landing_viewed",
       "athlete_review_started",
       "athlete_review_step_completed",
-      "athlete_review_generation_started",
-      "athlete_review_generated",
-      "athlete_review_generation_failed",
       "athlete_review_scenario_viewed",
     ]) {
       assert.ok(sources.includes(`"${event}"`), event);

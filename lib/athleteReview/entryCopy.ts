@@ -27,15 +27,16 @@ export type TensionInput = {
 
 export type Tension = {
   variant: TensionVariant;
-  /** A factual statement about the athlete's own profile. */
-  headline: string;
-  /** The same fact in one line, with the gap where there is one. */
+  /** A factual statement about the athlete's own profile, with the gap where there is one. */
   summary: string;
   /** What the Blueprint does about it. Never a projection. */
   copy: string;
   /** The lower side, when there is one. */
   trailing: "strength" | "endurance" | null;
 };
+
+const FOCUS_COPY =
+  "Your Blueprint sets the training focus that fits your goals, then plans eight weeks around it.";
 
 /**
  * What the athlete's own percentiles say, and why the Blueprint helps.
@@ -60,9 +61,8 @@ export function ctaTension(p: TensionInput): Tension {
   if (inputs.enduranceSeconds === null || missingLifts >= 2 || sp === null || ep === null) {
     return {
       variant: "incomplete",
-      headline: "Part of your profile is still missing.",
       summary: "Part of your profile is still missing.",
-      copy: "Your Blueprint shows what is most useful to test or train next, based on your goals.",
+      copy: "Your Blueprint plans eight weeks from the results you have and the goals you set.",
       trailing: null,
     };
   }
@@ -73,45 +73,51 @@ export function ctaTension(p: TensionInput): Tension {
       ep < sp ? (["endurance", "strength"] as const) : (["strength", "endurance"] as const);
     return {
       variant: "gap",
-      headline: `Your ${trailing} trails your ${leading}.`,
       summary: `Your ${trailing} trails your ${leading} by ${gap} percentile point${gap === 1 ? "" : "s"}.`,
-      copy: `By ${gap} percentile point${gap === 1 ? "" : "s"}. Your Blueprint compares possible changes on both sides and shows which training focus fits your goals.`,
+      copy: FOCUS_COPY,
       trailing,
     };
   }
 
   return {
     variant: "balanced",
-    headline: "Your strength and endurance are closely matched.",
     summary: "Your strength and endurance are closely matched.",
-    copy: "That makes the next step less obvious. Your Blueprint compares possible changes on both sides and shows which training focus fits your goals.",
+    copy: FOCUS_COPY,
     trailing: null,
   };
 }
 
 export type BlueprintRow = { title: string; detail: string };
 
-/** What the finished Blueprint contains — every row maps to a real report section. */
+/**
+ * What the finished Blueprint contains, in the report's own order — every row
+ * maps to a real report section. The plan is a typical week plus three phases,
+ * not eight separate weeks, so nothing here says "week by week".
+ */
 export const BLUEPRINT_DELIVERABLES: readonly BlueprintRow[] = [
   {
     title: "What’s limiting your score",
-    detail: "Which side keeps your Hybrid Score lower, and how your training may explain it.",
-  },
-  {
-    title: "Your training focus",
-    detail: "The main shift for your next block, chosen for your goal and profile.",
+    detail: "What holds your score back, and what’s already working.",
   },
   {
     title: "What-if scenarios",
-    detail: "Possible improvements, scored by the Strendex engine. Illustrations, not predictions.",
+    detail: "How your score could change, calculated by Strendex scoring. Illustrations, not predictions.",
   },
   {
-    title: "Your next training block",
-    detail: "A weekly structure that fits your days, recovery and constraints.",
+    title: "Your training direction",
+    detail: "What to prioritize, maintain and reduce, chosen for your goal and profile.",
   },
   {
-    title: "A retest plan",
-    detail: "What to retest, and what progress looks like in your lifts and run.",
+    title: "Your training week",
+    detail: "Each session with its type, duration and effort, built around the days you can train.",
+  },
+  {
+    title: "Eight weeks in three phases",
+    detail: "How training changes across the block, with recovery guidance.",
+  },
+  {
+    title: "A week 8 retest",
+    detail: "What to retest, how to test it, and what progress looks like.",
   },
 ];
 

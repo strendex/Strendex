@@ -47,10 +47,10 @@ describe("homepage Athlete Review example is pinned to the engine", () => {
     assert.equal(REVIEW_EXAMPLE.scoreDelta, 4);
   });
 
-  it("names the lower side and the real gap", () => {
+  it("names the lower side, and states no percentile difference", () => {
     assert.equal(DEMO_LIMITER.side, "Endurance");
-    assert.equal(DEMO_LIMITER.gap, 14);
-    assert.equal(REVIEW_EXAMPLE.limiter, `Endurance is the lower side, ${DEMO_LIMITER.gap} points behind strength.`);
+    assert.equal(REVIEW_EXAMPLE.limiter, `${DEMO_LIMITER.side} is the lower side of this profile.`);
+    assert.doesNotMatch(text, /\d+ (percentile )?points? (behind|ahead|lower|higher)/);
   });
 
   it("recommends the scenario the real selection logic picks", () => {
@@ -113,28 +113,29 @@ describe("homepage Performance Blueprint section renders", () => {
   });
 
   it("leads with the outcome headline and the short support line", () => {
-    assert.match(text, /Your score shows where you stand\. Your Blueprint shows what to train next\./);
-    assert.match(text, /Built from your Strendex result, then shaped by how you train, recover and what you’re working toward\./);
+    assert.match(text, /Your next eight weeks, built around your performance\./);
+    assert.match(text, /Your Blueprint turns your lifts, run, training background and goals into a personalized eight-week training plan\./);
   });
 
   it("shows both findings and the rest of the report", () => {
     for (const line of [
       "What’s limiting the score",
       REVIEW_EXAMPLE.limiter,
-      "What to focus on",
-      "A balanced build is the better fit here — improve endurance while still moving strength forward.",
-      "Which training focus fits",
-      "What to keep doing",
-      "Your next training focus",
+      "Training focus",
+      "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
+      "Your training week",
+      "Eight weeks in three phases",
+      "A week 8 retest",
     ]) {
       assert.ok(text.includes(line), line);
     }
   });
 
-  it("offers 'Build my Blueprint' with the one-time price, under the Blueprint name", () => {
+  it("offers 'Build my Blueprint', says it is paid, and shows no amount", () => {
     assert.match(text, /Performance Blueprint/);
     assert.match(text, /Build my Blueprint/);
-    assert.match(text, /US\$5\.00 one-time, tax included · no subscription/);
+    assert.match(text, /Starts with your free Hybrid Score\. The complete Blueprint is paid\./);
+    assert.doesNotMatch(text, /\$|USD|5\.00|one-time|subscription/);
     assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
     assert.match(html, /href="\/athlete-review"/);
   });
@@ -143,9 +144,9 @@ describe("homepage Performance Blueprint section renders", () => {
     const order = [
       "What-if scenario",
       "What’s limiting the score",
-      "What to focus on",
+      "Training focus",
       "Build my Blueprint",
-      "US$5.00 one-time",
+      "Starts with your free Hybrid Score.",
       "Also in your Blueprint",
     ].map((marker) => text.indexOf(marker));
     assert.ok(order.every((i) => i >= 0), "every marker is present");

@@ -7,6 +7,7 @@
 //   /athlete-review?step=2          questionnaire step 2
 //   /athlete-review?step=2&edit=1   step 2, edited from the check screen
 //   /athlete-review?step=check      check your answers
+//   /athlete-review?step=get        the paywall
 // Screens change with history.pushState, which the Next.js app router supports
 // and keeps in sync with useSearchParams. A refresh therefore reopens the same
 // screen, and the browser's back and forward buttons move between screens
@@ -25,7 +26,8 @@ export type StepN = 1 | 2 | 3 | 4 | 5;
 export type FlowView =
   | { phase: "intro" }
   | { phase: "assessment"; step: StepN; editing: boolean }
-  | { phase: "review" };
+  | { phase: "review" }
+  | { phase: "paywall" };
 
 /** Where Continue goes from a step. Editing from the check screen returns to it. */
 export function continueTarget(step: StepN, editing: boolean): FlowView {
@@ -40,10 +42,20 @@ export function backTarget(step: StepN, editing: boolean): FlowView {
   return { phase: "assessment", step: (step - 1) as StepN, editing: false };
 }
 
+/**
+ * The view that may actually show. The check screen and the paywall need a
+ * complete questionnaire, however the athlete reached their URL.
+ */
+export function allowedView(view: FlowView, questionnaireComplete: boolean): FlowView {
+  const needsComplete = view.phase === "review" || view.phase === "paywall";
+  return needsComplete && !questionnaireComplete ? { phase: "intro" } : view;
+}
+
 /** The query string for a view ("" for the intro). */
 export function viewToSearch(view: FlowView): string {
   if (view.phase === "intro") return "";
   if (view.phase === "review") return "?step=check";
+  if (view.phase === "paywall") return "?step=get";
   return `?step=${view.step}${view.editing ? "&edit=1" : ""}`;
 }
 
@@ -52,6 +64,7 @@ export function viewFromSearch(search: string | URLSearchParams): FlowView {
   const params = typeof search === "string" ? new URLSearchParams(search) : search;
   const step = params.get("step");
   if (step === "check") return { phase: "review" };
+  if (step === "get") return { phase: "paywall" };
   if (step !== null && /^[1-5]$/.test(step)) {
     return { phase: "assessment", step: Number(step) as StepN, editing: params.get("edit") === "1" };
   }

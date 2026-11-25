@@ -1,7 +1,7 @@
 "use client";
 
 // Check-your-answers screen: the carried-over benchmark plus every answer, with
-// an edit link per section, then the build action.
+// an edit link per section, then on to the paywall.
 
 import { useEffect, useRef } from "react";
 import { baselineStats } from "@/lib/athleteReview/entryCopy";
@@ -90,16 +90,14 @@ export default function ReviewScreen({
   snapshot,
   answers,
   runUnit,
-  isGenerating,
   onEditStep,
-  onGenerate,
+  onContinue,
 }: {
   snapshot: ResultSnapshotV1;
   answers: Partial<AssessmentAnswers>;
   runUnit: DistanceUnit;
-  isGenerating: boolean;
   onEditStep: (step: 1 | 2 | 3 | 4 | 5) => void;
-  onGenerate: () => void;
+  onContinue: () => void;
 }) {
   const { inputs, display } = snapshot;
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -133,8 +131,7 @@ export default function ReviewScreen({
         Check your answers
       </h1>
       <p className="mt-1.5 text-sm leading-relaxed text-white/55">
-        Your Blueprint is built from these. Your score is recalculated from your
-        original numbers when it is built.
+        Your Blueprint is built from your result and these answers.
       </p>
 
       <div className="mt-6 space-y-3">
@@ -154,13 +151,8 @@ export default function ReviewScreen({
         is not medical advice.
       </p>
 
-      <button
-        type="button"
-        onClick={onGenerate}
-        disabled={isGenerating}
-        className={`${PRIMARY_BUTTON} mt-4 w-full disabled:opacity-40`}
-      >
-        Build my Blueprint
+      <button type="button" onClick={onContinue} className={`${PRIMARY_BUTTON} mt-4 w-full`}>
+        Continue
       </button>
     </div>
   );

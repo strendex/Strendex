@@ -407,12 +407,12 @@ export const STEP_META: Record<
   2: {
     kicker: "Training",
     title: "How you train right now",
-    sub: "Your current volume and structure show where the easiest gains are.",
+    sub: "Your current volume and structure set your starting point.",
   },
   3: {
     kicker: "Goals",
     title: "What you're working toward",
-    sub: "Your goal decides which lever matters most for your Hybrid Score.",
+    sub: "Your goal sets the focus of your plan.",
   },
   4: {
     kicker: "Recovery",
@@ -458,6 +458,11 @@ export function isStepComplete(
   answers: Partial<AssessmentAnswers>,
 ): boolean {
   return missingRequired(step, answers).length === 0;
+}
+
+/** Every required question on every step is answered. */
+export function isQuestionnaireComplete(answers: Partial<AssessmentAnswers>): boolean {
+  return ([1, 2, 3, 4, 5] as const).every((step) => isStepComplete(step, answers));
 }
 
 /**

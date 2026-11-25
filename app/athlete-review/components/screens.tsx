@@ -3,7 +3,8 @@
 // Entry, generating and error screens for the Performance Blueprint.
 //
 // IntroScreen: a result has carried over — show it back to the athlete, say
-// what the Blueprint gives them and what it costs, then start.
+// what the Blueprint gives them, then start. It says the Blueprint is paid; the
+// amount appears only on the paywall (PaywallScreen.tsx).
 // LandingState: no usable result — send them to the free calculator first.
 
 import { useEffect, useState } from "react";
@@ -14,11 +15,6 @@ import {
   ctaTension,
   type Tension,
 } from "@/lib/athleteReview/entryCopy";
-import {
-  BLUEPRINT_PRICE,
-  BLUEPRINT_PRICE_LINE,
-  BLUEPRINT_PRICE_TERMS,
-} from "@/lib/athleteReview/pricing";
 import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
@@ -55,8 +51,8 @@ export const EXPIRED_MESSAGE =
 
 const HOW_IT_WORKS = [
   { title: "Get your free Hybrid Score", detail: "Bodyweight, three lifts and one run." },
-  { title: "Tell us how you train", detail: "Five steps: training, goals and recovery." },
-  { title: "Get your Blueprint", detail: BLUEPRINT_PRICE_LINE },
+  { title: "Add your training and goals", detail: "Five steps on your background, training, goals and recovery." },
+  { title: "Get your Blueprint", detail: "A personalized eight-week training plan." },
 ];
 
 export function LandingState({ notice }: { notice?: string } = {}) {
@@ -74,9 +70,8 @@ export function LandingState({ notice }: { notice?: string } = {}) {
         <Kicker>Performance Blueprint</Kicker>
         <h1 className={`mt-4 ${DISPLAY_H1}`}>Start with your Hybrid Score.</h1>
         <p className="mt-5 max-w-[46ch] text-[16px] leading-relaxed text-white/70">
-          Your Blueprint is built on your real result. Get your free Hybrid
-          Score first — your lifts, run and score carry straight over, with
-          nothing to re-enter.
+          Your Blueprint is built from your own results. Get your free Hybrid
+          Score first. Your lifts, run and score carry over.
         </p>
 
         <ol className="mt-8 space-y-4">
@@ -101,8 +96,9 @@ export function LandingState({ notice }: { notice?: string } = {}) {
             Get my free Hybrid Score
           </Link>
           <p className="mt-3 text-center text-xs leading-relaxed text-white/45">
-            Free · no account required. Already scored? Your result carries over
-            in the tab you scored it in.
+            Your Hybrid Score is free, with no account required. The complete
+            Blueprint is paid. Already scored? Your result carries over in the
+            tab you scored it in.
           </p>
         </div>
       </div>
@@ -153,7 +149,7 @@ function CarriedOver() {
   );
 }
 
-/** Phones only: the athlete's result in one glance, above the price and start. */
+/** Phones only: the athlete's result in one glance, above the start button. */
 function CompactSummary({ snapshot, tension }: { snapshot: ResultSnapshotV1; tension: Tension }) {
   return (
     <section
@@ -296,36 +292,25 @@ export function IntroScreen({
     inputs,
   });
 
-  // Phones read top to bottom: what it is → your result → price and start →
+  // Phones read top to bottom: what it is → your result → start →
   // your detailed numbers → what you get. Laptops put the full starting point
   // in a sticky right-hand column.
   return (
     <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-x-16 lg:gap-y-10">
       <header className="lg:col-start-1 lg:row-start-1">
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className={`mt-2 sm:mt-4 ${DISPLAY_H1}`}>Know what to train next.</h1>
+        <h1 className={`mt-2 sm:mt-4 ${DISPLAY_H1}`}>Build a plan that fits how you train.</h1>
         <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-white/70 sm:mt-5 sm:text-[16px]">
-          Your Hybrid Score, training and goals, turned into a clear plan for
-          your next training block.
+          Your result is already here. Add your training background, goals and
+          schedule, and your Blueprint turns them into a personalized eight-week
+          training plan.
         </p>
       </header>
 
       <CompactSummary snapshot={snapshot} tension={tension} />
 
-      {/* Phones: price → start → details. Laptops: price → details → start.
-          Screen readers always meet the price and the payment line first. */}
-      <div className="flex flex-col lg:col-start-1 lg:row-start-2">
-        <div className="order-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-[24px] font-semibold leading-none tracking-tight tabular-nums text-white sm:text-[26px]">
-            {BLUEPRINT_PRICE}
-          </span>
-          <span className="text-[13px] text-white/55">{BLUEPRINT_PRICE_TERMS}</span>
-        </div>
-        <p className="order-3 mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/55 lg:order-2 lg:mt-2.5 lg:text-[14px] lg:text-white/60">
-          Five steps on your training, goals and recovery. Payment is required
-          to receive your completed Blueprint.
-        </p>
-        <div className="order-2 mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 lg:order-3 lg:mt-5">
+      <div className="lg:col-start-1 lg:row-start-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <button type="button" onClick={onStart} className={`${PRIMARY_BUTTON} w-full sm:w-auto sm:min-w-[240px]`}>
             {resuming ? "Continue my Blueprint" : "Start my Blueprint"}
           </button>
@@ -339,7 +324,10 @@ export function IntroScreen({
             </button>
           ) : null}
         </div>
-        {resuming ? <p className="order-4 mt-2 text-[13px] text-white/50">Your answers are saved.</p> : null}
+        <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/60 lg:text-[14px]">
+          {resuming ? "Your answers are saved." : "Five steps on your background, training, goals and recovery."}{" "}
+          The complete Blueprint is paid. Your Hybrid Score stays free.
+        </p>
       </div>
 
       <BaselinePanel

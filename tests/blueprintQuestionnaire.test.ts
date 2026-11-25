@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import AssessmentStep from "../app/athlete-review/components/AssessmentStep";
 import {
+  allowedView,
   backTarget,
   continueTarget,
   goBackTo,
@@ -25,9 +26,11 @@ import {
 import { readableAnswers } from "../lib/athleteReview/prompt";
 import {
   QUESTIONS,
+  isQuestionnaireComplete,
   missingRequired,
   optionLabel,
   validateAnswers,
+  visibleQuestions,
 } from "../lib/athleteReview/questions";
 import {
   KM_PER_MILE,
@@ -475,6 +478,68 @@ describe("browser history: regression sequences", () => {
     assert.equal((h.state as Record<string, unknown>).__NA, true);
     assert.deepEqual((h.state as Record<string, unknown>).__PRIVATE_NEXTJS_INTERNALS_TREE, ["tree"]);
     assert.equal(pushedFrom(h.state), "?step=1", "a replace keeps the entry's own record");
+  });
+});
+
+describe("the paywall needs a complete questionnaire", () => {
+  const CHECK: FlowView = { phase: "review" };
+  const PAYWALL: FlowView = { phase: "paywall" };
+
+  it("round-trips through the URL", () => {
+    assert.equal(viewToSearch(PAYWALL), "?step=get");
+    assert.deepEqual(viewFromSearch("?step=get"), PAYWALL);
+  });
+
+  it("is complete only when every visible required question is answered", () => {
+    assert.equal(isQuestionnaireComplete(COMPLETE), true);
+    assert.equal(isQuestionnaireComplete({}), false);
+    for (const step of [1, 2, 3, 4, 5] as const) {
+      for (const q of visibleQuestions(step, COMPLETE)) {
+        if (!q.required) continue;
+        const missing = { ...COMPLETE, [q.id]: undefined };
+        assert.equal(isQuestionnaireComplete(missing), false, q.id);
+      }
+    }
+  });
+
+  it("sends a direct visit with incomplete answers to the intro, for the check screen and the paywall", () => {
+    for (const view of [CHECK, PAYWALL]) {
+      assert.deepEqual(allowedView(view, false), INTRO);
+      assert.equal(allowedView(view, true), view);
+    }
+    for (const view of [INTRO, step(3), step(2, true)]) assert.equal(allowedView(view, false), view);
+
+    const h = new FakeHistory("https://elsewhere.example/");
+    h.linkTo(`${P}?step=get`);
+    assert.equal(goBackTo(h, P, INTRO), "replace");
+    assert.deepEqual(h.view(), INTRO);
+    assert.equal(h.entries.length, 2, "the gated URL is replaced, not kept behind");
+  });
+
+  it("Back returns to the check screen, and browser back and forward retrace it", () => {
+    const h = new FakeHistory("/");
+    h.linkTo(P);
+    pushView(h, P, INTRO, step(5));
+    pushView(h, P, step(5), CHECK);
+    pushView(h, P, CHECK, PAYWALL);
+    assert.deepEqual(h.view(), PAYWALL);
+    assert.equal(goBackTo(h, P, CHECK), "back");
+    assert.deepEqual(h.view(), CHECK);
+    h.forward();
+    assert.deepEqual(h.view(), PAYWALL);
+    h.back();
+    h.back();
+    assert.deepEqual(h.view(), step(5));
+  });
+
+  it("the page renders the gated view, and saves answers on every step through the paywall", () => {
+    const page = read("../app/athlete-review/page.tsx").replace(/\s+/g, " ");
+    assert.match(page, /const shown = allowedView\(view, isQuestionnaireComplete\(answers\)\);/);
+    assert.match(page, /shown\.phase === "paywall"/);
+    assert.doesNotMatch(page, /[^n]view\.phase === "(paywall|review)"/);
+    assert.match(page, /if \(entry !== "ready" \|\| gated \|\| view\.phase === "intro"\) return; saveAnswers\(/);
+    // Answers are cleared only when the athlete starts over.
+    assert.equal(page.match(/clearAnswers\(\)/g)?.length, 1);
   });
 });
 

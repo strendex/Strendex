@@ -19,7 +19,6 @@
  * contents list stack flush in the right column to read as one panel.
  */
 
-import { BLUEPRINT_PRICE_LINE } from "@/lib/athleteReview/pricing";
 import CtaButton from "./CtaButton";
 import { REVIEW_CONTENTS, REVIEW_EXAMPLE } from "./demo-data";
 import { Reveal } from "./motion";
@@ -38,12 +37,11 @@ export default function AthleteReviewPreview() {
               Performance Blueprint
             </p>
             <h2 className="mt-5 text-balance text-[clamp(27px,3vw,38px)] font-semibold leading-[1.14] tracking-[-0.025em] text-ink">
-              Your score shows where you stand. Your Blueprint shows what to
-              train next.
+              Your next eight weeks, built around your performance.
             </h2>
             <p className="mt-5 max-w-[42ch] text-[16px] leading-[1.6] text-lead sm:text-[17px]">
-              Built from your Strendex result, then shaped by how you train,
-              recover and what you’re working toward.
+              Your Blueprint turns your lifts, run, training background and
+              goals into a personalized eight-week training plan.
             </p>
           </div>
         </Reveal>
@@ -125,7 +123,7 @@ export default function AthleteReviewPreview() {
                     <dd className="mt-1.5 text-[15px] leading-[1.55] text-ink">{limiter}</dd>
                   </div>
                   <div>
-                    <dt className={KICKER}>What to focus on</dt>
+                    <dt className={KICKER}>Training focus</dt>
                     <dd className="mt-1.5 text-[15px] leading-[1.55] text-ink">{focus}</dd>
                   </div>
                 </dl>
@@ -138,7 +136,8 @@ export default function AthleteReviewPreview() {
           <div className="flex flex-col items-stretch gap-3 sm:items-start">
             <CtaButton href="/athlete-review">Build my Blueprint</CtaButton>
             <p className="text-center text-[13px] text-subtle sm:text-left">
-              {BLUEPRINT_PRICE_LINE}
+              Starts with your free Hybrid Score. The complete Blueprint is
+              paid.
             </p>
           </div>
         </Reveal>

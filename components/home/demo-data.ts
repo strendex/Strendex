@@ -105,24 +105,24 @@ export const REVIEW_EXAMPLE = {
   hybridScore: { from: DEMO.hybridScore, to: 69 },
   scoreDelta: 4,
   primaryScenario: "balanced",
-  limiter: "Endurance is the lower side, 14 points behind strength.",
+  limiter: "Endurance is the lower side of this profile.",
   focus:
-    "A balanced build is the better fit here — improve endurance while still moving strength forward.",
+    "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
 } as const;
 
-/** The rest of the review, in the language of the results-page invitation. */
+/** The rest of the Blueprint: each row is a real report section. */
 export const REVIEW_CONTENTS = [
   {
-    title: "Which training focus fits",
-    detail: "Compare possible changes and see which focus suits your goals.",
+    title: "Your training week",
+    detail: "Each session with its type, duration and effort.",
   },
   {
-    title: "What to keep doing",
-    detail: "See what’s already carrying your profile.",
+    title: "Eight weeks in three phases",
+    detail: "How training changes across the block, with recovery guidance.",
   },
   {
-    title: "Your next training focus",
-    detail: "Turn the analysis into a practical direction for your next block.",
+    title: "A week 8 retest",
+    detail: "What to retest, how to test it, and what progress looks like.",
   },
 ] as const;
 
