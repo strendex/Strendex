@@ -6,6 +6,7 @@
 // what the Blueprint gives them, then start. It says the Blueprint is paid; the
 // amount appears only on the paywall (PaywallScreen.tsx).
 // LandingState: no usable result — send them to the free calculator first.
+// PaymentReturnScreen: back from Stripe. Neutral; confirms and grants nothing.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -343,6 +344,31 @@ export function IntroScreen({
           Strendex reference baseline.
         </p>
       </div>
+    </div>
+  );
+}
+
+// ─── Back from Stripe ────────────────────────────────────────────────────────
+
+/**
+ * TEMPORARY, for sandbox testing. Replace with verified report delivery, which
+ * must look the order up on the server through the buyer's cookie.
+ *
+ * Reached from a URL anyone can type, so it must not say a payment succeeded,
+ * show a report, or call anything.
+ */
+export function PaymentReturnScreen() {
+  return (
+    <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
+      <Kicker>Performance Blueprint</Kicker>
+      <h1 className="mt-3 text-xl font-semibold text-white">You’re back from checkout</h1>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">
+        This page can’t confirm a payment. If you paid, keep your Stripe receipt.
+        Blueprint delivery isn’t open yet.
+      </p>
+      <Link href="/" className={`${SECONDARY_BUTTON} mt-6`}>
+        Back to Strendex
+      </Link>
     </div>
   );
 }

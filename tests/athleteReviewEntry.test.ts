@@ -381,21 +381,27 @@ describe("the paywall", () => {
     assert.equal(page.match(/US\$5\.00/g)?.length, 1);
     assert.equal(BLUEPRINT_PRICE_TERMS, "One-time payment · tax included · no subscription");
     assert.ok(page.includes(BLUEPRINT_PRICE_TERMS));
-    assert.ok(page.indexOf("US$5.00") < page.indexOf("Payment not available yet"), "price before the payment action");
+    assert.ok(page.indexOf("US$5.00") < page.indexOf("Continue to payment"), "price before the payment action");
   });
 
-  it("has a truly disabled payment action that says why, and no lime", () => {
-    const button = html.match(/<button[^>]*>Payment not available yet<\/button>/)?.[0] ?? "";
+  it("starts with payment disabled, until the server says it is available", () => {
+    const button = html.match(/<button[^>]*>Continue to payment<\/button>/)?.[0] ?? "";
     assert.match(button, / disabled=""/);
     assert.match(button, /aria-describedby="checkout-status"/);
-    assert.match(page, /you can’t buy a Blueprint today and nothing has been charged/);
     assert.doesNotMatch(html, /DFFF00|bg-accent/);
+    assert.match(source, /useState<PaymentState>\(\{ status: "checking" \}\)/);
+    assert.match(source, /if \(result === "available"\) setPayment\(\{ status: "ready" \}\);/);
   });
 
-  it("calls nothing: no request, checkout, link or form", () => {
-    assert.doesNotMatch(source, /fetch\(|\/api\/|stripe|<form|<Link|href=|window\.location/i);
-    assert.equal(source.match(/onClick=/g)?.length, 1, "only Back to my answers");
-    assert.match(source, /onClick=\{onBack\}/);
+  it("says a cancelled checkout was cancelled, and that answers are saved", () => {
+    const render = (cancelled: boolean) =>
+      text(renderToStaticMarkup(createElement(PaywallScreen, { snapshot: snapshot(), answers, cancelled, onBack: () => {} })));
+    assert.match(render(true), /Checkout was cancelled\. Your answers are saved\./);
+    assert.doesNotMatch(render(false), /cancelled/);
+  });
+
+  it("requests nothing itself: only the checkout client does", () => {
+    assert.doesNotMatch(source, /[^a-zA-Z]fetch\(|\/api\/|<form|ReportView/);
   });
 
   it("shows the athlete's own result and answers, and lists only real report sections", () => {
@@ -408,23 +414,34 @@ describe("the paywall", () => {
   });
 });
 
-describe("nothing client-side can generate or sell a Blueprint", () => {
+describe("nothing client-side can generate a Blueprint, and only the paywall can sell one", () => {
   // Every source file the browser can receive, outside the API routes.
-  const files = ["../app", "../components"].flatMap((dir) =>
+  const files = ["../app", "../components", "../lib"].flatMap((dir) =>
     readdirSync(new URL(dir, import.meta.url), { recursive: true, encoding: "utf8" })
-      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("api/"))
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("api/") && !f.startsWith("server/"))
       .map((f) => `${dir}/${f}`),
   );
 
-  it("no page or component requests a report or a checkout", () => {
-    assert.ok(files.length > 30);
-    for (const f of files) {
-      assert.doesNotMatch(read(f), /["'`]\/api\/(athlete-review|blueprint)/, f);
-    }
+  it("nothing requests a report, and one module requests a checkout for one screen", () => {
+    assert.ok(files.length > 60);
+    for (const f of files) assert.doesNotMatch(read(f), /["'`]\/api\/athlete-review/, f);
+    assert.deepEqual(
+      files.filter((f) => /["'`]\/api\/blueprint/.test(read(f))),
+      ["../lib/athleteReview/checkoutClient.ts"],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/checkoutClient/.test(read(f))),
+      ["../app/athlete-review/components/PaywallScreen.tsx"],
+    );
+  });
+
+  it("no page shows a report: returning from Stripe is not proof of payment", () => {
+    const page = read("../app/athlete-review/page.tsx");
+    assert.doesNotMatch(page, /ReportView|GeneratingScreen|AthleteReviewResponse/);
   });
 
   it("the price is shown by the paywall and nowhere else", () => {
-    const users = files.filter((f) => /athleteReview\/pricing|US\$\s?5|\$5\b/.test(read(f)));
+    const users = files.filter((f) => /athleteReview\/pricing"/.test(read(f)) || (!f.startsWith("../lib/") && /US\$\s?5|\$5\b/.test(read(f))));
     assert.deepEqual(users, ["../app/athlete-review/components/PaywallScreen.tsx"]);
   });
 });

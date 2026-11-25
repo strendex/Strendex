@@ -1,10 +1,14 @@
-// POST /api/blueprint/checkout. Off unless BLUEPRINT_CHECKOUT_ENABLED=true and
-// the Stripe key matches this deployment's mode. See lib/server/payments/checkout.ts.
+// POST /api/blueprint/checkout. Off unless BLUEPRINT_CHECKOUT_ENABLED=true, the
+// Stripe key matches this deployment's mode and the webhook is configured. See
+// lib/server/payments/checkout.ts.
+//
+// GET says whether the paywall may offer payment. It reads configuration only:
+// no database, no Stripe, no reason and no setting in the answer.
 
 import { NextResponse } from "next/server";
 
 import { handleCheckout } from "@/lib/server/payments/checkout";
-import { loadCheckoutConfig } from "@/lib/server/payments/config";
+import { loadCheckoutConfig, loadWebhookConfig } from "@/lib/server/payments/config";
 import { createSupabaseOrderRepository } from "@/lib/server/payments/orderRepository";
 import { createStripeSessionCreator } from "@/lib/server/payments/stripeClient";
 import { logError, logInfo } from "@/lib/server/logging";
@@ -23,8 +27,20 @@ function unavailable() {
   );
 }
 
+/** Checkout needs the webhook too: without it a payment could be taken and not recorded. */
+function loadPayableConfig() {
+  const checkout = loadCheckoutConfig(process.env);
+  if (!checkout.ok) return checkout;
+  const webhook = loadWebhookConfig(process.env);
+  return webhook.ok ? checkout : webhook;
+}
+
+export function GET() {
+  return NextResponse.json({ available: loadPayableConfig().ok }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req: Request) {
-  const config = loadCheckoutConfig(process.env);
+  const config = loadPayableConfig();
   if (!config.ok) {
     logInfo("checkout unavailable", { route: ROUTE, event: "config", reason: config.reason });
     return unavailable();

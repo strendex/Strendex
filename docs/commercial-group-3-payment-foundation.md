@@ -20,7 +20,7 @@ Stripe, appearing to buyers as Link, is the merchant of record: it calculates, c
 
 **Refunds and disputes.** Stripe can refund a buyer within 60 days, including when you don't answer a Link support escalation within 48 hours, and it handles disputes itself, possibly by accepting them. Both still arrive as `charge.refunded`, `refund.*` and `charge.dispute.*` events and are handled as below. A refund returns the tax the buyer paid; in some jurisdictions Stripe still deducts that tax from your balance.
 
-**Not in this slice:** the checkout button, a page that shows an order to its browser, report generation, email and email-based recovery.
+**Not in this slice:** a page that shows an order to its browser, report generation, email and email-based recovery.
 
 ## Routes
 
@@ -29,6 +29,13 @@ Stripe, appearing to buyers as Link, is the merchant of record: it calculates, c
 | `POST /api/blueprint/checkout` | Takes `{ idempotency_key, benchmark, answers, new_purchase? }` and returns `{ "checkoutUrl": "..." }`. Validates the questionnaire with the Group 1 and 2 rules, freezes it, and binds the order to the browser's cookie. The server sets the product and price. Requires `Content-Type: application/json` exactly, and refuses a foreign `Origin`. Returns 503 unless enabled and correctly configured. |
 | `GET /api/cron/blueprint-cleanup` | Daily, from `vercel.json`. Requires `Authorization: Bearer $CRON_SECRET`. Reconciles expired sessions with Stripe, which also recovers a payment whose webhook never arrived, then deletes abandoned snapshots. Returns 500 if any order could not be reconciled. |
 | `POST /api/stripe/webhook` | Verifies the signature against the raw body, then reads the current Checkout Session or PaymentIntent from Stripe before recording anything. Returns 5xx so Stripe retries on a Stripe or database failure, or when an order this environment created is missing. |
+
+## Paywall
+
+- **Offering payment:** `GET /api/blueprint/checkout` returns only `{ "available": boolean }`, read from configuration. It is true when both checkout and the webhook are configured. The paywall's button is disabled otherwise, and `POST` returns 503 under the same rule.
+- **Attempt key:** one per questionnaire per tab, reused across clicks, refreshes and cancelled checkouts. It is replaced after `CHECKOUT_UNAVAILABLE` (502), `IDEMPOTENCY_CONFLICT` or `INVALID_IDEMPOTENCY_KEY`, where its order cannot have been paid. It is kept after `CHECKOUT_CLOSING` and `ORDER_NOT_OPEN`: after 65 minutes a new key can open a second payable checkout while the first payment's confirmation is late. The page never retries by itself. After `ORDER_NOT_OPEN` it warns anyone who already paid and offers "Start a new checkout". `new_purchase` is never sent.
+- **Redirect:** only to `https://checkout.stripe.com`. Any other host is refused and reported as `athlete_review_checkout_blocked`, with the hostname only. A custom Checkout domain must be added to `TRUSTED_CHECKOUT_HOSTS`.
+- **Return URLs:** `?checkout=cancelled` reopens the paywall. `?checkout=success` shows a temporary neutral screen that confirms and grants nothing, to be replaced by verified delivery.
 
 ## Environment
 
@@ -44,7 +51,7 @@ The Supabase project decides the Stripe mode, and `VERCEL_ENV` and the key prefi
 |---|---|
 | `BLUEPRINT_CHECKOUT_ENABLED` | Must be exactly `true`, or checkout returns 503. |
 | `STRIPE_SECRET_KEY` | Needed by both routes. Prefer a restricted key with Checkout Sessions write, PaymentIntents read and Charges read. |
-| `STRIPE_WEBHOOK_SECRET` | The `whsec_` signing secret for this endpoint. |
+| `STRIPE_WEBHOOK_SECRET` | The `whsec_` signing secret for this endpoint. Checkout returns 503 without it. |
 | `BLUEPRINT_SITE_ORIGIN` | Origin for the return URLs, the `Origin` check and the cookie's security attributes. |
 | `CRON_SECRET` | At least 32 characters, letters and digits. Vercel sends it to the cleanup job. |
 
@@ -71,7 +78,7 @@ The Supabase project decides the Stripe mode, and `VERCEL_ENV` and the key prefi
 - **Session lifetime:** sessions expire 60 minutes after their order. After 65 minutes an open order can't be paid, and a new one may replace it. A late payment for the old order is still recorded.
 - **Stripe failures:** an order whose checkout URL was never stored was never shown, so after a Stripe failure it's set aside and the retry gets a fresh order and Stripe idempotency key.
 - **Requests racing a failure:** a set-aside order can never get a Checkout Session afterwards, enforced by trigger on the session ID, URL and expiry. A request still waiting on Stripe when its order was set aside gets `ORDER_NOT_OPEN`, never a URL. The server shows only a URL stored on an order that is still open.
-- **Retrying:** after `CHECKOUT_UNAVAILABLE` (502) or `ORDER_NOT_OPEN` (409), the page retries with a new idempotency key, which returns the open order if there is one. The old key stays tied to its set-aside order.
+- **Retrying:** after `CHECKOUT_UNAVAILABLE` (502), the next try uses a new idempotency key, which returns the open order if there is one. The old key stays tied to its set-aside order. After `ORDER_NOT_OPEN` (409), a new key is used only if the customer asks for a new checkout, because the old order may have been paid.
 - **Repeat purchases:** buying the same questionnaire again needs `new_purchase: true`, so the page can ask first.
 - **Not covered:** separate devices and browsers can still each buy, intentionally or not.
 

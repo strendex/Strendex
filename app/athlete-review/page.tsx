@@ -3,10 +3,11 @@
 // /athlete-review — the Performance Blueprint: landing or intro, the five-step
 // questionnaire, a check-your-answers screen and the paywall.
 //
-// The flow stops at the paywall until Checkout is connected. This page requests
-// no report and opens no checkout: generating a Blueprint needs a paid order,
-// which the server does not check yet. The report components stay in
-// ./components for the delivery release.
+// The paywall hands over to Stripe-hosted Checkout where the server allows it
+// (lib/athleteReview/checkoutClient.ts). Coming back from Stripe proves nothing,
+// so this page requests no report: that needs a paid order, which the server
+// does not check yet. The report components stay in ./components for the
+// delivery release.
 //
 // The benchmark snapshot transfers via sessionStorage; the server re-derives
 // all canonical numbers from raw inputs.
@@ -37,6 +38,7 @@ import {
   backTarget,
   continueTarget,
   goBackTo,
+  isCheckoutCancelled,
   pushView,
   settleBack,
   viewFromSearch,
@@ -57,6 +59,7 @@ import {
   EXPIRED_MESSAGE,
   IntroScreen,
   LandingState,
+  PaymentReturnScreen,
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
 
@@ -182,7 +185,7 @@ function BlueprintFlow() {
 
   // Answers, the step reached and the distance unit survive a refresh.
   useEffect(() => {
-    if (entry !== "ready" || gated || view.phase === "intro") return;
+    if (entry !== "ready" || gated || view.phase === "intro" || view.phase === "returned") return;
     saveAnswers(answers, view.phase === "assessment" ? view.step : 5, runUnit);
   }, [entry, gated, view, answers, runUnit]);
 
@@ -242,12 +245,15 @@ function BlueprintFlow() {
 
   // The entry screens use a wider two-column layout on laptops; the
   // questionnaire keeps its narrow column.
-  const isEntry = entry === "landing" || shown.phase === "intro";
+  const isEntry = shown.phase !== "returned" && (entry === "landing" || shown.phase === "intro");
   const missing =
     showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
 
   let content: ReactNode;
-  if (entry === "booting") {
+  if (shown.phase === "returned") {
+    // Needs no result or answers: a wallet app may return in another tab.
+    content = <PaymentReturnScreen />;
+  } else if (entry === "booting") {
     content = <div className="min-h-[40vh]" aria-hidden="true" />;
   } else if (entry === "landing" || !snapshot) {
     content = <LandingState notice={landingNotice} />;
@@ -287,6 +293,7 @@ function BlueprintFlow() {
       <PaywallScreen
         snapshot={snapshot}
         answers={answers}
+        cancelled={isCheckoutCancelled(searchParams.toString())}
         onBack={() => back({ phase: "review" })}
       />
     );

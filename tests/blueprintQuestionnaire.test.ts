@@ -15,6 +15,7 @@ import {
   backTarget,
   continueTarget,
   goBackTo,
+  isCheckoutCancelled,
   pushView,
   pushedFrom,
   settleBack,
@@ -516,6 +517,28 @@ describe("the paywall needs a complete questionnaire", () => {
     assert.equal(h.entries.length, 2, "the gated URL is replaced, not kept behind");
   });
 
+  it("a cancelled checkout returns to the paywall, behind the same gate", () => {
+    assert.deepEqual(viewFromSearch("?checkout=cancelled"), PAYWALL);
+    assert.equal(isCheckoutCancelled("?checkout=cancelled"), true);
+    assert.deepEqual(allowedView(viewFromSearch("?checkout=cancelled"), false), INTRO);
+    for (const other of ["", "?step=get", "?step=get&checkout=cancelled", "?checkout=success"]) {
+      assert.equal(isCheckoutCancelled(other), false, other);
+    }
+    // Back from Stripe is a fresh page load: nothing behind it is ours to walk
+    // back into, so Back replaces it with the check screen.
+    const h = new FakeHistory("https://checkout.stripe.com/c/pay/x");
+    h.linkTo(`${P}?checkout=cancelled`);
+    assert.equal(goBackTo(h, P, CHECK), "replace");
+    assert.deepEqual(h.view(), CHECK);
+  });
+
+  it("the success URL is its own screen, never the paywall, a step or a report", () => {
+    assert.deepEqual(viewFromSearch("?checkout=success"), { phase: "returned" });
+    assert.equal(viewToSearch({ phase: "returned" }), "?checkout=success");
+    assert.deepEqual(viewFromSearch("?checkout=paid"), INTRO);
+    assert.deepEqual(viewFromSearch("?step=2&checkout=success"), step(2));
+  });
+
   it("Back returns to the check screen, and browser back and forward retrace it", () => {
     const h = new FakeHistory("/");
     h.linkTo(P);
@@ -537,7 +560,7 @@ describe("the paywall needs a complete questionnaire", () => {
     assert.match(page, /const shown = allowedView\(view, isQuestionnaireComplete\(answers\)\);/);
     assert.match(page, /shown\.phase === "paywall"/);
     assert.doesNotMatch(page, /[^n]view\.phase === "(paywall|review)"/);
-    assert.match(page, /if \(entry !== "ready" \|\| gated \|\| view\.phase === "intro"\) return; saveAnswers\(/);
+    assert.match(page, /if \(entry !== "ready" \|\| gated \|\| view\.phase === "intro" \|\| view\.phase === "returned"\) return; saveAnswers\(/);
     // Answers are cleared only when the athlete starts over.
     assert.equal(page.match(/clearAnswers\(\)/g)?.length, 1);
   });

@@ -11,10 +11,11 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 
+import { buildCheckoutRequest, startCheckout, type CheckoutProblem } from "../lib/athleteReview/checkoutClient";
 import { BLUEPRINT_PRICE } from "../lib/athleteReview/pricing";
 import { QUESTIONS } from "../lib/athleteReview/questions";
-import type { AssessmentAnswers } from "../lib/athleteReview/types";
-import { SCORE_VERSION } from "../lib/scoring/core";
+import type { AssessmentAnswers, ResultSnapshotV1 } from "../lib/athleteReview/types";
+import { SCORE_VERSION, poundsToKilograms, toCanonicalEnduranceSeconds, type RunDistance } from "../lib/scoring/core";
 import {
   LOCAL_COOKIE_NAME,
   SECURE_COOKIE_NAME,
@@ -185,7 +186,11 @@ class FakeOrders implements OrderRepository {
         : { outcome: "key_conflict" };
     }
     const open = mine.find((o) => o.fingerprint === input.requestFingerprint && o.paymentStatus === "awaiting_payment" && !o.supersededAt);
-    if (open) return { outcome: "existing_open", order: this.view(open) };
+    if (open) {
+      // Past its payable window the database replaces it, paid or not.
+      if (Date.parse(open.createdAt) > this.clock() - 65 * 60_000) return { outcome: "existing_open", order: this.view(open) };
+      open.supersededAt = new Date(this.clock()).toISOString();
+    }
     if (!input.allowRepeat && mine.some((o) => o.fingerprint === input.requestFingerprint && ["paid", "needs_review"].includes(o.paymentStatus))) {
       return { outcome: "already_purchased" };
     }
@@ -287,7 +292,7 @@ describe("payment environment is bound to the database", () => {
 });
 
 describe("the deployed routes are inert without configuration", () => {
-  const NAMES = ["BLUEPRINT_CHECKOUT_ENABLED", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BLUEPRINT_SITE_ORIGIN", "VERCEL_ENV", "NEXT_PUBLIC_SUPABASE_URL", "CRON_SECRET"];
+  const NAMES = ["BLUEPRINT_CHECKOUT_ENABLED", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BLUEPRINT_SITE_ORIGIN", "VERCEL_ENV", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET"];
   let saved: Record<string, string | undefined>;
 
   beforeEach(() => {
@@ -306,6 +311,54 @@ describe("the deployed routes are inert without configuration", () => {
   it("checkout and webhook return 503", async () => {
     assert.equal((await checkoutRoute.POST(checkoutRequest(body()))).status, 503);
     assert.equal((await webhookRoute.POST(signedRequest(eventPayload("checkout.session.completed", { id: SESSION_ID })))).status, 503);
+  });
+
+  it("says payment is unavailable, and nothing else", async () => {
+    const res = checkoutRoute.GET();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(res.headers.get("set-cookie"), null);
+    assert.deepEqual(await res.json(), { available: false });
+  });
+
+  it("offers payment only with checkout and the webhook both configured", async () => {
+    const full = { BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET };
+    const available = async (env: Record<string, string | undefined>) => {
+      for (const name of NAMES) delete process.env[name];
+      for (const [k, v] of Object.entries(env)) if (v !== undefined) process.env[k] = v;
+      return await checkoutRoute.GET().json();
+    };
+    assert.deepEqual(await available(full), { available: true });
+    for (const name of Object.keys(full)) {
+      assert.deepEqual(await available({ ...full, [name]: undefined }), { available: false }, name);
+    }
+    assert.deepEqual(await available({ ...full, BLUEPRINT_CHECKOUT_ENABLED: "1" }), { available: false });
+    assert.deepEqual(await available({ ...full, STRIPE_SECRET_KEY: LIVE_KEY }), { available: false });
+    assert.deepEqual(await available({ ...full, NEXT_PUBLIC_SUPABASE_URL: PRODUCTION_URL, STRIPE_SECRET_KEY: LIVE_KEY, VERCEL_ENV: "preview" }), { available: false });
+  });
+
+  it("POST refuses to open a checkout without a valid webhook secret, exactly as when it is off", async () => {
+    const lines = captureLogs();
+    const full = { BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key" };
+    const off = await (await checkoutRoute.POST(checkoutRequest(body()))).json();
+    Object.assign(process.env, full);
+    for (const secret of [undefined, "", "not-a-webhook-secret", "whsec_", "whsec_has spaces"]) {
+      if (secret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = secret;
+      const res = await checkoutRoute.POST(checkoutRequest(body()));
+      assert.equal(res.status, 503, String(secret));
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.equal(res.headers.get("set-cookie"), null);
+      assert.deepEqual(await res.json(), off);
+      assert.deepEqual(await checkoutRoute.GET().json(), { available: false });
+    }
+    assert.match(lines.join("\n"), /webhook_secret_missing/);
+    assert.doesNotMatch(lines.join("\n"), /not-a-webhook-secret|fixture/);
+    // Control: the same environment with a valid secret gets past the gate, to
+    // the request checks, before any database or Stripe call.
+    process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const res = await checkoutRoute.POST(checkoutRequest(body(), { "Content-Type": "text/plain" }));
+    assert.equal(res.status, 415);
   });
 
   it("webhook refuses a live key on staging even with a signing secret", async () => {
@@ -819,6 +872,214 @@ function cleanupDeps(stripe = new FakeStripe(), orders = new FakeOrders()) {
 
 const cronRequest = (authorization?: string) =>
   new Request(`${SITE}/api/cron/blueprint-cleanup`, { headers: authorization === undefined ? {} : { authorization } });
+
+// --- the paywall's client against the real handler ----------------------------------
+
+/** A browser tab: sessionStorage, and a cookie jar the handler fills. */
+function browserTab(deps: CheckoutDeps) {
+  const items = new Map<string, string>();
+  (globalThis as { window?: unknown }).window = {
+    sessionStorage: {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    },
+  };
+  const tab = {
+    token: null as string | null,
+    keys: [] as string[],
+    statuses: [] as number[],
+    fetchImpl: async (_url: string, init?: RequestInit) => {
+      tab.keys.push(JSON.parse(String(init?.body)).idempotency_key);
+      const res = await handleCheckout(checkoutRequest(String(init?.body), { Origin: SITE, ...(tab.token ? asBrowser(tab.token) : {}) }), deps);
+      tab.token = tokenFrom(res) ?? tab.token;
+      tab.statuses.push(res.status);
+      return res;
+    },
+    pay: (snap: ResultSnapshotV1 = clientSnapshot(), given = answers()) => startCheckout(snap, given, { fetchImpl: tab.fetchImpl }),
+    startNew: () => startCheckout(clientSnapshot(), answers(), { fetchImpl: tab.fetchImpl, newAttempt: true }),
+  };
+  return tab;
+}
+
+function clientSnapshot(unitSystem: "lb" | "kg" = "kg", run: { distance: RunDistance; seconds: number } = { distance: "5k", seconds: 1350 }): ResultSnapshotV1 {
+  const kg = (lb: number, value: number) => (unitSystem === "lb" ? poundsToKilograms(lb) : value);
+  return {
+    v: 1, savedAt: NOW,
+    inputs: {
+      bodyweightKg: kg(181, 82), benchKg: kg(220, 100), squatKg: kg(308, 140), deadliftKg: kg(396, 180),
+      enduranceSeconds: toCanonicalEnduranceSeconds(run.seconds, run.distance),
+      runDistance: run.distance, runTimeText: "x", runSeconds: run.seconds, unitSystem,
+    },
+    benchmark: { datasetVersionId: DATASET, scoreVersion: SCORE_VERSION },
+    display: {
+      hybridScore: 61, strengthPercentile: 70, endurancePercentile: 50, strengthIndex: 70, enduranceIndex: 50,
+      tier: "ADVANCED", archetype: "POWER HYBRID", rank: null, totalAthletes: null, betterThanPercent: null,
+    },
+  };
+}
+
+describe("the paywall's checkout client against the real handler", () => {
+  afterEach(() => {
+    delete (globalThis as { window?: unknown }).window;
+  });
+
+  it("is accepted for kilograms, pounds and every run distance", async () => {
+    const runs: [RunDistance, number][] = [["3mi", 1300], ["5k", 1350], ["10k", 2900], ["half", 6900], ["marathon", 14400]];
+    for (const unit of ["kg", "lb"] as const) {
+      for (const [distance, seconds] of runs) {
+        const { deps, orders } = checkoutDeps();
+        const outcome = await browserTab(deps).pay(clientSnapshot(unit, { distance, seconds }));
+        assert.equal(outcome.kind, "redirect", `${unit} ${distance}: ${JSON.stringify(outcome)}`);
+        const stored = orders.opened[0].snapshot as { benchmark: { run: unknown; unitSystem: string } };
+        assert.deepEqual(stored.benchmark.run, { distance, seconds });
+        assert.equal(stored.benchmark.unitSystem, unit);
+        assert.equal(orders.opened[0].allowRepeat, false);
+        assert.equal(orders.opened[0].amountCents, 500);
+      }
+    }
+  });
+
+  it("is accepted with parts of the profile missing, and with leftover hidden answers", async () => {
+    const { deps } = checkoutDeps();
+    const snap = clientSnapshot();
+    const strengthOnly = { ...snap, inputs: { ...snap.inputs, enduranceSeconds: null } };
+    assert.equal((await browserTab(deps).pay(strengthOnly)).kind, "redirect");
+    const noLifts = { ...snap, inputs: { ...snap.inputs, benchKg: null, squatKg: null, deadliftKg: null } };
+    assert.equal((await browserTab(deps).pay(noLifts)).kind, "redirect");
+    const hidden = { ...answers(), mainConstraint: "time", injuryNote: INJURY_TEXT } as Partial<AssessmentAnswers>;
+    assert.equal(buildSnapshot(benchmark(), hidden).ok, false, "the server refuses hidden answers");
+    assert.equal(buildSnapshot(buildCheckoutRequest(snap, hidden).benchmark, buildCheckoutRequest(snap, hidden).answers).ok, true);
+  });
+
+  it("clicking again, or coming back from a cancelled checkout, reopens the same checkout with the same key", async () => {
+    const { deps, calls, orders } = checkoutDeps();
+    const tab = browserTab(deps);
+    const first = await tab.pay();
+    const again = await tab.pay();
+    assert.deepEqual(again, first);
+    assert.equal(new Set(tab.keys).size, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(orders.orders.length, 1);
+  });
+
+  it("recovers from a Stripe failure on the next try, with one payable checkout", async () => {
+    captureLogs();
+    const { deps, orders } = checkoutDeps();
+    const create = deps.createSession;
+    let fail = true;
+    deps.createSession = async (...args) => {
+      if (fail) throw new Error("Stripe 500");
+      return create(...args);
+    };
+    const tab = browserTab(deps);
+    assert.equal(((await tab.pay()) as CheckoutProblem).code, "CHECKOUT_UNAVAILABLE");
+    fail = false;
+    assert.equal((await tab.pay()).kind, "redirect");
+    assert.notEqual(tab.keys[0], tab.keys[1]);
+    assert.equal(orders.orders.filter((o) => o.checkoutUrl).length, 1);
+  });
+
+  it("keeps its key after a lost response, and gets the same checkout", async () => {
+    const { deps, calls, orders } = checkoutDeps();
+    const tab = browserTab(deps);
+    tab.token = newBrowserToken();
+    const lost = await startCheckout(clientSnapshot(), answers(), {
+      fetchImpl: async (url, init) => {
+        await tab.fetchImpl(url, init);
+        throw new TypeError("connection lost");
+      },
+    });
+    assert.equal((lost as CheckoutProblem).code, "UNREACHABLE");
+    assert.equal((await tab.pay()).kind, "redirect");
+    assert.equal(new Set(tab.keys).size, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(orders.orders.length, 1);
+  });
+
+  it("does not open a second checkout after paying, even if the athlete asks for a new one", async () => {
+    const { deps, calls, orders } = checkoutDeps();
+    const tab = browserTab(deps);
+    await tab.pay();
+    orders.orders[0].paymentStatus = "paid";
+    assert.equal(((await tab.pay()) as CheckoutProblem).code, "ORDER_NOT_OPEN");
+    assert.equal(((await tab.startNew()) as CheckoutProblem).code, "ALREADY_PURCHASED");
+    assert.equal(((await tab.pay()) as CheckoutProblem).code, "ALREADY_PURCHASED");
+    assert.equal(calls.length, 1);
+    assert.equal(orders.orders.length, 1);
+  });
+
+  it("an expired checkout is replaced only when the athlete asks", async () => {
+    const { deps, orders } = checkoutDeps();
+    const tab = browserTab(deps);
+    await tab.pay();
+    orders.orders[0].paymentStatus = "expired";
+    assert.equal(((await tab.pay()) as CheckoutProblem).action, "restart");
+    assert.equal(orders.orders.length, 1);
+    assert.equal((await tab.startNew()).kind, "redirect");
+    assert.equal(orders.orders.length, 2);
+  });
+
+  it("paid but unconfirmed: clicking Pay never opens a second checkout, however late the confirmation", async () => {
+    let clock = NOW;
+    const { deps, calls, orders } = checkoutDeps({ clock: () => clock });
+    const tab = browserTab(deps);
+    const first = await tab.pay();
+    // Paid at Stripe; nothing has told the database.
+    for (const minutes of [1, 30, 57]) {
+      clock = NOW + minutes * 60_000;
+      assert.deepEqual(await tab.pay(), first, `${minutes} minutes: the same, finished session`);
+    }
+    for (const minutes of [59, 64, 66, 70, 24 * 60]) {
+      clock = NOW + minutes * 60_000;
+      for (let click = 0; click < 2; click += 1) {
+        assert.equal(((await tab.pay()) as CheckoutProblem).code, "CHECKOUT_CLOSING", `${minutes} minutes`);
+      }
+    }
+    assert.equal(new Set(tab.keys).size, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(orders.orders.length, 1);
+    orders.orders[0].paymentStatus = "paid";
+    assert.equal(((await tab.pay()) as CheckoutProblem).code, "ORDER_NOT_OPEN");
+    assert.equal(calls.length, 1);
+  });
+
+  it("paid but unconfirmed, then replaced by another tab: Pay does not lead to the replacement", async () => {
+    let clock = NOW;
+    const { deps, calls } = checkoutDeps({ clock: () => clock });
+    const tabA = browserTab(deps);
+    await tabA.pay();
+    clock = NOW + 70 * 60_000;
+    // Another tab of the same browser, with its own key, replaces the old order.
+    const other = await handleCheckout(checkoutRequest(body({ idempotency_key: "other-tab-0001", ...buildCheckoutRequest(clientSnapshot(), answers()) }), asBrowser(tabA.token!)), deps);
+    assert.equal(other.status, 200);
+    assert.equal(calls.length, 2);
+    for (let click = 0; click < 3; click += 1) {
+      const outcome = (await tabA.pay()) as CheckoutProblem;
+      assert.equal(outcome.code, "ORDER_NOT_OPEN");
+      assert.equal(outcome.action, "restart");
+    }
+    assert.equal(calls.length, 2, "this tab opened nothing");
+  });
+
+  it("says when a closing checkout can be tried again", async () => {
+    let clock = NOW;
+    const { deps } = checkoutDeps({ clock: () => clock });
+    const tab = browserTab(deps);
+    await tab.pay();
+    clock = NOW + 59 * 60_000;
+    assert.match(((await tab.pay()) as CheckoutProblem).message, /in 6 minutes/);
+  });
+
+  it("changed answers are a new purchase with a new key", async () => {
+    const { deps, orders } = checkoutDeps();
+    const tab = browserTab(deps);
+    await tab.pay();
+    await tab.pay(clientSnapshot(), answers({ holdingBack: "Time" }));
+    assert.notEqual(tab.keys[0], tab.keys[1]);
+    assert.equal(orders.orders.length, 2);
+  });
+});
 
 describe("GET /api/cron/blueprint-cleanup", () => {
   it("runs only with the exact cron secret", async () => {

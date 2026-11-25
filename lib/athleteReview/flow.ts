@@ -8,6 +8,9 @@
 //   /athlete-review?step=2&edit=1   step 2, edited from the check screen
 //   /athlete-review?step=check      check your answers
 //   /athlete-review?step=get        the paywall
+//   /athlete-review?checkout=cancelled   the paywall, back from Stripe
+//   /athlete-review?checkout=success     back from Stripe. Proves nothing: anyone
+//                                        can type it, and it grants nothing.
 // Screens change with history.pushState, which the Next.js app router supports
 // and keeps in sync with useSearchParams. A refresh therefore reopens the same
 // screen, and the browser's back and forward buttons move between screens
@@ -27,7 +30,8 @@ export type FlowView =
   | { phase: "intro" }
   | { phase: "assessment"; step: StepN; editing: boolean }
   | { phase: "review" }
-  | { phase: "paywall" };
+  | { phase: "paywall" }
+  | { phase: "returned" };
 
 /** Where Continue goes from a step. Editing from the check screen returns to it. */
 export function continueTarget(step: StepN, editing: boolean): FlowView {
@@ -56,6 +60,7 @@ export function viewToSearch(view: FlowView): string {
   if (view.phase === "intro") return "";
   if (view.phase === "review") return "?step=check";
   if (view.phase === "paywall") return "?step=get";
+  if (view.phase === "returned") return "?checkout=success";
   return `?step=${view.step}${view.editing ? "&edit=1" : ""}`;
 }
 
@@ -68,7 +73,16 @@ export function viewFromSearch(search: string | URLSearchParams): FlowView {
   if (step !== null && /^[1-5]$/.test(step)) {
     return { phase: "assessment", step: Number(step) as StepN, editing: params.get("edit") === "1" };
   }
+  // Stripe's return URLs (lib/server/payments/checkout.ts), which carry no step.
+  if (step === null && params.get("checkout") === "cancelled") return { phase: "paywall" };
+  if (step === null && params.get("checkout") === "success") return { phase: "returned" };
   return { phase: "intro" };
+}
+
+/** Whether the paywall is showing because a checkout was cancelled. */
+export function isCheckoutCancelled(search: string): boolean {
+  const params = new URLSearchParams(search);
+  return params.get("step") === null && params.get("checkout") === "cancelled";
 }
 
 /** The subset of window.history this module uses. */

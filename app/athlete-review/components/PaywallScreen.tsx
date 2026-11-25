@@ -3,26 +3,205 @@
 // The paywall: the only screen that shows the Blueprint's price, reached after
 // a completed questionnaire (lib/athleteReview/flow.ts allowedView).
 //
-// Checkout is not connected. The payment action is a disabled button with no
-// handler, and the screen says so; nothing here calls an API.
+// Payment is offered only once the server says it is available; otherwise the
+// action stays disabled and says so. Paying happens on Stripe's page. Nothing
+// here grants access to a report.
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { trackAthleteReview } from "@/lib/athleteReview/analytics";
+import {
+  UNREACHABLE_MESSAGE,
+  fetchCheckoutAvailability,
+  startCheckout,
+  type CheckoutProblem,
+} from "@/lib/athleteReview/checkoutClient";
 import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/entryCopy";
 import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
 import { GOAL_OPTIONS } from "@/lib/athleteReview/questions";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
-import { KICKER_CLASS, Kicker, SECONDARY_BUTTON } from "./primitives";
+import { KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
+
+export type PaymentState =
+  | { status: "checking" }
+  | { status: "unavailable" }
+  | { status: "ready" }
+  | { status: "starting" }
+  | { status: "problem"; problem: CheckoutProblem; retry: "check" | "pay" };
+
+const PAY_BUTTON = "mt-5 w-full";
+const DISABLED_BUTTON =
+  "inline-flex h-12 cursor-not-allowed items-center justify-center rounded-xl border border-dashed border-white/20 px-6 text-[15px] font-semibold text-white/50";
+
+/** The payment action and its one line of status, for every state. */
+export function PaymentAction({
+  state,
+  onPay,
+  onRetry,
+  onBack,
+}: {
+  state: PaymentState;
+  onPay: () => void;
+  onRetry: () => void;
+  onBack: () => void;
+}) {
+  let action: ReactNode = null;
+  let message = "";
+
+  if (state.status === "ready") {
+    message = "You’ll complete payment on Stripe’s secure checkout page.";
+    action = (
+      <button type="button" onClick={onPay} aria-describedby="checkout-status" className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+        Continue to payment
+      </button>
+    );
+  } else if (state.status === "problem") {
+    message = state.problem.message;
+    if (state.problem.action === "retry") {
+      action = (
+        <button type="button" onClick={onRetry} aria-describedby="checkout-status" className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+          Try again
+        </button>
+      );
+    } else if (state.problem.action === "restart") {
+      // Not the primary style: someone who already paid should not press it.
+      action = (
+        <button type="button" onClick={onRetry} aria-describedby="checkout-status" className={`${SECONDARY_BUTTON} ${PAY_BUTTON}`}>
+          Start a new checkout
+        </button>
+      );
+    } else if (state.problem.action === "answers") {
+      action = (
+        <button type="button" onClick={onBack} aria-describedby="checkout-status" className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+          Check my answers
+        </button>
+      );
+    } else if (state.problem.action === "recalculate") {
+      action = (
+        <Link href="/tool?intent=athlete-review" className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+          Recalculate my score
+        </Link>
+      );
+    }
+  } else {
+    const label = {
+      checking: "Continue to payment",
+      unavailable: "Payment not available yet",
+      starting: "Opening checkout…",
+    }[state.status];
+    if (state.status === "unavailable") {
+      message =
+        "Checkout isn’t open, so you can’t buy a Blueprint today and nothing has been charged. Your answers stay saved in this browser tab.";
+    }
+    action = (
+      <button
+        type="button"
+        disabled
+        aria-busy={state.status !== "unavailable"}
+        aria-describedby="checkout-status"
+        className={`${DISABLED_BUTTON} ${PAY_BUTTON}`}
+      >
+        {label}
+      </button>
+    );
+  }
+
+  return (
+    <>
+      {action}
+      <p
+        id="checkout-status"
+        role={state.status === "problem" ? "alert" : "status"}
+        className="mt-3 min-h-5 text-[13px] leading-relaxed text-white/65"
+      >
+        {message}
+      </p>
+    </>
+  );
+}
 
 export default function PaywallScreen({
   snapshot,
   answers,
+  cancelled = false,
   onBack,
 }: {
   snapshot: ResultSnapshotV1;
   answers: Partial<AssessmentAnswers>;
+  /** Back from a cancelled checkout. */
+  cancelled?: boolean;
   onBack: () => void;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [payment, setPayment] = useState<PaymentState>({ status: "checking" });
+  const [checks, setChecks] = useState(0);
+  // The request in flight. Set until it fails or this page is shown again, so
+  // repeated clicks cannot send a second one.
+  const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchCheckoutAvailability({ signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result === "available") setPayment({ status: "ready" });
+      else if (result === "unavailable") setPayment({ status: "unavailable" });
+      else {
+        setPayment({
+          status: "problem",
+          problem: { kind: "problem", code: "UNREACHABLE", message: UNREACHABLE_MESSAGE, action: "retry" },
+          retry: "check",
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [checks]);
+
+  const recheck = useCallback(() => {
+    setPayment({ status: "checking" });
+    setChecks((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    // The browser's Back from Stripe can restore this page exactly as it was
+    // left, mid-redirect. Start again from a working button.
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      inFlight.current?.abort();
+      inFlight.current = null;
+      recheck();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      // Left the paywall while a checkout was opening: do not redirect later.
+      inFlight.current?.abort();
+      inFlight.current = null;
+    };
+  }, [recheck]);
+
+  async function pay(newAttempt = false) {
+    if (inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    setPayment({ status: "starting" });
+
+    const outcome = await startCheckout(snapshot, answers, { newAttempt, signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (outcome.kind === "redirect") {
+      window.location.assign(outcome.url);
+      return;
+    }
+
+    inFlight.current = null;
+    if (outcome.kind === "unavailable") {
+      setPayment({ status: "unavailable" });
+      return;
+    }
+    if (outcome.blockedHost !== undefined) {
+      trackAthleteReview("athlete_review_checkout_blocked", { host: outcome.blockedHost });
+    }
+    setPayment({ status: "problem", problem: outcome, retry: "pay" });
+  }
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -38,6 +217,14 @@ export default function PaywallScreen({
 
   return (
     <div>
+      {cancelled ? (
+        <p
+          role="status"
+          className="mb-8 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
+        >
+          Checkout was cancelled. Your answers are saved.
+        </p>
+      ) : null}
       <Kicker>Performance Blueprint</Kicker>
       <h1
         ref={headingRef}
@@ -83,18 +270,16 @@ export default function PaywallScreen({
         </p>
         <p className="mt-2 text-balance text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
 
-        <button
-          type="button"
-          disabled
-          aria-describedby="checkout-status"
-          className="mt-5 inline-flex h-12 w-full cursor-not-allowed items-center justify-center rounded-xl border border-dashed border-white/20 px-6 text-[15px] font-semibold text-white/50"
-        >
-          Payment not available yet
-        </button>
-        <p id="checkout-status" className="mt-3 text-[13px] leading-relaxed text-white/65">
-          Checkout isn’t open, so you can’t buy a Blueprint today and nothing has
-          been charged. Your answers stay saved in this browser tab.
-        </p>
+        <PaymentAction
+          state={payment}
+          onPay={() => pay()}
+          onRetry={() => {
+            if (payment.status !== "problem") return;
+            if (payment.retry === "check") recheck();
+            else void pay(payment.problem.action === "restart");
+          }}
+          onBack={onBack}
+        />
 
         <h2 className={`mt-5 border-t border-white/[0.08] pt-4 ${KICKER_CLASS}`}>Built from</h2>
         <dl className="mt-3 space-y-2 text-[13px]">
