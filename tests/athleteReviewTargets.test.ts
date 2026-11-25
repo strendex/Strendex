@@ -446,12 +446,9 @@ describe("AI reports may not use internal scoring terms", () => {
     }
   });
 
-  it("a rejected report takes the route's existing unusable-result path", () => {
-    const route = read("../app/api/athlete-review/route.ts");
-    assert.match(
-      route,
-      /if \(!reportResult\.ok\) \{[\s\S]*?logError\("openai output unusable", \{ route: ROUTE, code: "report_invalid", reason: reportResult\.error \}\);\s*return NextResponse\.json\(\{ error: AI_UNAVAILABLE_MESSAGE \}, \{ status: 502 \}\);/,
-    );
+  it("a rejected report takes the existing unusable-result path", () => {
+    const source = read("../lib/server/blueprint/generateReport.ts");
+    assert.match(source, /if \(!result\.ok\) return unusable\("report_invalid", result\.error\);/);
   });
 });
 

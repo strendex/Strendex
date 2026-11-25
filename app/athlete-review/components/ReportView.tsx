@@ -26,7 +26,7 @@ export default function ReportView({
   onRetake,
 }: {
   result: AthleteReviewResponse;
-  onRetake: () => void;
+  onRetake?: () => void;
 }) {
   const { report } = result;
 

@@ -323,7 +323,7 @@ describe("report renderer", () => {
     assert.match(text(html), /Print or save as PDF/);
     assert.match(text(html), /Back to my Hybrid Score/);
     assert.match(text(html), /Retake assessment/);
-    assert.match(text(html), /kept in this browser tab only/);
+    assert.match(text(html), /opens only in this browser\. Clearing your browser data, or 30 days without opening it, removes access\./);
   });
 
   it("is print-ready: the report is marked, actions are hidden, bars keep their fill", () => {

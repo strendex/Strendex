@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests migration 20261107_01 in a throwaway local Postgres, including concurrent
-# and out-of-order Stripe deliveries. Never connects to Supabase: the server it
+# Tests migrations 20261107_01 and 20261125_01 in a throwaway local Postgres,
+# including concurrent and out-of-order Stripe deliveries and concurrent claims. Never connects to Supabase: the server it
 # creates listens only on 127.0.0.1 and is deleted on exit.
 #
 #   tests/sql/run-disposable.sh
@@ -12,6 +12,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MIGRATION="$ROOT/migrations/20261107_01_blueprint_orders_stripe_events.sql"
 TESTS="$ROOT/tests/sql/blueprintOrders.disposable.sql"
+REPORTS_MIGRATION="$ROOT/migrations/20261125_01_blueprint_reports.sql"
+REPORTS_TESTS="$ROOT/tests/sql/blueprintReports.disposable.sql"
 PORT=${STRENDEX_TEST_PG_PORT:-54391}
 DATA=$(mktemp -d "${TMPDIR:-/tmp}/strendex-pg.XXXXXX")
 export LC_ALL=${LC_ALL:-en_US.UTF-8} LANG=${LANG:-en_US.UTF-8}
@@ -47,10 +49,18 @@ echo "== migration (non-superuser owner, permissive default grants)"
 q -U migrator -f "$MIGRATION" >/dev/null
 echo "applied"
 
+q -U migrator -f "$REPORTS_MIGRATION" >/dev/null
+echo "reports migration applied"
+
 echo "== transitions and permissions"
 OUT=$(q -U postgres -f "$TESTS" 2>&1) || { echo "$OUT" | grep -E "FAILED|ERROR|LINE" | head -5; exit 1; }
 echo "$(echo "$OUT" | grep -c 'ok: ') assertions passed"
 [ "$(q -U postgres -c 'SELECT count(*) FROM public.blueprint_orders')" = "0" ] || { echo "rows survived ROLLBACK"; exit 1; }
+
+echo "== reports: ownership, entitlement, attempts, leases, persistence, permissions"
+OUT=$(q -U postgres -f "$REPORTS_TESTS" 2>&1) || { echo "$OUT" | grep -E "FAILED|ERROR|LINE" | head -5; exit 1; }
+echo "$(echo "$OUT" | grep -c 'ok: ') assertions passed"
+[ "$(q -U postgres -c 'SELECT count(*) FROM public.blueprint_reports')" = "0" ] || { echo "report rows survived ROLLBACK"; exit 1; }
 
 FAIL=0
 expect() { if [ "$1" = "$2" ]; then echo "ok: $3"; else echo "FAILED: $3 (got '$1', want '$2')"; FAIL=1; fi; }
@@ -171,7 +181,46 @@ q -U postgres -c "$cleanup_sql" >/dev/null
 expect "$(q -U postgres -c "SELECT count(*) FROM public.blueprint_orders o JOIN public.blueprint_order_snapshots s ON s.order_id = o.id WHERE o.idempotency_key LIKE 'unshown-%' AND o.stripe_payment_intent_id IS NOT NULL")" "6" "every late payment is recorded and its snapshot kept, even after 24 hours"
 expect "$(q -U postgres -c "SELECT count(*) FROM public.blueprint_orders o LEFT JOIN public.blueprint_entitlements e ON e.order_id = o.id WHERE o.idempotency_key LIKE 'unshown-%' AND (e.state IS NOT NULL) <> (o.payment_status = 'paid')")" "0" "only a payment recorded before expiry grants eligibility"
 
-echo "== rollback statements in the migration header"
+echo "== concurrency: 16 claims of one paid order"
+claim_sql() { echo "SET ROLE service_role; SELECT public.blueprint_claim_report('$1', '$(hash "$2")', false, 360) ->> '$3';"; }
+paid_order() { local id; id=$(new_order "$1"); fact "$(paid_args "evt_$1" "$id" "$1")" >/dev/null; echo "$id"; }
+ID=$(paid_order claims-0001)
+RESULTS=$( (for _ in $(seq 16); do q -U postgres -c "$(claim_sql "$ID" browser-claims-0001 outcome)" | tail -1 & done; wait) | sort | uniq -c | tr -s ' ' | sed 's/^ //' | tr '\n' ',')
+expect "$RESULTS" "1 claimed,15 refused," "exactly one claim wins"
+expect "$(q -U postgres -c "SELECT attempts || ':' || status FROM public.blueprint_reports WHERE order_id = '$ID'")" "1:generating" "one counted attempt"
+
+echo "== concurrency: 16 claims after an interrupted attempt"
+q -U postgres -c "UPDATE public.blueprint_reports SET lease_expires_at = now() - interval '1 second' WHERE order_id = '$ID'" >/dev/null
+RESULTS=$( (for _ in $(seq 16); do q -U postgres -c "$(claim_sql "$ID" browser-claims-0001 outcome)" | tail -1 & done; wait) | sort | uniq -c | tr -s ' ' | sed 's/^ //' | tr '\n' ',')
+expect "$RESULTS" "1 claimed,15 refused," "exactly one recovery wins"
+expect "$(q -U postgres -c "SELECT attempts || ':' || last_failure_code FROM public.blueprint_reports WHERE order_id = '$ID'")" "2:interrupted" "the second and last attempt"
+
+echo "== concurrency: the same save delivered 8 times"
+TOKEN=$(q -U postgres -c "SELECT claim_token FROM public.blueprint_reports WHERE order_id = '$ID'")
+save_sql="SET ROLE service_role; SELECT public.blueprint_complete_report('$ID', '$TOKEN', '{\"report\":{}}', 1, 'm', 'p', gen_random_uuid(), '2.0.0', 1, 1);"
+RESULTS=$( (for _ in $(seq 8); do q -U postgres -c "$save_sql" | tail -1 & done; wait) | sort | uniq -c | tr -s ' ' | sed 's/^ //' | tr '\n' ',')
+expect "$RESULTS" "7 already_stored,1 stored," "stored once"
+
+echo "== concurrency: a claim waiting on a refund, a dispute, or the payment itself"
+for r in 1 2 3; do
+  for kind in refund dispute; do
+    ID=$(paid_order "claim-$kind-$r")
+    ARGS=$([ "$kind" = refund ] && reversal_args "evt_c$kind$r" "$ID" "claim-$kind-$r" 500 false || reversal_args "evt_c$kind$r" "$ID" "claim-$kind-$r" 0 true)
+    ( held "SET ROLE service_role; SELECT public.blueprint_apply_stripe_fact($ARGS);" & sleep 0.2; q -U postgres -c "$(claim_sql "$ID" "browser-claim-$kind-$r" state)"; wait ) >/dev/null
+  done
+  ID=$(new_order "claim-pay-$r")
+  ( held "SET ROLE service_role; SELECT public.blueprint_apply_stripe_fact($(paid_args "evt_cp_$r" "$ID" "claim-pay-$r"));" & sleep 0.2; q -U postgres -c "$(claim_sql "$ID" "browser-claim-pay-$r" outcome)"; wait ) >/dev/null
+done
+expect "$(q -U postgres -c "SELECT count(*) FROM public.blueprint_reports r JOIN public.blueprint_orders o ON o.id = r.order_id WHERE o.idempotency_key LIKE 'claim-refund-%' OR o.idempotency_key LIKE 'claim-dispute-%'")" "0" "a claim that waited on a refund or dispute never starts"
+expect "$(q -U postgres -c "SELECT count(*) FROM public.blueprint_reports r JOIN public.blueprint_orders o ON o.id = r.order_id WHERE o.idempotency_key LIKE 'claim-pay-%'")" "3" "a claim that waited on the payment does"
+
+echo "== concurrency: a refund waiting on a claim"
+ID=$(paid_order claim-first-1)
+( held "$(claim_sql "$ID" browser-claim-first-1 outcome)" & sleep 0.2; fact "$(reversal_args evt_cf "$ID" claim-first-1 500 false)"; wait ) >/dev/null
+expect "$(q -U postgres -c "SELECT public.blueprint_report_view('$(hash browser-claim-first-1)', '$ID', false) ->> 'state'")" "revoked" "the attempt may run, and its report will not be delivered"
+
+echo "== rollback statements in the migration headers"
+grep -E '^--   DROP ' "$REPORTS_MIGRATION" | sed 's/^--   //' | q -U postgres >/dev/null
 grep -E '^--   DROP ' "$MIGRATION" | sed 's/^--   //' | q -U postgres >/dev/null
 expect "$(q -U postgres -c "SELECT count(*) FROM pg_class WHERE relname LIKE 'blueprint_%' AND relkind = 'r'")" "0" "rollback removes every table"
 

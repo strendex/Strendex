@@ -489,7 +489,10 @@ function sanitizeFreeText(raw: unknown, maxLength: number): string | null {
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, maxLength);
+    .slice(0, maxLength)
+    // Again: the cut can leave a space. Cleaning must be idempotent, because a
+    // paid snapshot is cleaned a second time when it is read back.
+    .trimEnd();
   return cleaned.length > 0 ? cleaned : null;
 }
 

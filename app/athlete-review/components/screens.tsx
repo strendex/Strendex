@@ -1,12 +1,11 @@
 "use client";
 
-// Entry, generating and error screens for the Performance Blueprint.
+// Entry and generating screens for the Performance Blueprint.
 //
 // IntroScreen: a result has carried over — show it back to the athlete, say
 // what the Blueprint gives them, then start. It says the Blueprint is paid; the
 // amount appears only on the paywall (PaywallScreen.tsx).
 // LandingState: no usable result — send them to the free calculator first.
-// PaymentReturnScreen: back from Stripe. Neutral; confirms and grants nothing.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,11 +15,27 @@ import {
   ctaTension,
   type Tension,
 } from "@/lib/athleteReview/entryCopy";
+import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
-import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
+import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON } from "./primitives";
 
 const DISPLAY_H1 =
   "font-display text-[clamp(36px,10vw,64px)] uppercase leading-[0.95] tracking-[0.005em] text-white";
+
+/** For someone who already bought one: it opens only in the browser that paid. */
+function MyBlueprintLink() {
+  return (
+    <p className="mt-3 text-[13px] leading-relaxed text-white/60">
+      Already bought a Blueprint in this browser?{" "}
+      <Link
+        href={MY_BLUEPRINT_HREF}
+        className={`rounded text-white/80 underline underline-offset-4 hover:text-white ${FOCUS_RING}`}
+      >
+        Open it
+      </Link>
+    </p>
+  );
+}
 
 function Deliverables({ className = "" }: { className?: string }) {
   return (
@@ -101,6 +116,9 @@ export function LandingState({ notice }: { notice?: string } = {}) {
             Blueprint is paid. Already scored? Your result carries over in the
             tab you scored it in.
           </p>
+          <div className="text-center">
+            <MyBlueprintLink />
+          </div>
         </div>
       </div>
 
@@ -329,6 +347,7 @@ export function IntroScreen({
           {resuming ? "Your answers are saved." : "Five steps on your background, training, goals and recovery."}{" "}
           The complete Blueprint is paid. Your Hybrid Score stays free.
         </p>
+        <MyBlueprintLink />
       </div>
 
       <BaselinePanel
@@ -348,32 +367,7 @@ export function IntroScreen({
   );
 }
 
-// ─── Back from Stripe ────────────────────────────────────────────────────────
-
-/**
- * TEMPORARY, for sandbox testing. Replace with verified report delivery, which
- * must look the order up on the server through the buyer's cookie.
- *
- * Reached from a URL anyone can type, so it must not say a payment succeeded,
- * show a report, or call anything.
- */
-export function PaymentReturnScreen() {
-  return (
-    <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
-      <Kicker>Performance Blueprint</Kicker>
-      <h1 className="mt-3 text-xl font-semibold text-white">You’re back from checkout</h1>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">
-        This page can’t confirm a payment. If you paid, keep your Stripe receipt.
-        Blueprint delivery isn’t open yet.
-      </p>
-      <Link href="/" className={`${SECONDARY_BUTTON} mt-6`}>
-        Back to Strendex
-      </Link>
-    </div>
-  );
-}
-
-// ─── Generating and error ───────────────────────────────────────────────────
+// ─── Generating ───────────────────────────────────────────────────
 
 const GENERATION_STAGES = [
   "Analyzing your performance balance",
@@ -420,30 +414,6 @@ export function GeneratingScreen() {
         Your scenarios are computed by Strendex scoring. Your Blueprint
         interprets them for your goals.
       </p>
-    </div>
-  );
-}
-
-export function ErrorState({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
-      <Kicker>Performance Blueprint</Kicker>
-      <h1 className="mt-3 text-xl font-semibold text-white">That didn&apos;t work</h1>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">{message}</p>
-      <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={onRetry} className={`${PRIMARY_BUTTON} flex-1`}>
-          Back to my answers
-        </button>
-        <Link href="/tool" className={`${SECONDARY_BUTTON} flex-1`}>
-          Back to my score
-        </Link>
-      </div>
     </div>
   );
 }

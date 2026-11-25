@@ -414,7 +414,7 @@ describe("the paywall", () => {
   });
 });
 
-describe("nothing client-side can generate a Blueprint, and only the paywall can sell one", () => {
+describe("one screen can ask for a paid Blueprint, and only the paywall can sell one", () => {
   // Every source file the browser can receive, outside the API routes.
   const files = ["../app", "../components", "../lib"].flatMap((dir) =>
     readdirSync(new URL(dir, import.meta.url), { recursive: true, encoding: "utf8" })
@@ -422,12 +422,16 @@ describe("nothing client-side can generate a Blueprint, and only the paywall can
       .map((f) => `${dir}/${f}`),
   );
 
-  it("nothing requests a report, and one module requests a checkout for one screen", () => {
+  it("nothing calls the retired route; one module asks for a report and one for a checkout, each for one screen", () => {
     assert.ok(files.length > 60);
     for (const f of files) assert.doesNotMatch(read(f), /["'`]\/api\/athlete-review/, f);
     assert.deepEqual(
       files.filter((f) => /["'`]\/api\/blueprint/.test(read(f))),
-      ["../lib/athleteReview/checkoutClient.ts"],
+      ["../lib/athleteReview/checkoutClient.ts", "../lib/athleteReview/deliveryClient.ts"],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/deliveryClient/.test(read(f))),
+      ["../app/athlete-review/components/DeliveryScreen.tsx"],
     );
     assert.deepEqual(
       files.filter((f) => /import [^;]*athleteReview\/checkoutClient/.test(read(f))),
@@ -435,9 +439,15 @@ describe("nothing client-side can generate a Blueprint, and only the paywall can
     );
   });
 
-  it("no page shows a report: returning from Stripe is not proof of payment", () => {
+  it("only the delivery screen shows a report, from the report API's answer alone", () => {
     const page = read("../app/athlete-review/page.tsx");
     assert.doesNotMatch(page, /ReportView|GeneratingScreen|AthleteReviewResponse/);
+    assert.deepEqual(
+      files.filter((f) => /import ReportView/.test(read(f))),
+      ["../app/athlete-review/components/DeliveryScreen.tsx"],
+    );
+    const screen = read("../app/athlete-review/components/DeliveryScreen.tsx");
+    assert.doesNotMatch(screen, /sessionStorage|localStorage|loadAnswers|readSnapshot|searchParams/);
   });
 
   it("the price is shown by the paywall and nowhere else", () => {
@@ -456,12 +466,12 @@ describe("no duration claims on the entry surfaces", () => {
 });
 
 describe("analytics", () => {
-  // The three generation events return with paid delivery: nothing generates now.
-  it("keeps every existing Athlete Review event name that can still fire", () => {
+  it("keeps every existing Athlete Review event name", () => {
     const sources = [
       flat("../app/athlete-review/page.tsx"),
       flat("../components/AthleteReviewCTA.tsx"),
       flat("../app/athlete-review/components/ReportView.tsx"),
+      flat("../app/athlete-review/components/DeliveryScreen.tsx"),
       flat("../app/athlete-review/components/report/ScenarioComparison.tsx"),
     ].join(" ");
     for (const event of [
@@ -471,6 +481,9 @@ describe("analytics", () => {
       "athlete_review_started",
       "athlete_review_step_completed",
       "athlete_review_scenario_viewed",
+      "athlete_review_generation_started",
+      "athlete_review_generated",
+      "athlete_review_generation_failed",
     ]) {
       assert.ok(sources.includes(`"${event}"`), event);
     }

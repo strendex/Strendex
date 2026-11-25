@@ -292,7 +292,7 @@ describe("payment environment is bound to the database", () => {
 });
 
 describe("the deployed routes are inert without configuration", () => {
-  const NAMES = ["BLUEPRINT_CHECKOUT_ENABLED", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BLUEPRINT_SITE_ORIGIN", "VERCEL_ENV", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET"];
+  const NAMES = ["BLUEPRINT_GENERATION_ENABLED", "BLUEPRINT_OPENAI_API_KEY", "ATHLETE_REVIEW_DAILY_CAP", "BLUEPRINT_CHECKOUT_ENABLED", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BLUEPRINT_SITE_ORIGIN", "VERCEL_ENV", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET"];
   let saved: Record<string, string | undefined>;
 
   beforeEach(() => {
@@ -321,8 +321,11 @@ describe("the deployed routes are inert without configuration", () => {
     assert.deepEqual(await res.json(), { available: false });
   });
 
-  it("offers payment only with checkout and the webhook both configured", async () => {
-    const full = { BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET };
+  // What a Blueprint needs to be written, not just paid for.
+  const GENERATION = { BLUEPRINT_GENERATION_ENABLED: "true", BLUEPRINT_OPENAI_API_KEY: "sk-fixture", ATHLETE_REVIEW_DAILY_CAP: "10" };
+
+  it("offers payment only with checkout, the webhook and generation all configured", async () => {
+    const full = { ...GENERATION, BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET };
     const available = async (env: Record<string, string | undefined>) => {
       for (const name of NAMES) delete process.env[name];
       for (const [k, v] of Object.entries(env)) if (v !== undefined) process.env[k] = v;
@@ -333,13 +336,14 @@ describe("the deployed routes are inert without configuration", () => {
       assert.deepEqual(await available({ ...full, [name]: undefined }), { available: false }, name);
     }
     assert.deepEqual(await available({ ...full, BLUEPRINT_CHECKOUT_ENABLED: "1" }), { available: false });
+    assert.deepEqual(await available({ ...full, ATHLETE_REVIEW_DAILY_CAP: "0" }), { available: false });
     assert.deepEqual(await available({ ...full, STRIPE_SECRET_KEY: LIVE_KEY }), { available: false });
     assert.deepEqual(await available({ ...full, NEXT_PUBLIC_SUPABASE_URL: PRODUCTION_URL, STRIPE_SECRET_KEY: LIVE_KEY, VERCEL_ENV: "preview" }), { available: false });
   });
 
   it("POST refuses to open a checkout without a valid webhook secret, exactly as when it is off", async () => {
     const lines = captureLogs();
-    const full = { BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key" };
+    const full = { ...GENERATION, BLUEPRINT_CHECKOUT_ENABLED: "true", NEXT_PUBLIC_SUPABASE_URL: STAGING_URL, STRIPE_SECRET_KEY: TEST_KEY, BLUEPRINT_SITE_ORIGIN: SITE, SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key" };
     const off = await (await checkoutRoute.POST(checkoutRequest(body()))).json();
     Object.assign(process.env, full);
     for (const secret of [undefined, "", "not-a-webhook-secret", "whsec_", "whsec_has spaces"]) {
@@ -458,6 +462,7 @@ function checkoutDeps(overrides: Partial<CheckoutDeps> & { clock?: () => number 
       return { id: `cs_test_${options.idempotencyKey}`, url: `https://checkout.stripe.com/c/pay/${options.idempotencyKey}`, expires_at: Math.floor(clock() / 1000) + 3600 };
     },
     enforceRateLimit: async () => ({ ok: true }),
+    canSell: async () => true,
     now: clock,
     ...overrides,
   };
@@ -529,7 +534,9 @@ describe("checkout session parameters", () => {
   });
 
   it("puts nothing that could act as an access token in the return URLs", () => {
-    assert.equal(params.success_url, `${SITE}/athlete-review?checkout=success`);
+    // The order id names the order to show. It opens nothing without the buying
+    // browser's cookie: tests/blueprintDelivery.test.ts.
+    assert.equal(params.success_url, `${SITE}/athlete-review?order=${ORDER_ID}`);
     assert.equal(params.cancel_url, `${SITE}/athlete-review?checkout=cancelled`);
   });
 
@@ -918,6 +925,27 @@ function clientSnapshot(unitSystem: "lb" | "kg" = "kg", run: { distance: RunDist
     },
   };
 }
+
+describe("POST /api/blueprint/checkout: never sells what cannot be generated", () => {
+  it("asks for a recalculation before any order or session exists", async () => {
+    captureLogs();
+    const seen: unknown[] = [];
+    const { deps, calls, orders } = checkoutDeps({ canSell: async (snapshot) => { seen.push(snapshot); return false; } });
+    const res = await handleCheckout(checkoutRequest(body()), deps);
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, "RECALCULATE");
+    assert.deepEqual([orders.orders.length, calls.length, seen.length], [0, 0, 1]);
+    assert.deepEqual(Object.keys(seen[0] as object).sort(), ["answers", "benchmark"], "the server's own frozen snapshot");
+  });
+
+  it("a failure of ours is an ordinary error that keeps the attempt key, with nothing created", async () => {
+    captureLogs();
+    const { deps, calls, orders } = checkoutDeps({ canSell: async () => { throw new Error("database down"); } });
+    const res = await handleCheckout(checkoutRequest(body()), deps);
+    assert.deepEqual([res.status, (await res.json()).error.code], [500, "INTERNAL"]);
+    assert.deepEqual([orders.orders.length, calls.length], [0, 0]);
+  });
+});
 
 describe("the paywall's checkout client against the real handler", () => {
   afterEach(() => {
@@ -1694,8 +1722,8 @@ describe("boundaries around the payment code", () => {
     });
   }
 
-  it("keeps Stripe and payment code out of everything but its three routes", () => {
-    const allowed = new Set(["app/api/blueprint/checkout/route.ts", "app/api/stripe/webhook/route.ts", "app/api/cron/blueprint-cleanup/route.ts"]);
+  it("keeps Stripe and payment code out of everything but its four routes", () => {
+    const allowed = new Set(["app/api/blueprint/checkout/route.ts", "app/api/blueprint/report/route.ts", "app/api/stripe/webhook/route.ts", "app/api/cron/blueprint-cleanup/route.ts"]);
     for (const file of [...sourceFiles("app"), ...sourceFiles("components")]) {
       if (allowed.has(file)) continue;
       assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /from ["']stripe["']|server\/payments/, file);
@@ -1706,7 +1734,7 @@ describe("boundaries around the payment code", () => {
     assert.doesNotMatch(readFileSync(join(root, "app/api/score/route.ts"), "utf8"), /payments|stripe|checkout/i);
   });
 
-  it("reuses the existing validation, and does not connect payment to report generation yet", () => {
+  it("reuses the existing validation, and keeps the model out of the payment code", () => {
     for (const file of sourceFiles("lib/server/payments")) {
       const text = readFileSync(join(root, file), "utf8");
       assert.doesNotMatch(text, /from ["']openai["']/, file);

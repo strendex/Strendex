@@ -23,9 +23,9 @@ paid calls.
   told it was saved privately, not that it awaits leaderboard review.
 
 **Athlete Review daily attempt cap** (`lib/server/reviewCap.ts`).
-- **`ATHLETE_REVIEW_DAILY_CAP`:** absent means **50**; `0` disables reviews;
-  empty, negative, fractional, text or out-of-range values also disable them
-  (fail closed).
+- **`ATHLETE_REVIEW_DAILY_CAP`:** absent or `0` disables generation (absent
+  meant 50 until paid Blueprint delivery, commercial Group 3); empty, negative,
+  fractional, text or out-of-range values also disable it (fail closed).
 - **One shared counter per UTC day** in Postgres, through `ai_rl_hit`, under the
   key `review-cap:global`. No per-IP key (`<scope>:<ip>`) can equal it.
 - **One attempt is reserved after all validation**, immediately before the

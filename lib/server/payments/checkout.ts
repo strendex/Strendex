@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
+import { RECALCULATE_MESSAGE } from "@/lib/athleteReview/benchmarkValidation";
 import { getClientIp } from "@/lib/clientIp";
 import { logError, logWarn } from "@/lib/server/logging";
 import type { RateLimitDecision } from "@/lib/server/rateLimit";
@@ -37,7 +38,8 @@ import {
   BLUEPRINT_TAX_BEHAVIOR,
   BLUEPRINT_TAX_CODE,
 } from "./product";
-import { SNAPSHOT_SCHEMA_VERSION, buildSnapshot } from "./questionnaire";
+import { SNAPSHOT_SCHEMA_VERSION, buildSnapshot, type BlueprintSnapshot } from "./questionnaire";
+import { readSameSiteJson } from "./requestGuard";
 
 const ROUTE = "/api/blueprint/checkout";
 const MAX_BODY_BYTES = 16 * 1024;
@@ -64,6 +66,11 @@ export type CheckoutDeps = {
   orders: OrderRepository;
   createSession: CreateSession;
   enforceRateLimit: (ip: string) => Promise<RateLimitDecision>;
+  /**
+   * Whether a report can be generated from this questionnaire: its dataset and
+   * score version exist and score. Throws on a failure of ours.
+   */
+  canSell: (snapshot: BlueprintSnapshot) => Promise<boolean>;
   now?: () => number;
 };
 
@@ -114,9 +121,10 @@ export function buildSessionParams(
     metadata,
     payment_intent_data: { metadata },
     expires_at: createdSeconds + SESSION_LIFETIME_SECONDS,
-    // Status only. These pages grant nothing: access is checked against the
-    // browser's cookie, never against anything in a URL.
-    success_url: `${siteOrigin}/athlete-review?checkout=success`,
+    // The order id only says which order to show. It grants nothing: the report
+    // API checks the browser's cookie, the payment and the entitlement every
+    // time, so a copied URL opens nothing in another browser.
+    success_url: `${siteOrigin}/athlete-review?order=${order.id}`,
     cancel_url: `${siteOrigin}/athlete-review?checkout=cancelled`,
   };
 }
@@ -128,35 +136,9 @@ export function stripeIdempotencyKey(orderId: string) {
 export async function handleCheckout(req: Request, deps: CheckoutDeps) {
   const now = deps.now ?? Date.now;
 
-  // A browser on another site can only send a "simple" request, which can't
-  // have this exact media type, and it always sends its own Origin.
-  const mediaType = (req.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  if (mediaType !== "application/json") {
-    return errorResponse("INVALID_BODY", "Content-Type must be application/json.", 415);
-  }
-  const origin = req.headers.get("origin");
-  if (
-    (origin !== null && origin !== deps.config.siteOrigin) ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  ) {
-    return errorResponse("FORBIDDEN_ORIGIN", "Checkout must start from this site.", 403);
-  }
-
-  const declaredLength = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    return errorResponse("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
-  }
-  const text = await req.text();
-  if (text.length > MAX_BODY_BYTES) {
-    return errorResponse("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return errorResponse("INVALID_BODY", "Request body must be valid JSON.", 400);
-  }
+  const body = await readSameSiteJson(req, deps.config.siteOrigin, MAX_BODY_BYTES);
+  if (!body.ok) return errorResponse(body.code, body.message, body.status);
+  const parsed = body.value;
   if (
     !isPlainObject(parsed) ||
     !hasOnlyAllowedKeys(parsed, ["idempotency_key", "benchmark", "answers", "new_purchase"]) ||
@@ -193,6 +175,12 @@ export async function handleCheckout(req: Request, deps: CheckoutDeps) {
     if (!limit.ok) {
       logWarn("rate limited", { route: ROUTE, event: "rate_limited", bucket: limit.bucket });
       return withCookie(errorResponse("RATE_LIMITED", limit.reason, 429));
+    }
+
+    // Never sell what cannot be generated. Before any order exists.
+    if (!(await deps.canSell(built.snapshot))) {
+      logWarn("checkout refused", { route: ROUTE, event: "not_sellable" });
+      return withCookie(errorResponse("RECALCULATE", RECALCULATE_MESSAGE, 409));
     }
 
     const open = () =>

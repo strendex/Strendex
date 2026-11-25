@@ -138,7 +138,7 @@ describe("PostHog at-source masking (the SDK's own function)", () => {
 
 describe("analytics payloads", () => {
   it("the questionnaire's main constraint is no longer sent", () => {
-    for (const f of ["../app/athlete-review/page.tsx", "../components/AthleteReviewCTA.tsx", "../app/athlete-review/components/ReportView.tsx"]) {
+    for (const f of ["../app/athlete-review/page.tsx", "../app/athlete-review/components/DeliveryScreen.tsx", "../components/AthleteReviewCTA.tsx", "../app/athlete-review/components/ReportView.tsx"]) {
       const src = readFileSync(new URL(f, import.meta.url), "utf8");
       assert.equal(/main_constraint|mainConstraint\s*\?\?/.test(src.slice(src.indexOf("trackAthleteReview"))), false, f);
     }

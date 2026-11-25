@@ -13,7 +13,8 @@ export default function ReportActions({
   onRetake,
 }: {
   report: AthleteReviewReport;
-  onRetake: () => void;
+  /** Omitted for a paid report: retaking would mean buying another one. */
+  onRetake?: () => void;
 }) {
   return (
     <footer className="border-t border-white/10 pb-4 pt-8">
@@ -30,7 +31,8 @@ export default function ReportActions({
 
       <div data-print-hide>
         <p className="mt-6 text-[13px] leading-relaxed text-white/55">
-          This Blueprint is kept in this browser tab only. Print it or save it as a PDF to keep a copy.
+          This Blueprint opens only in this browser. Clearing your browser data, or 30 days without opening it, removes
+          access. Print it or save it as a PDF to keep a copy.
         </p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={() => window.print()} className={`${PRIMARY_BUTTON} sm:flex-1`}>
@@ -40,15 +42,17 @@ export default function ReportActions({
             Back to my Hybrid Score
           </Link>
         </div>
-        <div className="mt-2 text-center sm:text-left">
-          <button
-            type="button"
-            onClick={onRetake}
-            className={`h-11 rounded-lg px-2 text-[13px] font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
-          >
-            Retake assessment
-          </button>
-        </div>
+        {onRetake ? (
+          <div className="mt-2 text-center sm:text-left">
+            <button
+              type="button"
+              onClick={onRetake}
+              className={`h-11 rounded-lg px-2 text-[13px] font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+            >
+              Retake assessment
+            </button>
+          </div>
+        ) : null}
       </div>
     </footer>
   );

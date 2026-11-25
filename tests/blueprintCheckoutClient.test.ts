@@ -9,7 +9,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { PaymentAction, type PaymentState } from "../app/athlete-review/components/PaywallScreen";
-import { PaymentReturnScreen } from "../app/athlete-review/components/screens";
 import {
   CHECKOUT_ENDPOINT,
   TRUSTED_CHECKOUT_HOSTS,
@@ -181,7 +180,7 @@ describe("purchase attempt key", () => {
     const s = server(failure(409, "ORDER_NOT_OPEN"), json(200, { checkoutUrl: URL_OK }));
     const p = (await startCheckout(SNAPSHOT, FIXTURE_ANSWERS, { fetchImpl: s.fetchImpl, makeKey: make })) as CheckoutProblem;
     assert.equal(p.action, "restart");
-    assert.match(p.message, /If you already paid, keep your Stripe receipt and don’t pay again\./);
+    assert.match(p.message, /If you already paid, open your Blueprint and don’t pay again\./);
     await startCheckout(SNAPSHOT, FIXTURE_ANSWERS, { fetchImpl: s.fetchImpl, makeKey: make, newAttempt: true });
     assert.deepEqual(s.keys, ["test-key-0001", "test-key-0002"]);
     const source = read("../app/athlete-review/components/PaywallScreen.tsx").replace(/\s+/g, " ");
@@ -250,7 +249,7 @@ describe("every server answer", () => {
     [409, "IDEMPOTENCY_CONFLICT", "retry"],
     [502, "CHECKOUT_UNAVAILABLE", "retry"],
     [500, "INTERNAL", "retry"],
-    [409, "ALREADY_PURCHASED", "none"],
+    [409, "ALREADY_PURCHASED", "open"],
     [409, "RECALCULATE", "recalculate"],
     [400, "INVALID_BENCHMARK", "recalculate"],
     [400, "INVALID_ANSWERS", "answers"],
@@ -333,6 +332,7 @@ describe("the payment action in every state", () => {
     assert.match(render(problem("retry")), /<button(?![^>]*disabled)[^>]*>Try again<\/button>/);
     const restart = render(problem("restart"));
     assert.match(restart, /<button(?![^>]*disabled)[^>]*>Start a new checkout<\/button>/);
+    assert.match(restart, /href="\/athlete-review\?view=blueprint"[^>]*>Open my Blueprint</);
     assert.doesNotMatch(restart, /DFFF00/, "not the primary action: the order may have been paid");
     assert.match(render(problem("answers")), />Check my answers<\/button>/);
     assert.match(render(problem("recalculate")), /href="\/tool\?intent=athlete-review"/);
@@ -356,22 +356,5 @@ describe("the payment action in every state", () => {
     assert.match(source, /if \(controller\.signal\.aborted\) return; if \(outcome\.kind === "redirect"\)/);
     assert.match(source, /addEventListener\("pageshow", onShow\)/);
     assert.match(source, /if \(!event\.persisted\) return;/);
-  });
-});
-
-describe("the screen after Stripe", () => {
-  const page = text(renderToStaticMarkup(createElement(PaymentReturnScreen)));
-  const all = read("../app/athlete-review/components/screens.tsx");
-  const source = all.slice(all.indexOf("Back from Stripe ──"), all.indexOf("Generating and error ─"));
-
-  it("confirms nothing and grants nothing", () => {
-    assert.match(page, /This page can’t confirm a payment\./);
-    assert.doesNotMatch(page, /thank|success|confirmed|received|complete|your blueprint is ready/i);
-    assert.doesNotMatch(source, /fetch\(|\/api\/|ReportView|useEffect|onClick|checkoutClient|clearAnswers/);
-    assert.doesNotMatch(page, /US\$/);
-  });
-
-  it("is marked for replacement by verified delivery", () => {
-    assert.match(source, /TEMPORARY, for sandbox testing\. Replace with verified report delivery/);
   });
 });

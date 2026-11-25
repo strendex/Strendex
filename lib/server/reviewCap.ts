@@ -1,4 +1,4 @@
-// Global daily cap on Athlete Review OpenAI attempts (Group 4).
+// Global daily cap on Blueprint OpenAI attempts (Group 4).
 //
 // A per-IP limit does not bound total spend: many addresses, or simply a busy
 // day, can each stay under it. This caps the number of OpenAI ATTEMPTS across
@@ -8,30 +8,26 @@
 // prompt's validated size and max_output_tokens, but the price per attempt
 // depends on the model and the provider's pricing.
 //
-// Fail closed everywhere: an absent setting means the default; anything that
-// is not a non-negative integer disables generation; a counter that errors or
-// answers nonsense means no OpenAI call.
+// Fail closed everywhere: an absent setting, or anything that is not a
+// non-negative integer, disables generation; a counter that errors or answers
+// nonsense means no OpenAI call.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Used when ATHLETE_REVIEW_DAILY_CAP is absent. */
-export const DEFAULT_REVIEW_DAILY_CAP = 50;
-
 /**
  * The shared counter's key. Per-IP counters are always `<scope>:<ip>` with
- * scope one of rank | submit | score | review (lib/server/rateLimit.ts and the
- * review route), so every one of them starts with `review:`, `score:`, … —
- * never with `review-cap:`. No client-supplied value can produce this key.
+ * one of the scopes in lib/server/rateLimit.ts, so every one of them starts with
+ * `review:`, `score:`, `report:`, … — never with `review-cap:`. No client-supplied value can produce this key.
  */
 export const REVIEW_CAP_KEY = "review-cap:global";
 
 export type ReviewCapConfig =
   | { enabled: true; cap: number }
-  | { enabled: false; reason: "disabled" | "invalid" };
+  | { enabled: false; reason: "unset" | "disabled" | "invalid" };
 
-/** Absent → default. "0" → disabled. Anything but a plain non-negative integer → invalid. */
+/** Absent → off. "0" → disabled. Anything but a plain non-negative integer → invalid. */
 export function parseReviewDailyCap(raw: string | undefined): ReviewCapConfig {
-  if (raw === undefined) return { enabled: true, cap: DEFAULT_REVIEW_DAILY_CAP };
+  if (raw === undefined) return { enabled: false, reason: "unset" };
   const text = raw.trim();
   if (!/^\d+$/.test(text)) return { enabled: false, reason: "invalid" };
   const cap = Number(text);

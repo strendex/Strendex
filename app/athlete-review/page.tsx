@@ -1,13 +1,11 @@
 "use client";
 
 // /athlete-review — the Performance Blueprint: landing or intro, the five-step
-// questionnaire, a check-your-answers screen and the paywall.
+// questionnaire, a check-your-answers screen, the paywall and the paid report.
 //
 // The paywall hands over to Stripe-hosted Checkout where the server allows it
-// (lib/athleteReview/checkoutClient.ts). Coming back from Stripe proves nothing,
-// so this page requests no report: that needs a paid order, which the server
-// does not check yet. The report components stay in ./components for the
-// delivery release.
+// (lib/athleteReview/checkoutClient.ts). Coming back from Stripe proves nothing:
+// DeliveryScreen asks the report API, which checks the order itself.
 //
 // The benchmark snapshot transfers via sessionStorage; the server re-derives
 // all canonical numbers from raw inputs.
@@ -53,13 +51,13 @@ import type {
 } from "@/lib/athleteReview/types";
 import { trackAthleteReview } from "@/lib/athleteReview/analytics";
 import AssessmentStep, { type AnswerValue } from "./components/AssessmentStep";
+import DeliveryScreen from "./components/DeliveryScreen";
 import PaywallScreen from "./components/PaywallScreen";
 import ReviewScreen from "./components/ReviewScreen";
 import {
   EXPIRED_MESSAGE,
   IntroScreen,
   LandingState,
-  PaymentReturnScreen,
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
 
@@ -185,7 +183,7 @@ function BlueprintFlow() {
 
   // Answers, the step reached and the distance unit survive a refresh.
   useEffect(() => {
-    if (entry !== "ready" || gated || view.phase === "intro" || view.phase === "returned") return;
+    if (entry !== "ready" || gated || view.phase === "intro" || view.phase === "delivery") return;
     saveAnswers(answers, view.phase === "assessment" ? view.step : 5, runUnit);
   }, [entry, gated, view, answers, runUnit]);
 
@@ -245,14 +243,14 @@ function BlueprintFlow() {
 
   // The entry screens use a wider two-column layout on laptops; the
   // questionnaire keeps its narrow column.
-  const isEntry = shown.phase !== "returned" && (entry === "landing" || shown.phase === "intro");
+  const isEntry = shown.phase !== "delivery" && (entry === "landing" || shown.phase === "intro");
   const missing =
     showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
 
   let content: ReactNode;
-  if (shown.phase === "returned") {
+  if (shown.phase === "delivery") {
     // Needs no result or answers: a wallet app may return in another tab.
-    content = <PaymentReturnScreen />;
+    content = <DeliveryScreen key={viewKey} orderId={shown.orderId} />;
   } else if (entry === "booting") {
     content = <div className="min-h-[40vh]" aria-hidden="true" />;
   } else if (entry === "landing" || !snapshot) {
@@ -311,7 +309,7 @@ function BlueprintFlow() {
   return (
     <div
       className={`mx-auto w-full ${
-        isEntry ? "max-w-5xl" : "max-w-xl"
+        isEntry ? "max-w-5xl" : shown.phase === "delivery" ? "max-w-3xl" : "max-w-xl"
       } py-2 sm:py-4`}
     >
       {content}

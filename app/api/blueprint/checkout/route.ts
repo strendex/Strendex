@@ -1,18 +1,20 @@
 // POST /api/blueprint/checkout. Off unless BLUEPRINT_CHECKOUT_ENABLED=true, the
-// Stripe key matches this deployment's mode and the webhook is configured. See
-// lib/server/payments/checkout.ts.
+// Stripe key matches this deployment's mode, and the webhook and generation are
+// configured. See lib/server/payments/checkout.ts.
 //
 // GET says whether the paywall may offer payment. It reads configuration only:
 // no database, no Stripe, no reason and no setting in the answer.
 
 import { NextResponse } from "next/server";
 
+import { canSellBlueprint } from "@/lib/server/blueprint/generateReport";
 import { handleCheckout } from "@/lib/server/payments/checkout";
-import { loadCheckoutConfig, loadWebhookConfig } from "@/lib/server/payments/config";
+import { loadCheckoutConfig, loadGenerationConfig, loadWebhookConfig } from "@/lib/server/payments/config";
 import { createSupabaseOrderRepository } from "@/lib/server/payments/orderRepository";
 import { createStripeSessionCreator } from "@/lib/server/payments/stripeClient";
 import { logError, logInfo } from "@/lib/server/logging";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
+import { createSupabaseScoreRepository } from "@/lib/server/scoreRepository";
 import { ServerConfigError, getSupabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -27,12 +29,17 @@ function unavailable() {
   );
 }
 
-/** Checkout needs the webhook too: without it a payment could be taken and not recorded. */
+/**
+ * Checkout needs the webhook too, or a payment could be taken and not recorded,
+ * and generation, or a Blueprint could be sold that nothing can write.
+ */
 function loadPayableConfig() {
   const checkout = loadCheckoutConfig(process.env);
   if (!checkout.ok) return checkout;
   const webhook = loadWebhookConfig(process.env);
-  return webhook.ok ? checkout : webhook;
+  if (!webhook.ok) return webhook;
+  const generation = loadGenerationConfig(process.env);
+  return generation.ok ? checkout : generation;
 }
 
 export function GET() {
@@ -52,6 +59,7 @@ export async function POST(req: Request) {
     return await handleCheckout(req, {
       config: config.value,
       orders: createSupabaseOrderRepository(supabase),
+      canSell: (snapshot) => canSellBlueprint(snapshot, createSupabaseScoreRepository(supabase)),
       createSession: createStripeSessionCreator(config.value.secretKey),
       enforceRateLimit: (ip) =>
         enforceRateLimit(supabase, {

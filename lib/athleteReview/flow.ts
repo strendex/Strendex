@@ -9,8 +9,11 @@
 //   /athlete-review?step=check      check your answers
 //   /athlete-review?step=get        the paywall
 //   /athlete-review?checkout=cancelled   the paywall, back from Stripe
-//   /athlete-review?checkout=success     back from Stripe. Proves nothing: anyone
-//                                        can type it, and it grants nothing.
+//   /athlete-review?order=<id>      back from Stripe, or reopened: that order
+//   /athlete-review?view=blueprint  this browser's newest paid order
+//   /athlete-review?checkout=success     the same; the return URL of older checkouts
+// An order id in the URL proves nothing and grants nothing: the report API checks
+// the browser's cookie, the payment and the entitlement every time.
 // Screens change with history.pushState, which the Next.js app router supports
 // and keeps in sync with useSearchParams. A refresh therefore reopens the same
 // screen, and the browser's back and forward buttons move between screens
@@ -31,7 +34,12 @@ export type FlowView =
   | { phase: "assessment"; step: StepN; editing: boolean }
   | { phase: "review" }
   | { phase: "paywall" }
-  | { phase: "returned" };
+  | { phase: "delivery"; orderId: string | null };
+
+/** Where this browser's newest paid Blueprint opens. */
+export const MY_BLUEPRINT_HREF = "/athlete-review?view=blueprint";
+
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Where Continue goes from a step. Editing from the check screen returns to it. */
 export function continueTarget(step: StepN, editing: boolean): FlowView {
@@ -60,7 +68,7 @@ export function viewToSearch(view: FlowView): string {
   if (view.phase === "intro") return "";
   if (view.phase === "review") return "?step=check";
   if (view.phase === "paywall") return "?step=get";
-  if (view.phase === "returned") return "?checkout=success";
+  if (view.phase === "delivery") return view.orderId ? `?order=${view.orderId}` : "?view=blueprint";
   return `?step=${view.step}${view.editing ? "&edit=1" : ""}`;
 }
 
@@ -75,7 +83,13 @@ export function viewFromSearch(search: string | URLSearchParams): FlowView {
   }
   // Stripe's return URLs (lib/server/payments/checkout.ts), which carry no step.
   if (step === null && params.get("checkout") === "cancelled") return { phase: "paywall" };
-  if (step === null && params.get("checkout") === "success") return { phase: "returned" };
+  if (step === null) {
+    const order = params.get("order");
+    if (order !== null) return ORDER_ID.test(order) ? { phase: "delivery", orderId: order } : { phase: "intro" };
+    if (params.get("checkout") === "success" || params.get("view") === "blueprint") {
+      return { phase: "delivery", orderId: null };
+    }
+  }
   return { phase: "intro" };
 }
 

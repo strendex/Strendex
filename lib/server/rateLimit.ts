@@ -10,7 +10,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type RateLimitScope = "rank" | "submit" | "score" | "review" | "checkout";
+export type RateLimitScope = "rank" | "submit" | "score" | "review" | "checkout" | "report";
 
 export type RateLimitDecision =
   | { ok: true }

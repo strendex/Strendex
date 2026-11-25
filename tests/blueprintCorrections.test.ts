@@ -281,12 +281,10 @@ describe("H6 — every rejection has a fixed, content-free code", () => {
     for (const code of REPORT_ERROR_CODES) assert.match(code, /^[a-z_]+$/);
   });
 
-  it("the route logs the code under an allow-listed field, and nothing the model wrote", () => {
-    const route = read("../app/api/athlete-review/route.ts");
-    assert.match(route, /logError\("openai output unusable", \{ route: ROUTE, code: "report_invalid", reason: reportResult\.error \}\);/);
+  it("the code is logged under an allow-listed field, and nothing the model wrote", () => {
+    assert.match(read("../lib/server/blueprint/generateReport.ts"), /unusable\("report_invalid", result\.error\)/);
+    assert.match(read("../lib/server/blueprint/delivery.ts"), /code: outcome\.code, reason: outcome\.reason/);
     assert.match(read("../lib/server/logging.ts"), /"reason",/);
-    // The athlete still gets the same safe message.
-    assert.match(route, /return NextResponse\.json\(\{ error: AI_UNAVAILABLE_MESSAGE \}, \{ status: 502 \}\);/);
   });
 });
 

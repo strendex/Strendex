@@ -17,6 +17,7 @@ import {
   type CheckoutProblem,
 } from "@/lib/athleteReview/checkoutClient";
 import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/entryCopy";
+import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
 import { GOAL_OPTIONS } from "@/lib/athleteReview/questions";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
@@ -66,9 +67,20 @@ export function PaymentAction({
     } else if (state.problem.action === "restart") {
       // Not the primary style: someone who already paid should not press it.
       action = (
-        <button type="button" onClick={onRetry} aria-describedby="checkout-status" className={`${SECONDARY_BUTTON} ${PAY_BUTTON}`}>
-          Start a new checkout
-        </button>
+        <>
+          <Link href={MY_BLUEPRINT_HREF} className={`${SECONDARY_BUTTON} ${PAY_BUTTON}`}>
+            Open my Blueprint
+          </Link>
+          <button type="button" onClick={onRetry} aria-describedby="checkout-status" className={`${SECONDARY_BUTTON} mt-2 w-full`}>
+            Start a new checkout
+          </button>
+        </>
+      );
+    } else if (state.problem.action === "open") {
+      action = (
+        <Link href={MY_BLUEPRINT_HREF} className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+          Open my Blueprint
+        </Link>
       );
     } else if (state.problem.action === "answers") {
       action = (

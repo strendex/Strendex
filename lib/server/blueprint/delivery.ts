@@ -1,0 +1,329 @@
+// GET and POST /api/blueprint/report: a paid customer's report.
+//
+// GET  says where this browser's order stands, with the report once it is
+//      finished and the customer is entitled to it. It starts nothing.
+// POST starts one attempt for a paid, eligible order. It takes an order id and
+//      nothing else: the questionnaire is the order's own frozen snapshot.
+//
+// The order id is not a credential. Ownership is the browser's HttpOnly cookie,
+// matched in the database together with the order, its payment and its
+// entitlement, on every request. Another browser's order looks like no order.
+//
+// The attempt runs after the response (Next's after(), Vercel's waitUntil), so a
+// closed tab does not normally stop it. That is NOT a durable queue: the platform
+// can still kill it, and nothing resumes it. What makes that recoverable is the
+// database lease, which outlives the function: once it runs out, the order stops
+// being `generating` by itself and the customer may start the next attempt.
+// Nothing here, and nothing in the page, repeats a model call on its own.
+
+import { NextResponse } from "next/server";
+
+import { getClientIp } from "@/lib/clientIp";
+import type { ReviewModelSettings } from "@/lib/athleteReview/modelSettings";
+import { hasOnlyAllowedKeys, isPlainObject } from "@/lib/scoring/core";
+import { logError, logInfo, logWarn } from "@/lib/server/logging";
+import { browserCookieHeader, hashBrowserToken, readBrowserToken } from "@/lib/server/payments/browserSession";
+import type { DeliveryConfig } from "@/lib/server/payments/config";
+import { readStoredSnapshot } from "@/lib/server/payments/questionnaire";
+import { readSameSiteJson } from "@/lib/server/payments/requestGuard";
+import type { RateLimitDecision } from "@/lib/server/rateLimit";
+import { utcDayBucket, type ReviewReservation } from "@/lib/server/reviewCap";
+import type { ScoreRepository } from "@/lib/server/scoreRepository";
+
+import { prepareBlueprint, writeReport, type ModelOutcome } from "./generateReport";
+import type { ClaimResult, Owner, ReportRepository, ReportStatus } from "./reportRepository";
+
+const ROUTE = "/api/blueprint/report";
+const MAX_BODY_BYTES = 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const REPORT_SCHEMA_VERSION = 1;
+
+// Time budget, from the start of the request. Vercel ends the function at 300 s
+// (the route's maxDuration, and the maximum on the Hobby plan), after() included.
+//   ≤ 15 s   claim, snapshot, dataset, score, daily cap. Later than this, the
+//            attempt is given up before anything is sent.
+//   ≤ 255 s  the model call, which has its own 240 s timeout.
+//   ≤ 285 s  saving, with retries, then recording a failure.
+// The lease is longer than the function can live, so an attempt that is still
+// running can never be claimed a second time.
+export const FUNCTION_LIMIT_SECONDS = 300;
+export const LEASE_SECONDS = 360;
+export const LATEST_MODEL_START_MS = 15_000;
+export const MODEL_DEADLINE_MS = 255_000;
+export const SAVE_TIMEOUT_MS = 5_000;
+export const SAVE_BACKOFF_MS: readonly number[] = [0, 500, 1_000, 2_000];
+
+const AFTER_SERVER_PROBLEM_SECONDS = 600;
+
+export type ReportReadDeps = {
+  config: DeliveryConfig;
+  reports: ReportRepository;
+};
+
+export type GenerationDeps = {
+  reports: ReportRepository;
+  datasets: Pick<ScoreRepository, "loadDatasetVersion">;
+  reserveAttempt: () => Promise<ReviewReservation>;
+  openaiApiKey: string;
+  settings: ReviewModelSettings;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+};
+
+export type ReportStartDeps = ReportReadDeps & {
+  enforceRateLimit: (ip: string) => Promise<RateLimitDecision>;
+  /** Null when generation is switched off or not configured. Reading still works. */
+  generation: GenerationDeps | null;
+  /** Runs the work after the response. */
+  schedule: (work: () => Promise<void>) => void;
+};
+
+type PublicState = ReportStatus["state"] | "unavailable" | "rate_limited" | "invalid";
+
+function reply(
+  state: PublicState,
+  status: number,
+  extra: { orderId?: string | null; retryAfterSeconds?: number | null; result?: unknown } = {},
+) {
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  if (extra.retryAfterSeconds) headers["Retry-After"] = String(extra.retryAfterSeconds);
+  return NextResponse.json({ state, ...extra }, { status, headers });
+}
+
+const notFound = () => reply("not_found", 404);
+
+function ownerOf(req: Request, config: DeliveryConfig): { owner: Owner; token: string } | null {
+  const token = readBrowserToken(req, config.siteOrigin);
+  return token ? { token, owner: { browserTokenHash: hashBrowserToken(token), livemode: config.livemode } } : null;
+}
+
+/** Only once the order is known to be this browser's: it keeps its 30 days. */
+function renewCookie(res: NextResponse, token: string, config: DeliveryConfig) {
+  res.headers.append("Set-Cookie", browserCookieHeader(token, config.siteOrigin));
+  return res;
+}
+
+export async function handleReportGet(req: Request, deps: ReportReadDeps) {
+  const asked = new URL(req.url).searchParams.getAll("order");
+  if (asked.length > 1 || (asked.length === 1 && !UUID.test(asked[0]))) return notFound();
+  const me = ownerOf(req, deps.config);
+  if (!me) return notFound();
+
+  let status: ReportStatus;
+  try {
+    status = await deps.reports.view(me.owner, asked[0] ?? null);
+  } catch {
+    logError("report read failed", { route: ROUTE, event: "view_failed" });
+    return reply("unavailable", 503);
+  }
+  if (status.state === "not_found") return notFound();
+
+  if (status.state === "complete") {
+    if (status.schemaVersion !== REPORT_SCHEMA_VERSION || !isPlainObject(status.report)) {
+      logError("stored report unreadable", { route: ROUTE, event: "schema_mismatch" });
+      return renewCookie(reply("review", 200, { orderId: status.orderId }), me.token, deps.config);
+    }
+    return renewCookie(reply("complete", 200, { orderId: status.orderId, result: status.report }), me.token, deps.config);
+  }
+  return renewCookie(
+    reply(status.state, 200, { orderId: status.orderId, retryAfterSeconds: status.retryAfterSeconds }),
+    me.token,
+    deps.config,
+  );
+}
+
+export async function handleReportPost(req: Request, deps: ReportStartDeps) {
+  const now = deps.generation?.now ?? Date.now;
+  const startedAt = now();
+
+  const body = await readSameSiteJson(req, deps.config.siteOrigin, MAX_BODY_BYTES);
+  if (!body.ok) return reply("invalid", body.status);
+  // An order id and nothing else: no answers, benchmark or status from the browser.
+  if (
+    !isPlainObject(body.value) ||
+    !hasOnlyAllowedKeys(body.value, ["order"]) ||
+    typeof body.value.order !== "string" ||
+    !UUID.test(body.value.order)
+  ) {
+    return reply("invalid", 400);
+  }
+  const orderId = body.value.order;
+
+  const me = ownerOf(req, deps.config);
+  if (!me) return notFound();
+
+  let claim: ClaimResult;
+  try {
+    const limit = await deps.enforceRateLimit(getClientIp(req));
+    if (!limit.ok) {
+      logWarn("rate limited", { route: ROUTE, event: "rate_limited", bucket: limit.bucket });
+      return reply("rate_limited", 429);
+    }
+    // Checked before the claim: an outage or a switch uses up nothing.
+    if (!deps.generation) return reply("unavailable", 503);
+    claim = await deps.reports.claim(me.owner, orderId, LEASE_SECONDS);
+  } catch {
+    // If the claim was made and its answer lost, its lease runs out by itself.
+    logError("report start failed", { route: ROUTE, event: "claim_failed" });
+    return reply("unavailable", 503);
+  }
+
+  if (claim.outcome === "refused") {
+    const { state, orderId: owned, retryAfterSeconds } = claim.status;
+    if (state === "not_found") return notFound();
+    const code = state === "generating" ? 202 : state === "complete" ? 200 : 409;
+    return renewCookie(reply(state, code, { orderId: owned, retryAfterSeconds }), me.token, deps.config);
+  }
+
+  const generation = deps.generation;
+  const claimed = claim;
+  try {
+    deps.schedule(() => runGeneration(claimed, generation, startedAt));
+  } catch {
+    logError("report start failed", { route: ROUTE, event: "not_scheduled" });
+    await recordFailure(claimed, notSent("not_scheduled", 60), deps.reports);
+    return reply("unavailable", 503);
+  }
+  return renewCookie(reply("generating", 202, { orderId: claimed.orderId }), me.token, deps.config);
+}
+
+type Claimed = Extract<ClaimResult, { outcome: "claimed" }>;
+type Failure = Extract<ModelOutcome, { ok: false }>;
+
+const NO_USAGE = { inputTokens: 0, outputTokens: 0 };
+
+/** Nothing was sent to the model, so the attempt is given back. */
+function notSent(code: string, retryAfterSeconds: number): Failure {
+  return { ok: false, code, counted: false, retryAfterSeconds, usage: NO_USAGE };
+}
+
+function secondsUntilUtcMidnight(nowMs: number) {
+  return Math.ceil(((utcDayBucket(nowMs) + 1) * 86_400_000 - nowMs) / 1000);
+}
+
+/** One claimed attempt, start to finish. Never throws. At most one model call. */
+export async function runGeneration(claim: Claimed, deps: GenerationDeps, startedAt: number): Promise<void> {
+  const now = deps.now ?? Date.now;
+  let sent = false;
+  let outcome: ModelOutcome;
+
+  try {
+    outcome = await attempt(claim, deps, startedAt, () => {
+      sent = true;
+    });
+  } catch {
+    outcome = sent
+      ? { ok: false, code: "internal_after_send", counted: true, retryAfterSeconds: 0, usage: NO_USAGE }
+      : notSent("internal", AFTER_SERVER_PROBLEM_SECONDS);
+  }
+
+  if (outcome.ok) {
+    const saved = await saveReport(claim, outcome, deps);
+    if (saved) {
+      logInfo("blueprint generated", {
+        route: ROUTE, event: "report_stored", durationMs: now() - startedAt,
+        scoreVersion: outcome.response.meta.scoreVersion, datasetVersionId: outcome.response.meta.datasetVersionId,
+      });
+      return;
+    }
+    // If a save did commit and only its answer was lost, this changes nothing.
+    outcome = { ok: false, code: "save_failed", counted: true, retryAfterSeconds: 0, usage: outcome.usage };
+  }
+
+  logError("blueprint attempt failed", {
+    route: ROUTE, event: "attempt_failed", code: outcome.code, reason: outcome.reason, durationMs: now() - startedAt,
+  });
+  await recordFailure(claim, outcome, deps.reports);
+}
+
+async function recordFailure(claim: Claimed, failure: Failure, reports: ReportRepository): Promise<void> {
+  try {
+    const result = await withTimeout(
+      reports.fail({
+        orderId: claim.orderId, claimToken: claim.claimToken, code: failure.code, counted: failure.counted,
+        retryAfterSeconds: failure.retryAfterSeconds, ...failure.usage,
+      }),
+    );
+    if (result === "lost_claim") logWarn("blueprint attempt superseded", { route: ROUTE, event: "lost_claim" });
+  } catch {
+    // The lease still ends it.
+    logError("blueprint failure not recorded", { route: ROUTE, event: "fail_not_recorded", code: failure.code });
+  }
+}
+
+async function attempt(
+  claim: Claimed,
+  deps: GenerationDeps,
+  startedAt: number,
+  markSent: () => void,
+): Promise<ModelOutcome> {
+  const now = deps.now ?? Date.now;
+
+  const snapshot = readStoredSnapshot(claim.snapshotVersion, claim.snapshot);
+  if (!snapshot) return notSent("snapshot_unreadable", AFTER_SERVER_PROBLEM_SECONDS);
+
+  const prepared = await prepareBlueprint(snapshot, deps.datasets);
+  if (!prepared.ok) return notSent(prepared.code, AFTER_SERVER_PROBLEM_SECONDS);
+
+  // One slot of the shared daily cap, after every check and immediately before
+  // the paid call. No reservation, no call.
+  const reservation = await deps.reserveAttempt();
+  if (!reservation.ok) {
+    return reservation.reason === "cap_reached"
+      ? notSent("daily_cap_reached", secondsUntilUtcMidnight(now()))
+      : notSent("daily_cap_counter_failed", AFTER_SERVER_PROBLEM_SECONDS);
+  }
+
+  const elapsed = now() - startedAt;
+  if (elapsed > LATEST_MODEL_START_MS) return notSent("late_start", 60);
+
+  markSent();
+  return writeReport(prepared.prepared, {
+    apiKey: deps.openaiApiKey,
+    settings: deps.settings,
+    signal: AbortSignal.timeout(MODEL_DEADLINE_MS - elapsed),
+  });
+}
+
+/** A brief database error must not waste a report that has been paid for. */
+async function saveReport(
+  claim: Claimed,
+  outcome: Extract<ModelOutcome, { ok: true }>,
+  deps: GenerationDeps,
+): Promise<boolean> {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const { meta } = outcome.response;
+
+  for (const wait of SAVE_BACKOFF_MS) {
+    if (wait > 0) await sleep(wait);
+    try {
+      const result = await withTimeout(
+        deps.reports.complete({
+          orderId: claim.orderId, claimToken: claim.claimToken, report: outcome.response,
+          schemaVersion: REPORT_SCHEMA_VERSION, model: meta.model, promptVersion: meta.promptVersion,
+          datasetVersionId: meta.datasetVersionId, scoreVersion: meta.scoreVersion, ...outcome.usage,
+        }),
+      );
+      if (result !== "lost_claim") return true;
+      // Another attempt holds the order now. Retrying cannot change that.
+      logWarn("blueprint attempt superseded", { route: ROUTE, event: "lost_claim" });
+      return false;
+    } catch {
+      logWarn("blueprint save failed", { route: ROUTE, event: "save_retry" });
+    }
+  }
+  return false;
+}
+
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), SAVE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -189,7 +189,7 @@ export const FIXTURE_REPORT: AthleteReviewReport = {
 
 /**
  * The full response the page renders, with real Strendex numbers and the
- * example report — exactly what POST /api/athlete-review returns.
+ * example report — exactly what a paid order's report holds.
  */
 export function fixtureResponse(
   options: { answers?: AssessmentAnswers; report?: AthleteReviewReport } = {},

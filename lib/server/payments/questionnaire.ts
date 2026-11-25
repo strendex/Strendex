@@ -48,3 +48,37 @@ export function buildSnapshot(benchmarkRaw: unknown, answersRaw: unknown): Snaps
   const canonical = canonicalJson(snapshot);
   return { ok: true, snapshot: JSON.parse(canonical) as BlueprintSnapshot, canonical };
 }
+
+/**
+ * A stored snapshot, read back for generation. It goes through the same rules it
+ * was sold under and must come out identical, so a report can never be built
+ * from anything but exactly what was frozen. Null means it did not: the rules
+ * changed under a paid order, or the row is not what this code stored.
+ */
+export function readStoredSnapshot(version: unknown, stored: unknown): BlueprintSnapshot | null {
+  if (version !== SNAPSHOT_SCHEMA_VERSION) return null;
+  if (!isRecord(stored) || !isRecord(stored.benchmark)) return null;
+
+  const b = stored.benchmark;
+  const run = isRecord(b.run) ? b.run : null;
+  const rebuilt = buildSnapshot(
+    {
+      bodyweight_kg: b.bodyweightKg,
+      bench_kg: b.benchKg,
+      squat_kg: b.squatKg,
+      deadlift_kg: b.deadliftKg,
+      endurance_seconds: b.enduranceSeconds,
+      run_distance: run?.distance ?? null,
+      run_seconds: run?.seconds ?? null,
+      unit_system: b.unitSystem,
+      dataset_version_id: b.datasetVersionId,
+      score_version: b.scoreVersion,
+    },
+    stored.answers,
+  );
+  return rebuilt.ok && rebuilt.canonical === canonicalJson(stored) ? rebuilt.snapshot : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

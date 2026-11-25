@@ -26,7 +26,7 @@ export type CheckoutRequest = {
 };
 
 /** What the athlete can do about a problem. */
-export type ProblemAction = "retry" | "restart" | "answers" | "recalculate" | "none";
+export type ProblemAction = "retry" | "restart" | "answers" | "recalculate" | "open" | "none";
 
 export type CheckoutProblem = {
   kind: "problem";
@@ -238,14 +238,14 @@ export function interpretCheckoutResponse(
     case "ORDER_NOT_OPEN":
       return problem(
         code,
-        "This checkout is no longer open. If you already paid, keep your Stripe receipt and don’t pay again. If you didn’t, you can start a new checkout.",
+        "This checkout is no longer open. If you already paid, open your Blueprint and don’t pay again. If you didn’t, you can start a new checkout.",
         "restart",
       );
     case "ALREADY_PURCHASED":
       return problem(
         code,
         "You already have an order for these answers, so we didn’t open another checkout.",
-        "none",
+        "open",
       );
     case "RECALCULATE":
     case "INVALID_BENCHMARK":

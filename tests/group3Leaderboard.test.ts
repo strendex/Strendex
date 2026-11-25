@@ -595,7 +595,7 @@ describe("placement SQL and the application share one eligibility rule", () => {
     for (const [file, marker] of [
       ["../lib/server/rateLimit.ts", null],
       ["../app/api/score/route.ts", "getSupabaseAdmin()"],
-      ["../app/api/athlete-review/route.ts", "createClient(supabaseUrl, serviceRoleKey"],
+      ["../app/api/blueprint/report/route.ts", "getSupabaseAdmin()"],
     ] as const) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       if (marker) assert.ok(source.includes(marker), `${file} uses the service role`);

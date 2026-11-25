@@ -197,7 +197,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // What /api/score computes.
     const canonical = computeCanonicalScore(BENCHMARK, frozen);
 
-    // What /api/athlete-review computes, via the adapter the route now uses:
+    // What a Blueprint computes, via the adapter generateReport.ts uses:
     // the frozen reference arrays, used verbatim.
     const reviewDataset: ScoringDataset = {
       strengthScores: frozen.strengthReference,
@@ -253,7 +253,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // percentiles from whatever was approved at that instant — a third moving
     // benchmark. This asserts that query is gone and the frozen loader is used.
     const source = readFileSync(
-      new URL("../app/api/athlete-review/route.ts", import.meta.url),
+      new URL("../lib/server/blueprint/generateReport.ts", import.meta.url),
       "utf8",
     );
 
@@ -279,7 +279,7 @@ describe("the Athlete Review shares the benchmark", () => {
 
   it("stays read-only with respect to submissions", () => {
     const source = readFileSync(
-      new URL("../app/api/athlete-review/route.ts", import.meta.url),
+      new URL("../lib/server/blueprint/generateReport.ts", import.meta.url),
       "utf8",
     );
     for (const write of ["insert(", "update(", "delete(", "upsert("]) {

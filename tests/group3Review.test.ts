@@ -1,27 +1,28 @@
 // Group 3 — the Athlete Review re-scores against the dataset the SAVED result
 // was scored against, never whichever dataset is active now.
 //
-// The route test drives the real POST handler with global fetch replaced by a
+// The generation test drives the real pipeline with global fetch replaced by a
 // fake that answers Supabase and OpenAI. No network request is made and no
 // OpenAI call is paid for.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import {
   RECALCULATE_MESSAGE,
   validateBenchmark,
 } from "../lib/athleteReview/benchmarkValidation";
-import { QUESTIONS } from "../lib/athleteReview/questions";
+import { reviewModelSettings } from "../lib/athleteReview/modelSettings";
 import { describeTargets } from "../lib/athleteReview/targets";
 import { loadSnapshot, saveSnapshot, snapshotHasBenchmark } from "../lib/athleteReview/snapshot";
-import type { AssessmentAnswers } from "../lib/athleteReview/types";
 import { computeScore } from "../lib/scoring";
 import { SCORE_VERSION, ScoringError, datasetConfidence } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
+import { prepareBlueprint, writeReport } from "../lib/server/blueprint/generateReport";
+import { buildSnapshot } from "../lib/server/payments/questionnaire";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
-import { MINIMAL_REPORT } from "./fixtures/blueprint";
+import { fakeBackend, frozenSnapshot, validAnswers } from "./helpers/blueprint";
 
 const DATASET_A = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"; // saved result's (now retired)
 const DATASET_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"; // active now
@@ -195,97 +196,28 @@ describe("loading a specific frozen dataset version", () => {
   });
 });
 
-// --- the route, end to end, with fetch replaced ---------------------------------------
+// --- generation, with fetch replaced ---------------------------------------------------
 
-function validAnswers(): Partial<AssessmentAnswers> {
-  const out: Record<string, unknown> = {};
-  for (const q of QUESTIONS) {
-    if (q.showIf && !q.showIf(out as Partial<AssessmentAnswers>)) continue;
-    if (!q.required) continue;
-    if (q.kind === "options") {
-      const excluded = q.excludeValue?.(out as Partial<AssessmentAnswers>);
-      out[q.id] = q.options!.find((o) => o.value !== excluded)!.value;
-    } else if (q.kind === "count" || q.kind === "number") {
-      out[q.id] = q.min ?? 1;
-    } else {
-      out[q.id] = "Test answer";
-    }
-  }
-  return out as Partial<AssessmentAnswers>;
-}
+describe("a Blueprint is scored against the saved dataset", () => {
+  const client = createClient("https://stub-project.supabase.co", "stub-service-role", { auth: { persistSession: false, autoRefreshToken: false } });
 
-// The mocked model reply: the smallest valid ar-v5 report (fits 1 day, < 30 min).
-const REPORT = MINIMAL_REPORT;
-
-type Seen = { url: string; method: string; body: string };
-
-function installFakeFetch(datasets: Record<string, unknown>[]) {
-  const seen: Seen[] = [];
-  const original = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    const body = typeof init?.body === "string" ? init.body : "";
-    seen.push({ url, method, body });
-    const json = (v: unknown, status = 200) =>
-      new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
-
-    if (url.includes("/rest/v1/rpc/ai_rl_hit")) return json(1);
-    if (url.includes("/rest/v1/scoring_dataset_versions")) {
-      const u = new URL(url);
-      const id = u.searchParams.get("id")?.replace(/^eq\./, "");
-      const lifecycle = u.searchParams.get("lifecycle");
-      return json(
-        datasets.filter(
-          (d) =>
-            (!id || d.id === id) &&
-            (!lifecycle || lifecycle.includes(String(d.lifecycle)) || lifecycle === `eq.${d.lifecycle}`),
-        ),
-      );
-    }
-    if (url.startsWith("https://api.openai.com/")) {
-      return json({
-        id: "resp_test", object: "response", status: "completed", model: "test",
-        output: [{ type: "message", id: "msg", role: "assistant", status: "completed",
-          content: [{ type: "output_text", text: JSON.stringify(REPORT), annotations: [] }] }],
-      });
-    }
-    throw new Error(`unexpected network call in test: ${method} ${url}`);
-  }) as typeof fetch;
-  return { seen, restore: () => void (globalThis.fetch = original) };
-}
-
-describe("POST /api/athlete-review scores against the saved dataset", () => {
-  const env = { ...process.env };
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub-project.supabase.co";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-role";
-    process.env.OPENAI_API_KEY = "stub-openai";
-  });
-  afterEach(() => {
-    process.env = { ...env };
-  });
-
-  async function call(bench: Record<string, unknown>, datasets = [ROW_A, ROW_B]) {
-    const { POST } = await import("../app/api/athlete-review/route");
-    const fake = installFakeFetch(datasets);
+  async function call(bench: Record<string, unknown>, datasets: Record<string, unknown>[] = [ROW_A, ROW_B]) {
+    const backend = fakeBackend({ datasets });
     try {
-      const res = await POST(
-        new Request("http://localhost/api/athlete-review", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
-          body: JSON.stringify({ benchmark: bench, answers: validAnswers() }),
-        }),
-      );
-      return { res, body: await res.json(), seen: fake.seen };
+      const prepared = await prepareBlueprint(frozenSnapshot(bench), createSupabaseScoreRepository(client));
+      const written = prepared.ok
+        ? await writeReport(prepared.prepared, { apiKey: "stub-openai", settings: reviewModelSettings(undefined) })
+        : null;
+      return { prepared, written, state: backend.state };
     } finally {
-      fake.restore();
+      backend.restore();
     }
   }
 
   it("saved dataset A is used although B is active — percentiles match A, not B", async () => {
-    const { res, body, seen } = await call(benchmark());
-    assert.equal(res.status, 200, JSON.stringify(body));
+    const { written, state } = await call(benchmark());
+    assert.ok(written?.ok, JSON.stringify(written));
+    const body = written.response;
 
     const input = { bodyweightKg: 90, benchKg: 110, squatKg: 150, deadliftKg: 190, enduranceSeconds: 6900 };
     const onA = computeScore(input, { strengthScores: ROW_A.strength_reference, enduranceScores: ROW_A.endurance_reference });
@@ -298,45 +230,51 @@ describe("POST /api/athlete-review scores against the saved dataset", () => {
     assert.equal(body.meta.datasetVersionId, DATASET_A);
     assert.equal(body.meta.scoreVersion, SCORE_VERSION);
 
-    const datasetCalls = seen.filter((s) => s.url.includes("scoring_dataset_versions"));
+    const datasetCalls = state.urls.filter((u) => u.includes("scoring_dataset_versions"));
     assert.equal(datasetCalls.length, 1);
-    assert.match(datasetCalls[0].url, new RegExp(`id=eq.${DATASET_A}`));
-    assert.doesNotMatch(datasetCalls[0].url, /lifecycle=eq\.active/, "never looks up the active dataset");
-    assert.equal(seen.filter((s) => s.url.startsWith("https://api.openai.com/")).length, 1, "one mocked OpenAI call");
+    assert.match(datasetCalls[0], new RegExp(`id=eq.${DATASET_A}`));
+    assert.doesNotMatch(datasetCalls[0], /lifecycle=eq\.active/, "never looks up the active dataset");
+    assert.equal(state.openaiCalls, 1, "one mocked OpenAI call");
 
     // The report's diagnosis is built on the server from the same score and
     // scenarios, and the model is handed exactly those findings.
     assert.equal(body.diagnosis.hybridScore, onA.hq);
     assert.equal(body.diagnosis.strengthPercentile, onA.strengthPercentile);
-    const primary = body.scenarios.find((s: { isPrimary: boolean }) => s.isPrimary);
+    const primary = body.scenarios.find((s) => s.isPrimary);
     assert.equal(body.diagnosis.bestFit?.id ?? null, primary?.projected ? primary.id : null);
-    const openaiBody = JSON.parse(seen.find((s) => s.url.startsWith("https://api.openai.com/"))!.body);
-    const userMessage = openaiBody.input.find((m: { role: string }) => m.role === "user").content as string;
+    const sent = state.openaiBody as { input: { role: string; content: string }[] };
+    const userMessage = sent.input.find((m) => m.role === "user")!.content;
     const data = JSON.parse(userMessage.replace(/^DATA:\n/, ""));
     // The model gets the best fit's numbers and its targets in the athlete's
     // own run and units — not the internal change description.
-    for (const k of ["id", "projectedHybridScore", "projectedGain", "projectedTier", "horizonWeeks"]) {
-      assert.deepEqual(data.diagnosis.bestFit[k], body.diagnosis.bestFit[k], k);
+    for (const k of ["id", "projectedHybridScore", "projectedGain", "projectedTier", "horizonWeeks"] as const) {
+      assert.deepEqual(data.diagnosis.bestFit[k], body.diagnosis.bestFit![k], k);
     }
-    assert.deepEqual(data.diagnosis.bestFit.performanceTargets, describeTargets(body.diagnosis.bestFit.targets));
+    assert.deepEqual(data.diagnosis.bestFit.performanceTargets, describeTargets(body.diagnosis.bestFit!.targets));
     assert.equal("description" in data.diagnosis.bestFit, false);
     assert.deepEqual(data.diagnosis.nextTier, body.diagnosis.nextTier);
     assert.doesNotMatch(userMessage, /HalfMarathonEquivalent|canonical|enduranceIndex|strengthIndex/i);
   });
 
-  for (const [label, bench, datasets] of [
-    ["no dataset id", (() => { const b = benchmark(); delete (b as Record<string, unknown>).dataset_version_id; return b; })(), [ROW_A, ROW_B]],
-    ["a malformed dataset id", benchmark({ dataset_version_id: "nope" }), [ROW_A, ROW_B]],
-    ["an unknown dataset id", benchmark({ dataset_version_id: "cccccccc-3333-4333-8333-cccccccccccc" }), [ROW_A, ROW_B]],
-    ["another score version", benchmark({ score_version: "1.0.0" }), [ROW_A, ROW_B]],
+  for (const [label, bench, code] of [
+    ["an unknown dataset id", benchmark({ dataset_version_id: "cccccccc-3333-4333-8333-cccccccccccc" }), "dataset_missing"],
+    ["another score version", benchmark({ score_version: "1.0.0" }), "score_version_unsupported"],
   ] as const) {
-    it(`${label} → 409 recalculate, no fallback to the active dataset, no OpenAI call`, async () => {
-      const { res, body, seen } = await call(bench, [...datasets]);
-      assert.equal(res.status, 409);
-      assert.equal(body.code, "RECALCULATE_REQUIRED");
-      assert.equal(body.error, RECALCULATE_MESSAGE);
-      assert.ok(!seen.some((s) => /lifecycle=eq\.active/.test(s.url)), "must not fall back to the active dataset");
-      assert.ok(!seen.some((s) => s.url.startsWith("https://api.openai.com/")), "must not call OpenAI");
+    it(`${label} → refused, no fallback to the active dataset, no OpenAI call`, async () => {
+      const { prepared, state } = await call(bench);
+      assert.deepEqual(prepared, { ok: false, code });
+      assert.ok(!state.urls.some((u) => /lifecycle=eq\.active/.test(u)), "must not fall back to the active dataset");
+      assert.equal(state.openaiCalls, 0);
+    });
+  }
+
+  for (const [label, bench] of [
+    ["no dataset id", (() => { const b = benchmark(); delete (b as Record<string, unknown>).dataset_version_id; return b; })()],
+    ["a malformed dataset id", benchmark({ dataset_version_id: "nope" })],
+  ] as const) {
+    it(`${label} → cannot be frozen, so it can never be sold or generated`, () => {
+      const built = buildSnapshot(bench, validAnswers());
+      assert.ok(!built.ok && built.code === "RECALCULATE");
     });
   }
 });
