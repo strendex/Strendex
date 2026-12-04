@@ -1,0 +1,847 @@
+// The Performance Blueprint plan engine. Pure module — no I/O, no randomness,
+// no dates: the same paid snapshot always gives the same plan.
+//
+// It turns one paid order's frozen snapshot, plus the diagnosis and scenarios
+// prepareBlueprint already builds from it, into a complete eight-week plan.
+// Every number in the plan comes from here. It never scores anything: the
+// template is the diagnosis' own best fit, and the guardrails are the existing
+// planLimits / runningContext / retestPlanFor, applied as they are.
+
+import { retestPlanFor, runningContext } from "@/lib/athleteReview/coachingContext";
+import { planLimits, type PlanLimits } from "@/lib/athleteReview/planLimits";
+import { defaultDistanceUnit } from "@/lib/athleteReview/runVolume";
+import { RUN_DISTANCE_LABEL } from "@/lib/athleteReview/targets";
+import { BLOCK_WEEKS, PHASE_WEEKS, type AssessmentAnswers, type Scenario, type ScenarioId } from "@/lib/athleteReview/types";
+import type { RunDistance } from "@/lib/scoring/core";
+
+import {
+  PHASE_NAMES,
+  TEMPLATE_LABEL,
+  liftText,
+  phaseFocus,
+  runGlance,
+  runText,
+  runTitle,
+  same,
+  type Paces,
+  type RunSpec,
+} from "./copy";
+import {
+  LEG_LIFTS,
+  LIFT_LABEL,
+  WEIGHT_UNITS,
+  formatWeight,
+  lightWeight,
+  testLightWeight,
+  warmUpSets,
+  weekOneWeight,
+  workingWeight,
+} from "./loads";
+import {
+  FIVE_K_KM,
+  distanceKm,
+  equivalentSeconds,
+  fiveKEquivalentSeconds,
+  formatClock,
+  midSecPerKm,
+  paceRangeFromSecPerKm,
+  parseClock,
+  planDistance,
+  roundTo,
+  sumDistances,
+  zoneRange,
+} from "./paces";
+import {
+  DAY_NAMES,
+  LIFT_CODES,
+  RUN_CODES,
+  dayOrder,
+  liftSession,
+  sessionsForDays,
+  withRunLimit,
+  type SetSpec,
+  type StrengthFocus,
+} from "./schedule";
+import type {
+  GlanceRow,
+  GoalLift,
+  GoalRun,
+  LiftId,
+  LiftPart,
+  LiftSet,
+  LiftSlot,
+  PaceRange,
+  PlanDay,
+  PlanDistance,
+  PlanInput,
+  PlanWeek,
+  RunPart,
+  SlotCode,
+  TemplateId,
+  TrainingPlan,
+  WarmUp,
+} from "./types";
+
+export type { TrainingPlan, PlanInput } from "./types";
+
+// ---- Rules ----------------------------------------------------------------------
+
+/**
+ * Each weekly-running band as one number of kilometres. Bands with two ends use
+ * their midpoint; "under 10" uses 5 and "over 50" its stated 50 — no upper end
+ * is invented. MIN_WEEKLY_KM then lifts every template to at least 10 km.
+ */
+export const WEEKLY_RUN_MIDPOINT_KM: Record<AssessmentAnswers["weeklyRunVolume"], number> = {
+  none: 0,
+  u10: 5,
+  "10_20": 15,
+  "21_35": 28,
+  "36_50": 43,
+  "50p": 50,
+};
+
+export const RUN_SHARE: Record<TemplateId, number> = { strength_focus: 0.6, endurance_focus: 1, balanced: 0.8 };
+export const MIN_WEEKLY_KM = 10;
+export const STRENGTH_MAX_WEEKLY_KM = 40;
+export const LONG_RUN_SHARE = 0.35;
+export const EASY_RUN_SHARE = 0.3;
+export const LONG_RUN_MAX_MINUTES = 120;
+/** Week-on-week ceiling on running time and displayed distance (weeks 1–7). */
+export const MAX_WEEKLY_RISE = 0.1;
+/** Ceiling on weeks 2–7 against week 1. */
+export const MAX_TOTAL_RISE = 0.2;
+/**
+ * Used only to size running TIME when the athlete entered no run: a
+ * conversational pace of 7:00 /km. Never shown, and no distance is shown for
+ * such a plan.
+ */
+export const NOMINAL_EASY_SEC_PER_KM = 420;
+
+const TEMPO_WORK = [8, 8, 9, 9, 10, 10, 10] as const;
+const TEMPO_REPS = 2;
+const TEMPO_JOG = 3;
+const INTERVALS = [[5, 3], [5, 3], [6, 3], [6, 3], [6, 4], [6, 4], [6, 4]] as const;
+const INTERVAL_JOG = 2;
+const TEMPO_FINISH = [10, 10, 12, 12, 15, 15, 15] as const;
+const RUN_WALK = [[1, 1], [1, 1], [2, 1], [2, 1], [3, 1], [3, 1], [3, 1]] as const;
+const QUALITY_WARM = 10;
+const SHORT_WARM = 5;
+const TT_WARMS = [[15, 10], [10, 5]] as const;
+const EFFORT_LOOP_MINUTES = 20;
+const MIN_RUN_MINUTES = 20;
+const MIN_LONG_MINUTES = 30;
+const GENERAL_WARM_UP_MINUTES = 5;
+const RAMP_MINUTES_PER_LIFT = 3;
+
+const TEMPLATE_BY_SCENARIO: Record<ScenarioId, TemplateId> = {
+  strength_push: "strength_focus",
+  endurance_push: "endurance_focus",
+  balanced: "balanced",
+};
+
+const SHORT_TT_DISTANCES: readonly RunDistance[] = ["3mi", "5k", "10k"];
+
+const TARGET_EVENT_LABEL: Record<NonNullable<AssessmentAnswers["targetEvent"]>, string> = {
+  "5k": "5K",
+  "10k": "10K",
+  half: "Half marathon",
+  marathon: "Marathon",
+  hyrox: "Hyrox or similar",
+  general: "General endurance",
+};
+
+const round5 = (n: number) => roundTo(n, 5);
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+// ---- Run building ----------------------------------------------------------------
+
+type RunParams = { easy: number; long: number; q: number };
+
+type RunContext = {
+  template: TemplateId;
+  limits: PlanLimits;
+  runWalk: boolean;
+  hardRuns: boolean;
+  /** planLimits allows only one hard session: intervals give way to tempo. */
+  dropIntervals: boolean;
+  longCap: number;
+  combinedRunMinutes: number;
+  paces: Paces;
+};
+
+function tempoSpec(work: number, max: number): RunSpec {
+  for (const [warm, w] of [[QUALITY_WARM, work], ...Array.from({ length: work - 4 }, (_, i) => [SHORT_WARM, work - i])]) {
+    const minutes = round5(2 * warm + TEMPO_REPS * w + (TEMPO_REPS - 1) * TEMPO_JOG);
+    if (minutes <= max) return { kind: "tempo", minutes, warm, reps: TEMPO_REPS, work: w, jog: TEMPO_JOG, cool: warm };
+  }
+  return { kind: "tempo", minutes: 25, warm: SHORT_WARM, reps: TEMPO_REPS, work: 5, jog: TEMPO_JOG, cool: SHORT_WARM };
+}
+
+function intervalSpec(reps: number, work: number, max: number): RunSpec {
+  const tries: [number, number][] = [[QUALITY_WARM, reps]];
+  for (let r = reps; r >= 3; r--) tries.push([SHORT_WARM, r]);
+  for (const [warm, r] of tries) {
+    const minutes = round5(2 * warm + r * work + (r - 1) * INTERVAL_JOG);
+    if (minutes <= max) return { kind: "intervals", minutes, warm, reps: r, work, jog: INTERVAL_JOG, cool: warm };
+  }
+  return { kind: "intervals", minutes: 25, warm: SHORT_WARM, reps: 3, work: 3, jog: INTERVAL_JOG, cool: SHORT_WARM };
+}
+
+function runWalkSpec(minutes: number, q: number, long: boolean): RunSpec {
+  const [run, walk] = RUN_WALK[q - 1];
+  return { kind: "run_walk", minutes, run, walk, long };
+}
+
+/** The run a slot holds in weeks 1–7. */
+function runSpecFor(code: SlotCode, p: RunParams, ctx: RunContext): RunSpec {
+  const max = ctx.limits.maxMinutes;
+  const easy = Math.min(p.easy, max);
+  const long = Math.min(p.long, ctx.longCap);
+  if (code === "C") {
+    return ctx.runWalk ? runWalkSpec(ctx.combinedRunMinutes, p.q, false) : { kind: "easy", minutes: ctx.combinedRunMinutes };
+  }
+  if (ctx.runWalk) return runWalkSpec(code === "LR" || code === "LT" ? long : easy, p.q, code === "LR" || code === "LT");
+  switch (code) {
+    case "E":
+      return { kind: "easy", minutes: easy };
+    case "T":
+      return ctx.hardRuns ? tempoSpec(TEMPO_WORK[p.q - 1], max) : { kind: "easy_strides", minutes: easy };
+    case "I": {
+      if (!ctx.hardRuns || ctx.dropIntervals) return { kind: "easy", minutes: easy };
+      const [reps, work] = INTERVALS[p.q - 1];
+      return intervalSpec(reps, work, max);
+    }
+    case "LR":
+      return { kind: "long", minutes: long };
+    case "LT":
+      return ctx.hardRuns
+        ? { kind: "long_tempo_finish", minutes: long, finish: Math.min(TEMPO_FINISH[p.q - 1], long - MIN_RUN_MINUTES) }
+        : { kind: "long", minutes: long };
+    default:
+      throw new Error(`not a run slot: ${code}`);
+  }
+}
+
+const HARD_KINDS: readonly RunSpec["kind"][] = ["tempo", "intervals", "long_tempo_finish", "time_trial"];
+
+/** Kilometres a run covers at the middle of each zone's displayed range; null without paces. */
+function runKm(spec: RunSpec, paces: Paces, ttKm: number | null): number | null {
+  if (!paces || spec.kind === "run_walk" || (spec.kind === "effort_check" && spec.runWalk)) return null;
+  const easy = midSecPerKm(paces.easy);
+  const km = (minutes: number, secPerKm: number) => (minutes * 60) / secPerKm;
+  switch (spec.kind) {
+    case "tempo": {
+      const work = spec.reps * spec.work;
+      return km(spec.minutes - work, easy) + km(work, midSecPerKm(paces.tempo));
+    }
+    case "intervals": {
+      const work = spec.reps * spec.work;
+      return km(spec.minutes - work, easy) + km(work, midSecPerKm(paces.interval));
+    }
+    case "long_tempo_finish":
+      return km(spec.minutes - spec.finish, easy) + km(spec.finish, midSecPerKm(paces.tempo));
+    case "time_trial":
+      return km(spec.warm + spec.cool, easy) + (ttKm ?? 0);
+    default:
+      return km(spec.minutes, easy);
+  }
+}
+
+function runPart(spec: RunSpec, paces: Paces, ttKm: number | null): RunPart {
+  const km = runKm(spec, paces, ttKm);
+  const zones: RunPart["zones"] =
+    spec.kind === "tempo" || spec.kind === "long_tempo_finish"
+      ? ["easy", "tempo"]
+      : spec.kind === "intervals"
+        ? ["easy", "interval"]
+        : spec.kind === "time_trial"
+          ? ["easy", "test"]
+          : ["easy"];
+  return {
+    kind: spec.kind,
+    minutes: spec.minutes,
+    distance: km === null ? null : planDistance(km),
+    zones,
+    hard: HARD_KINDS.includes(spec.kind),
+  };
+}
+
+type RunTotals = { minutes: number; km: number | null; mi: number | null };
+
+function runTotals(order: SlotCode[], p: RunParams, ctx: RunContext): RunTotals {
+  let minutes = 0;
+  const distances: PlanDistance[] = [];
+  for (const code of order) {
+    if (!RUN_CODES.includes(code) && code !== "C") continue;
+    const part = runPart(runSpecFor(code, p, ctx), ctx.paces, null);
+    minutes += part.minutes;
+    if (part.distance) distances.push(part.distance);
+  }
+  const sum = sumDistances(distances);
+  return { minutes, km: sum?.km ?? null, mi: sum?.mi ?? null };
+}
+
+const within = (value: number | null, base: number | null, rise: number) =>
+  value === null || base === null || value <= base * (1 + rise) + 1e-9;
+
+/**
+ * Running for weeks 1–7. Week 1 comes from the weekly target; build steps in
+ * weeks 3 and 5 add time to the easy and long runs and step the quality
+ * sessions up. A step that would raise weekly running time or displayed
+ * distance (in km or mi) by more than 10%, or weeks past 20% over week 1, is
+ * trimmed: easy minutes first, then long minutes, then the quality step is
+ * held back.
+ */
+function runParamsByWeek(order: SlotCode[], first: RunParams, ctx: RunContext): RunParams[] {
+  const out: RunParams[] = [first, first];
+  const base = runTotals(order, first, ctx);
+  for (let week = 3; week <= 7; week++) {
+    const prev = out[week - 2];
+    if (week !== 3 && week !== 5) {
+      out.push(prev);
+      continue;
+    }
+    const endurance = ctx.template === "endurance_focus";
+    let cand: RunParams = {
+      easy: Math.min(prev.easy + 5, ctx.limits.maxMinutes),
+      long: Math.min(prev.long + 5, ctx.longCap),
+      q: week,
+    };
+    if (week === 5 && !endurance) cand = { ...cand, easy: prev.easy };
+    const before = runTotals(order, prev, ctx);
+    for (;;) {
+      const t = runTotals(order, cand, ctx);
+      const ok =
+        within(t.minutes, before.minutes, MAX_WEEKLY_RISE) &&
+        within(t.km, before.km, MAX_WEEKLY_RISE) &&
+        within(t.mi, before.mi, MAX_WEEKLY_RISE) &&
+        within(t.minutes, base.minutes, MAX_TOTAL_RISE) &&
+        within(t.km, base.km, MAX_TOTAL_RISE) &&
+        within(t.mi, base.mi, MAX_TOTAL_RISE);
+      if (ok) break;
+      if (cand.easy > prev.easy) cand = { ...cand, easy: cand.easy - 5 };
+      else if (cand.long > prev.long) cand = { ...cand, long: cand.long - 5 };
+      else {
+        cand = prev;
+        break;
+      }
+    }
+    out.push(cand);
+  }
+  return out;
+}
+
+// ---- Lift building ----------------------------------------------------------------
+
+type LiftContext = {
+  template: TemplateId;
+  unit: "kg" | "lb";
+  entered: Partial<Record<LiftId, number>>;
+  weekOne: Partial<Record<LiftId, number>>;
+};
+
+function weightFor(spec: SetSpec, week: number, ctx: LiftContext): number | null {
+  const w1 = ctx.weekOne[spec.lift];
+  if (w1 === undefined) return null;
+  const progression = ctx.template === "endurance_focus" ? "maintenance" : "build";
+  const working = workingWeight(w1, week, progression, ctx.unit);
+  switch (spec.load) {
+    case "working": return working;
+    case "light": return lightWeight(working, ctx.unit);
+    case "test": return w1;
+    case "test_light": return testLightWeight(w1, ctx.unit);
+  }
+}
+
+function liftMinutes(sets: SetSpec[]): number {
+  const lifts = new Set(sets.map((s) => s.lift));
+  const work = sets.reduce((a, s) => a + s.sets * (s.load === "light" || s.load === "test_light" ? 2 : 3), 0);
+  return GENERAL_WARM_UP_MINUTES + lifts.size * RAMP_MINUTES_PER_LIFT + work;
+}
+
+/**
+ * Trims a lift session until it fits `budget` minutes: light sets go first,
+ * then main sets drop to two, then the priority lift to three sets, then the
+ * last lift. At least one lift always stays.
+ */
+function fitLiftSession(sets: SetSpec[], budget: number): SetSpec[] {
+  let out = sets.map((s) => ({ ...s }));
+  const fits = () => round5(liftMinutes(out)) <= budget;
+  while (!fits()) {
+    const lightIdx = findLastIndex(out, (s) => (s.load === "light" || s.load === "test_light") && s.role !== "priority");
+    if (lightIdx >= 0 && out.length > 1) { out.splice(lightIdx, 1); continue; }
+    const mainIdx = findLastIndex(out, (s) => (s.role === "main" || s.role === "maintenance") && s.sets > 2);
+    if (mainIdx >= 0) { out[mainIdx] = { ...out[mainIdx], sets: 2 }; continue; }
+    const prioIdx = findLastIndex(out, (s) => s.role === "priority" && s.sets > 3);
+    if (prioIdx >= 0) { out[prioIdx] = { ...out[prioIdx], sets: 3 }; continue; }
+    const lifts = [...new Set(out.map((s) => s.lift))];
+    if (lifts.length <= 1) break;
+    const last = lifts[lifts.length - 1];
+    out = out.filter((s) => s.lift !== last);
+  }
+  return out;
+}
+
+function findLastIndex<T>(xs: T[], pred: (x: T) => boolean): number {
+  for (let i = xs.length - 1; i >= 0; i--) if (pred(xs[i])) return i;
+  return -1;
+}
+
+function liftPart(slot: LiftSlot, specs: SetSpec[], week: number, ctx: LiftContext, budget: number): LiftPart {
+  const fitted = fitLiftSession(specs, budget);
+  const sets: LiftSet[] = fitted.map((s) => ({ ...s, weight: weightFor(s, week, ctx) }));
+  const heavy = sets.some((s) => LEG_LIFTS.includes(s.lift) && (s.load === "working" || s.load === "test"));
+  return { slot, legs: heavy ? "heavy" : "light", sets, minutes: Math.max(10, round5(liftMinutes(fitted))) };
+}
+
+// ---- The plan ----------------------------------------------------------------------
+
+function strengthFocusFor(template: TemplateId, answers: AssessmentAnswers, scenarios: Scenario[]): StrengthFocus | null {
+  if (template !== "strength_focus") return null;
+  if (answers.priorityLift === "overall") return "overall";
+  // The lift computeScenarios already focused on: the athlete's priority lift
+  // when they entered it, otherwise its weakest-lift choice. All at the same
+  // percentage means "overall".
+  const push = scenarios.find((s) => s.id === "strength_push" && s.projected !== null);
+  if (!push) return answers.priorityLift ?? "overall";
+  const pct: Record<LiftId, number> = {
+    bench: push.changes.benchPct,
+    squat: push.changes.squatPct,
+    deadlift: push.changes.deadliftPct,
+  };
+  const top = Math.max(pct.bench, pct.squat, pct.deadlift);
+  const leaders = (Object.keys(pct) as LiftId[]).filter((l) => pct[l] === top && top > 0);
+  return leaders.length === 1 ? leaders[0] : "overall";
+}
+
+type RunTest =
+  | { kind: "time_trial"; distance: RunDistance; distanceLabel: string; standInFor: string | null; spec: RunSpec; seconds: number }
+  | { kind: "effort_check" };
+
+function decideRunTest(
+  retestRun: "time_trial" | "effort_check",
+  run: { distance: RunDistance; seconds: number } | null,
+  oneDay: boolean,
+  hardRuns: boolean,
+  maxMinutes: number,
+): RunTest {
+  if (oneDay || retestRun !== "time_trial" || !run || !hardRuns) return { kind: "effort_check" };
+  const own = SHORT_TT_DISTANCES.includes(run.distance);
+  const candidates: RunDistance[] = own ? (run.distance === "10k" ? ["10k", "5k"] : [run.distance]) : ["5k"];
+  for (const distance of candidates) {
+    const seconds = equivalentSeconds(run, distance);
+    for (const [warm, cool] of TT_WARMS) {
+      const minutes = Math.ceil((warm + cool + seconds / 60) / 5) * 5;
+      if (minutes <= maxMinutes) {
+        const distanceLabel = RUN_DISTANCE_LABEL[distance];
+        const standInFor = distance === run.distance ? null : RUN_DISTANCE_LABEL[run.distance];
+        return {
+          kind: "time_trial",
+          distance,
+          distanceLabel,
+          standInFor,
+          seconds,
+          spec: { kind: "time_trial", minutes, warm, cool, distanceLabel, standInFor },
+        };
+      }
+    }
+  }
+  return { kind: "effort_check" };
+}
+
+function goalBlock(input: PlanInput): TrainingPlan["goal"] {
+  const { diagnosis } = input;
+  const answers = input.snapshot.answers;
+  const scenario = diagnosis.bestFit?.targets ?? null;
+  const lifts: GoalLift[] = diagnosis.benchmark.lifts.map((l) => {
+    const athlete =
+      answers.targetLiftValue !== undefined && answers.priorityLift === l.lift ? answers.targetLiftValue : null;
+    const fromScenario = scenario?.lifts.find((t) => t.lift === l.lift)?.target ?? null;
+    return {
+      lift: l.lift,
+      label: l.label,
+      current: l.value,
+      target: athlete ?? fromScenario,
+      source: athlete !== null ? "athlete" : fromScenario !== null ? "scenario" : null,
+    };
+  });
+  const benchRun = diagnosis.benchmark.run;
+  let run: GoalRun | null = null;
+  if (benchRun) {
+    let target: GoalRun["target"] = null;
+    if (answers.targetTime) {
+      target = {
+        label: answers.targetEvent ? TARGET_EVENT_LABEL[answers.targetEvent] : benchRun.label,
+        time: answers.targetTime,
+        source: "athlete",
+      };
+    } else if (scenario?.run?.target) {
+      target = { label: scenario.run.label, time: scenario.run.target, source: "scenario" };
+    }
+    run = { benchmark: { label: benchRun.label, time: benchRun.time }, target };
+  }
+  return { lifts, run };
+}
+
+/** The pace the time trial starts around, and the target pace when one exists at that distance. */
+function testPace(input: PlanInput, test: RunTest): PaceRange | null {
+  if (test.kind !== "time_trial" || test.standInFor !== null) return null;
+  const km = distanceKm(test.distance);
+  const current = test.seconds / km;
+  const answers = input.snapshot.answers;
+  let targetSeconds: number | null = null;
+  if (answers.targetTime && answers.targetEvent === test.distance) targetSeconds = parseClock(answers.targetTime);
+  const scenarioRun = input.diagnosis.bestFit?.targets.run;
+  if (targetSeconds === null && scenarioRun?.target && scenarioRun.distance === test.distance) {
+    targetSeconds = parseClock(scenarioRun.target);
+  }
+  const target = targetSeconds !== null && targetSeconds < test.seconds ? targetSeconds / km : current;
+  return paceRangeFromSecPerKm(target, current);
+}
+
+export function buildTrainingPlan(input: PlanInput): TrainingPlan {
+  const { snapshot, diagnosis, scenarios } = input;
+  const { benchmark, answers } = snapshot;
+  const limits = planLimits(answers);
+  const running = runningContext(answers, limits, benchmark.run);
+  const retest = retestPlanFor(answers, limits, diagnosis.benchmark);
+
+  // Template: the diagnosis' own best fit. No best fit: ENDURANCE FOCUS.
+  const templateFallback = diagnosis.bestFit === null;
+  const template: TemplateId = diagnosis.bestFit ? TEMPLATE_BY_SCENARIO[diagnosis.bestFit.id] : "endurance_focus";
+  const focus = strengthFocusFor(template, answers, scenarios);
+
+  // Weights, natively in the athlete's unit.
+  const unit = benchmark.unitSystem;
+  const { step, bar } = WEIGHT_UNITS[unit];
+  const entered: Partial<Record<LiftId, number>> = {};
+  const weekOne: Partial<Record<LiftId, number>> = {};
+  for (const l of diagnosis.benchmark.lifts) {
+    entered[l.lift] = l.value;
+    weekOne[l.lift] = weekOneWeight(l.value, unit);
+  }
+  const liftCtx: LiftContext = { template, unit, entered, weekOne };
+
+  // Schedule.
+  const days = clamp(Math.round(answers.daysAvailable), 1, 7);
+  const layoutDays = Math.min(days, limits.maxSessions);
+  const cappedByLimits = sessionsForDays(layoutDays) < sessionsForDays(days);
+  const order = withRunLimit(dayOrder(template, layoutDays, diagnosis.trailingSide), limits);
+  const oneDay = order.includes("C");
+  const minimumDaysNote = days <= 2;
+
+  // Running context.
+  const runWalk = running.startingPoint === "run_walk";
+  const hardRuns = limits.allowHardRuns && !runWalk;
+  const run = benchmark.run;
+  let paces: Paces = null;
+  let pacesOut: TrainingPlan["paces"] = null;
+  const test = decideRunTest(retest.run, run, oneDay, hardRuns, limits.maxMinutes);
+  if (run) {
+    const fiveK = fiveKEquivalentSeconds(run);
+    const base = fiveK / FIVE_K_KM;
+    const testRange = testPace(input, test);
+    paces = { easy: zoneRange(base, "easy"), tempo: zoneRange(base, "tempo"), interval: zoneRange(base, "interval"), test: testRange };
+    pacesOut = {
+      basis: {
+        distanceLabel: RUN_DISTANCE_LABEL[run.distance],
+        time: formatClock(run.seconds),
+        fiveKEquivalentSeconds: Math.round(fiveK * 10) / 10,
+        basePaceSecPerKm: Math.round(base * 10) / 10,
+      },
+      ...paces,
+    };
+  }
+
+  const hardRunSlots = order.filter((c) => c === "T" || c === "I" || c === "LT").length;
+  const runCtx: RunContext = {
+    template,
+    limits,
+    runWalk,
+    hardRuns,
+    dropIntervals: limits.maxHardSessions <= 1 && hardRunSlots > 1,
+    longCap: Math.min(LONG_RUN_MAX_MINUTES, limits.maxLongRunMinutes),
+    combinedRunMinutes: limits.maxMinutes >= 45 ? 15 : 10,
+    paces,
+  };
+
+  // Week-1 running from the weekly target.
+  const easyMid = paces ? midSecPerKm(paces.easy) : NOMINAL_EASY_SEC_PER_KM;
+  const targetKm = clamp(
+    WEEKLY_RUN_MIDPOINT_KM[answers.weeklyRunVolume] * RUN_SHARE[template],
+    MIN_WEEKLY_KM,
+    template === "strength_focus" ? STRENGTH_MAX_WEEKLY_KM : Infinity,
+  );
+  const weeklyMinutes = (targetKm * easyMid) / 60;
+  const easy1 = clamp(round5(EASY_RUN_SHARE * weeklyMinutes), MIN_RUN_MINUTES, limits.maxMinutes);
+  const long1 = Math.min(runCtx.longCap, Math.max(round5(LONG_RUN_SHARE * weeklyMinutes), easy1, MIN_LONG_MINUTES));
+  const params = runParamsByWeek(order, { easy: easy1, long: long1, q: 1 }, runCtx);
+
+  // Where the week-8 run test goes: the first quality slot at least two days
+  // after the lift test, else the long run, else the first run after it.
+  const firstLift = order.findIndex((c) => LIFT_CODES.includes(c));
+  const testSlot = pickTestSlot(order, firstLift);
+  // The effort check needs a week-1 baseline: the first easy-type run of week 1.
+  const baselineSlot = test.kind === "effort_check" ? pickBaselineSlot(order, params[0], runCtx, testSlot) : -1;
+
+  const ttKm = test.kind === "time_trial" ? distanceKm(test.distance) : null;
+  const threeLiftDays = order.filter((c) => LIFT_CODES.includes(c)).length >= 3;
+  const liftDaysPerWeek = order.filter((c) => LIFT_CODES.includes(c)).length;
+  const textCtx = { template, unit, liftTest: retest.lifts };
+
+  const planLifts = liftOrder(template, focus);
+  const weeks: PlanWeek[] = [];
+  const specGrid: (RunSpec | null)[][] = [];
+  for (let week = 1; week <= BLOCK_WEEKS; week++) {
+    const specRow: (RunSpec | null)[] = [];
+    const p = params[Math.min(week, 7) - 1];
+    let liftIndex = 0;
+    const dayList: PlanDay[] = order.map((code, i) => {
+      const day = DAY_NAMES[i];
+      specRow[i] = null;
+      if (code === "-") return restDay(day);
+
+      // Lifting.
+      let lift: LiftPart | null = null;
+      if (LIFT_CODES.includes(code)) {
+        const k = liftIndex++;
+        const budget = code === "C" ? limits.maxMinutes - runCtx.combinedRunMinutes : limits.maxMinutes;
+        const slot = slotFor(template, code, k);
+        const rotation = threeLiftDays ? -1 : (week - 1) * liftDaysPerWeek + k;
+        const weekSpecs = liftSession(template, slot, focus, rotation);
+        if (week < BLOCK_WEEKS) {
+          lift = liftPart(slot, weekSpecs, week, liftCtx, budget);
+        } else if (i === firstLift) {
+          lift = liftPart("test", testSpecs(planLifts), week, liftCtx, budget);
+        } else {
+          lift = liftPart("light", lightSpecs(weekSpecs), week, liftCtx, budget);
+        }
+      }
+
+      // Running.
+      let spec: RunSpec | null = null;
+      if (RUN_CODES.includes(code) || code === "C") {
+        if (week < BLOCK_WEEKS) spec = runSpecFor(code, p, runCtx);
+        else spec = weekEightRun(code, i, testSlot, test, params[6], runCtx);
+      }
+      specRow[i] = spec;
+      const runOut = spec ? runPart(spec, paces, spec.kind === "time_trial" ? ttKm : null) : null;
+      const baseline = week === 1 && i === baselineSlot ? (code === "C" ? runCtx.combinedRunMinutes : EFFORT_LOOP_MINUTES) : null;
+
+      if (lift && spec && runOut) {
+        const lt = liftText(lift.slot, lift.sets, textCtx);
+        const rt = runText(spec, paces, runOut.distance, baseline);
+        return {
+          day,
+          kind: "combined",
+          title: `${lift.slot === "test" ? "Lift test" : "Full-body lift"} + ${rt.title.toLowerCase()}`,
+          durationMinutes: lift.minutes + runOut.minutes,
+          line: { km: `${lt.line} Then: ${rt.line.km}`, mi: `${lt.line} Then: ${rt.line.mi}` },
+          items: [...lt.items, ...rt.items],
+          howTo: [...lt.howTo.map(same), same(`Then the run: ${runOut.minutes} minutes.`), ...rt.howTo],
+          lift,
+          run: runOut,
+        };
+      }
+      if (lift) {
+        const lt = liftText(lift.slot, lift.sets, textCtx);
+        return { day, kind: "lift", title: lt.title, durationMinutes: lift.minutes, line: same(lt.line), items: lt.items, howTo: lt.howTo.map(same), lift, run: null };
+      }
+      const rt = runText(spec!, paces, runOut!.distance, baseline);
+      return { day, kind: "run", title: rt.title, durationMinutes: runOut!.minutes, line: rt.line, items: rt.items, howTo: rt.howTo, lift: null, run: runOut };
+    });
+
+    specGrid.push(specRow);
+    const phaseIndex = week <= 2 ? 0 : week <= 6 ? 1 : 2;
+    weeks.push({
+      week,
+      phase: { name: PHASE_NAMES[phaseIndex], range: PHASE_WEEKS[phaseIndex], focus: phaseFocus(template, phaseIndex) },
+      totals: weekTotals(dayList, order),
+      days: dayList,
+    });
+  }
+
+  const sessions = order.filter((c) => c !== "-").length;
+  const missingLifts = planLifts.filter((l) => entered[l] === undefined);
+
+  return {
+    version: 1,
+    units: { weight: unit, runDefault: defaultDistanceUnit(unit), step, bar },
+    template: {
+      id: template,
+      label: TEMPLATE_LABEL[template],
+      scenarioId: diagnosis.bestFit?.id ?? null,
+      selectedFor: diagnosis.bestFit?.selectedFor ?? null,
+      priorityLift: answers.priorityLift ?? null,
+    },
+    schedule: {
+      daysAvailable: days,
+      sessionsPerWeek: sessions,
+      liftSessions: order.filter((c) => LIFT_CODES.includes(c)).length,
+      runSessions: order.filter((c) => RUN_CODES.includes(c) || c === "C").length,
+      restDays: 7 - sessions,
+      order,
+    },
+    goal: goalBlock(input),
+    paces: pacesOut,
+    weeks,
+    atAGlance: glance(weeks, specGrid, order, planLifts, liftCtx),
+    warmUps: warmUpsFor(weeks, planLifts, unit),
+    flags: {
+      templateFallback,
+      minimumDaysNote,
+      cappedByLimits,
+      missingLifts,
+      noRun: run === null,
+      runWalk,
+      hardRunsAllowed: hardRuns,
+      runTest: test.kind === "time_trial" ? { kind: "time_trial", distanceLabel: test.distanceLabel } : { kind: "effort_check" },
+      liftTest: retest.lifts,
+    },
+  };
+}
+
+// ---- Helpers ----------------------------------------------------------------------
+
+function restDay(day: PlanDay["day"]): PlanDay {
+  return {
+    day,
+    kind: "rest",
+    title: "Rest",
+    durationMinutes: null,
+    line: same("Rest day. A walk or some light mobility is fine."),
+    items: [],
+    howTo: [],
+    lift: null,
+    run: null,
+  };
+}
+
+function slotFor(template: TemplateId, code: SlotCode, k: number): "A" | "B" | "C" | "H" | "L" | "F" {
+  if (code === "F" || code === "C") return "F";
+  if (template === "endurance_focus") return code === "L" ? "L" : "H";
+  if (code === "L") return "C";
+  return k === 0 ? "A" : "B";
+}
+
+/** The plan's lifts, priority first. */
+function liftOrder(template: TemplateId, focus: StrengthFocus | null): LiftId[] {
+  const all: LiftId[] = ["bench", "squat", "deadlift"];
+  if (template === "strength_focus" && focus && focus !== "overall") return [focus, ...all.filter((l) => l !== focus)];
+  return all;
+}
+
+/** Week-8 test day: one test set per lift at the week-1 weight, then 2 × 5 at 90%. */
+function testSpecs(lifts: LiftId[]): SetSpec[] {
+  return lifts.flatMap((lift) => [
+    { lift, sets: 1, reps: "max", load: "test" as const, role: "test" as const },
+    { lift, sets: 2, reps: "5", load: "test_light" as const, role: "test_light" as const },
+  ]);
+}
+
+/** Week-8 lift days after the test: the slot's lifts, 2 × 5 at 90% of week 1. */
+function lightSpecs(specs: SetSpec[]): SetSpec[] {
+  const lifts = [...new Set(specs.map((s) => s.lift))];
+  return lifts.map((lift) => ({ lift, sets: 2, reps: "5", load: "test_light" as const, role: "test_light" as const }));
+}
+
+function pickTestSlot(order: SlotCode[], firstLift: number): number {
+  const after = (min: number, codes: readonly SlotCode[]) =>
+    order.findIndex((c, i) => i >= min && codes.includes(c));
+  const start = firstLift < 0 ? 0 : firstLift + 2;
+  for (const codes of [["T", "I", "LT"], ["LR"], RUN_CODES] as const) {
+    const i = after(start, codes);
+    if (i >= 0) return i;
+  }
+  const any = order.findIndex((c, i) => i > firstLift && RUN_CODES.includes(c));
+  if (any >= 0) return any;
+  return order.indexOf("C") >= 0 ? order.indexOf("C") : order.findIndex((c) => RUN_CODES.includes(c));
+}
+
+function pickBaselineSlot(order: SlotCode[], p: RunParams, ctx: RunContext, testSlot: number): number {
+  const easyKinds: readonly RunSpec["kind"][] = ["easy", "easy_strides", "long", "run_walk"];
+  const i = order.findIndex((c) => (RUN_CODES.includes(c) || c === "C") && easyKinds.includes(runSpecFor(c, p, ctx).kind));
+  return i >= 0 ? i : testSlot;
+}
+
+/** Week 8: the run test in its slot; every other run shorter and easy. */
+function weekEightRun(code: SlotCode, i: number, testSlot: number, test: RunTest, p7: RunParams, ctx: RunContext): RunSpec {
+  const runWalkPattern = RUN_WALK[0];
+  if (i === testSlot) {
+    if (test.kind === "time_trial") return test.spec;
+    const loop = code === "C" ? ctx.combinedRunMinutes : EFFORT_LOOP_MINUTES;
+    const minutes = code === "C" ? loop : Math.min(ctx.limits.maxMinutes, loop + 10);
+    return {
+      kind: "effort_check",
+      minutes,
+      loop,
+      runWalk: ctx.runWalk ? { run: runWalkPattern[0], walk: runWalkPattern[1] } : null,
+    };
+  }
+  const longSlot = code === "LR" || code === "LT";
+  const minutes = Math.min(
+    ctx.limits.maxMinutes,
+    Math.max(MIN_RUN_MINUTES, round5(longSlot ? Math.min(p7.long, ctx.longCap) * 0.6 : Math.min(p7.easy, ctx.limits.maxMinutes) * (2 / 3))),
+  );
+  if (code === "C") return ctx.runWalk ? runWalkSpec(ctx.combinedRunMinutes, 7, false) : { kind: "easy", minutes: ctx.combinedRunMinutes };
+  return ctx.runWalk ? runWalkSpec(minutes, 7, false) : { kind: "easy", minutes };
+}
+
+function weekTotals(days: PlanDay[], order: SlotCode[]): PlanWeek["totals"] {
+  const liftMinutes = days.reduce((a, d) => a + (d.lift?.minutes ?? 0), 0);
+  const runMinutes = days.reduce((a, d) => a + (d.run?.minutes ?? 0), 0);
+  const distances = days.flatMap((d) => (d.run?.distance ? [d.run.distance] : []));
+  const longIdx = order.findIndex((c) => c === "LR" || c === "LT");
+  return {
+    liftMinutes,
+    runMinutes,
+    runDistance: sumDistances(distances),
+    longRunMinutes: longIdx >= 0 ? days[longIdx].run?.minutes ?? null : null,
+    totalMinutes: liftMinutes + runMinutes,
+  };
+}
+
+function glance(
+  weeks: PlanWeek[],
+  specs: (RunSpec | null)[][],
+  order: SlotCode[],
+  lifts: LiftId[],
+  ctx: LiftContext,
+): TrainingPlan["atAGlance"] {
+  const rows: GlanceRow[] = [];
+  const progression = ctx.template === "endurance_focus" ? "maintenance" : "build";
+  const used = new Set(weeks.flatMap((w) => w.days.flatMap((d) => d.lift?.sets.map((s) => s.lift) ?? [])));
+  for (const lift of lifts) {
+    if (!used.has(lift)) continue;
+    const w1 = ctx.weekOne[lift];
+    const cells = weeks.map((w) => {
+      if (w1 === undefined) return same(w.week < BLOCK_WEEKS ? "By feel" : "Test");
+      if (w.week === BLOCK_WEEKS) return same(`Test · ${formatWeight(w1, ctx.unit)}`);
+      return same(formatWeight(workingWeight(w1, w.week, progression, ctx.unit), ctx.unit));
+    });
+    rows.push({ key: lift, label: LIFT_LABEL[lift], kind: "lift", cells });
+  }
+  order.forEach((code, i) => {
+    const first = specs[0][i];
+    if (!first) return;
+    const label = code === "C" ? "Short run" : runTitle(first);
+    const cells = specs.map((row) => {
+      const spec = row[i];
+      return same(spec ? runGlance(spec) : "—");
+    });
+    rows.push({ key: `run_${DAY_NAMES[i].toLowerCase()}`, label: `${label} (${DAY_NAMES[i]})`, kind: "run", cells });
+  });
+  return { columns: weeks.map((w) => `Week ${w.week}`), rows };
+}
+
+function warmUpsFor(weeks: PlanWeek[], lifts: LiftId[], unit: "kg" | "lb"): WarmUp[] {
+  return lifts.flatMap((lift) => {
+    const weights = [
+      ...new Set(
+        weeks.flatMap((w) => w.days.flatMap((d) => d.lift?.sets.filter((s) => s.lift === lift && s.weight !== null).map((s) => s.weight!) ?? [])),
+      ),
+    ].sort((a, b) => a - b);
+    if (weights.length === 0) return [];
+    return [{ lift, byWeight: weights.map((weight) => ({ weight, sets: warmUpSets(weight, unit) })) }];
+  });
+}
