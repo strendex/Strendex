@@ -21,6 +21,12 @@ const STRENGTH_6: Order = ["H", "E", "T", "H", "-", "L", "LR"];
 const STRENGTH_5: Order = ["H", "-", "T", "H", "-", "L", "LR"];
 const ENDURANCE_6: Order = ["H", "E", "I", "L", "T", "-", "LR"];
 const ENDURANCE_5: Order = ["H", "E", "-", "L", "T", "-", "LR"];
+/**
+ * BALANCED with five days when endurance trails: two lifts and three runs. Both
+ * lift days can be heavy (each is followed by an easy run or rest), so every
+ * main lift gets a working-weight day: A (squat) and B (deadlift).
+ */
+const BALANCED_5_ENDURANCE: Order = ["H", "E", "T", "H", "-", "-", "LR"];
 const ALL_4: Order = ["H", "-", "T", "H", "-", "-", "LR"];
 const STRENGTH_3: Order = ["H", "-", "H", "-", "-", "LT", "-"];
 const ENDURANCE_3: Order = ["F", "-", "T", "-", "-", "LR", "-"];
@@ -46,7 +52,7 @@ export function dayOrder(
   if (d === 4) return [...ALL_4];
   if (template === "endurance_focus") return [...(d >= 6 ? ENDURANCE_6 : d === 5 ? ENDURANCE_5 : ENDURANCE_3)];
   if (d === 3) return [...STRENGTH_3];
-  if (d === 5 && template === "balanced" && trailingSide === "endurance") return [...ENDURANCE_5];
+  if (d === 5 && template === "balanced" && trailingSide === "endurance") return [...BALANCED_5_ENDURANCE];
   return [...(d >= 6 ? STRENGTH_6 : STRENGTH_5)];
 }
 

@@ -129,9 +129,9 @@ const both = (t: UnitText) => (t.km === t.mi ? t.km : `${t.km} — ${t.mi}`);
 
 function day(d: PlanDay): string[] {
   if (d.kind === "rest") return [`- **${d.day} · Rest**`];
-  const out = [`- **${d.day} · ${d.title}** (${d.durationMinutes} min)`, `  - ${both(d.line)}`];
+  const out = [`- **${d.day} · ${d.title}** (${d.durationMinutes} min) — _${both(d.line)}_`];
   for (const it of d.items) out.push(`  - ${it.name}: ${both(it.spec)}`);
-  if (d.howTo.length > 0) out.push(`  - How to: ${d.howTo.map(both).join(" ")}`);
+  d.howTo.forEach((h, i) => out.push(`    ${i + 1}. ${both(h)}`));
   return out;
 }
 
@@ -149,12 +149,12 @@ function render(id: string, title: string, plan: TrainingPlan): string {
     `- **Schedule:** ${plan.schedule.daysAvailable} days available → ${plan.schedule.sessionsPerWeek} sessions (${plan.schedule.liftSessions} lift, ${plan.schedule.runSessions} run), ${plan.schedule.restDays} rest`,
   );
   lines.push(
-    `- **Flags:** templateFallback ${f.templateFallback} · minimumDaysNote ${f.minimumDaysNote} · cappedByLimits ${f.cappedByLimits} · runWalk ${f.runWalk} · hardRunsAllowed ${f.hardRunsAllowed} · runTest ${f.runTest.kind === "time_trial" ? `time trial (${f.runTest.distanceLabel})` : "effort check"} · liftTest ${f.liftTest}${f.missingLifts.length ? ` · missing lifts ${f.missingLifts.join(", ")}` : ""}${f.noRun ? " · no run" : ""}`,
+    `- **Flags:** templateFallback ${f.templateFallback} · minimumDaysNote ${f.minimumDaysNote} · cappedByLimits ${f.cappedByLimits} · volumeCapped ${f.volumeCapped} · runWalk ${f.runWalk} · hardRunsAllowed ${f.hardRunsAllowed} · runTest ${f.runTest.kind === "time_trial" ? `time trial (${f.runTest.distanceLabel})` : "effort check"} · liftTest ${f.liftTest}${f.missingLifts.length ? ` · missing lifts ${f.missingLifts.join(", ")}` : ""}${f.noRun ? " · no run" : ""}`,
   );
   if (plan.paces) {
     const p = plan.paces;
     lines.push(
-      `- **Paces** (from ${p.basis.distanceLabel} ${p.basis.time}; 5K equivalent ${p.basis.fiveKEquivalentSeconds} s): easy ${both(p.easy.display)} · tempo ${both(p.tempo.display)} · intervals ${both(p.interval.display)} · test ${p.test ? both(p.test.display) : "—"}`,
+      `- **Paces** (from ${p.basis.distanceLabel} ${p.basis.time}; 5K equivalent ${p.basis.fiveKEquivalentSeconds} s): easy ${both(p.easy.display)} · tempo ${both(p.tempo.display)} · intervals ${both(p.interval.display)} · test ${p.test ? both(p.test.display) : "—"} · used: ${p.used.join(", ") || "none"}`,
     );
   }
   const goalLifts = plan.goal.lifts
@@ -164,6 +164,8 @@ function render(id: string, title: string, plan: TrainingPlan): string {
     ? `${plan.goal.run.benchmark.label} ${plan.goal.run.benchmark.time} → ${plan.goal.run.target ? `${plan.goal.run.target.label} ${plan.goal.run.target.time} (${plan.goal.run.target.source})` : "hold"}`
     : "no run";
   lines.push(`- **Goal:** ${goalLifts || "no lifts"}; run: ${goalRun}`);
+  lines.push(`- **Guidance — paces:** ${plan.guidance.paces}`);
+  lines.push(`- **Guidance — lifting:** ${plan.guidance.lifting.join(" ")}`);
   lines.push(`- **Day order:** ${plan.schedule.order.map((c, i) => `${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} ${c}`).join(" · ")}`, "");
 
   lines.push("### Weekly totals", "", "| Week | Phase | Lift min | Run min | Run distance | Long run | Total min |", "|---|---|---|---|---|---|---|");

@@ -143,7 +143,10 @@ export type GoalLift = {
   label: string;
   /** As entered, in the athlete's unit. */
   current: number;
+  /** Rounded to the athlete's step (2.5 kg / 5 lb), nearest. */
   target: number | null;
+  /** The target before rounding to the step, as the athlete typed it or the diagnosis gave it. */
+  targetRaw: number | null;
   /** "athlete": their own targetLiftValue. "scenario": the diagnosis' best-fit target. */
   source: "athlete" | "scenario" | null;
 };
@@ -196,7 +199,16 @@ export type TrainingPlan = {
     interval: PaceRange;
     /** The week-8 time trial; null for an effort check or a 5K trial standing in for a longer benchmark. */
     test: PaceRange | null;
+    /** Only the paces that appear in this athlete's sessions. */
+    used: PaceZone[];
   } | null;
+  /** General advice, written once instead of in every session. */
+  guidance: {
+    /** "Paces are a guide / go by effort." */
+    paces: string;
+    /** Warm-up, reps in reserve, rest times and double progression. */
+    lifting: string[];
+  };
   weeks: PlanWeek[];
   atAGlance: { columns: string[]; rows: GlanceRow[] };
   warmUps: WarmUp[];
@@ -207,6 +219,13 @@ export type TrainingPlan = {
     minimumDaysNote: boolean;
     /** planLimits allowed fewer sessions than the days available. */
     cappedByLimits: boolean;
+    /**
+     * Session-length caps (the athlete's session duration, the 120-minute long
+     * run, or the easy-run rule) stopped the weekly running target from
+     * fitting, so the plan runs less than the target rather than inflating
+     * easy runs.
+     */
+    volumeCapped: boolean;
     missingLifts: LiftId[];
     noRun: boolean;
     runWalk: boolean;

@@ -232,9 +232,11 @@ describe("running", () => {
       if (d.run?.distance) {
         assert.equal((d.run.distance.mi * 2) % 1, 0);
         assert.equal((d.run.distance.km * 2) % 1, 0);
-        assert.match(d.line.km, /km/);
-        assert.match(d.line.mi, /mi/);
-        assert.doesNotMatch(d.line.mi, /\/km|≈[\d.]+ km/);
+        const km = d.items.map((it) => it.spec.km).join(" ");
+        const mi = d.items.map((it) => it.spec.mi).join(" ");
+        assert.match(km, /km/);
+        assert.match(mi, /mi/);
+        assert.doesNotMatch(mi, /\/km|≈[\d.]+ km/);
       }
     }
   });
@@ -352,7 +354,7 @@ describe("schedule", () => {
   it("follows the trailing side for BALANCED with five days", () => {
     const trailing = plan(withAnswers(BALANCED, { daysAvailable: 5 }));
     assert.equal(trailing.template.id, "balanced");
-    assert.deepEqual(trailing.schedule.order, ["H", "E", "-", "L", "T", "-", "LR"]);
+    assert.deepEqual(trailing.schedule.order, ["H", "E", "T", "H", "-", "-", "LR"]);
     const even = plan(withAnswers({ ...BALANCED, run: { distance: "5k", time: "25:00" } }, { daysAvailable: 5 }));
     assert.equal(even.template.id, "balanced");
     assert.deepEqual(even.schedule.order, ["H", "-", "T", "H", "-", "L", "LR"]);
@@ -432,11 +434,13 @@ describe("template and goal", () => {
 
   it("uses the athlete's own lift target, otherwise the diagnosis' targets", () => {
     const own = plan(withAnswers(REFERENCE_ATHLETE, { targetLiftValue: 110 }));
-    assert.deepEqual(own.goal.lifts[0], { lift: "bench", label: "Bench", current: 100, target: 110, source: "athlete" });
+    assert.deepEqual(own.goal.lifts[0], {
+      lift: "bench", label: "Bench", current: 100, target: 110, targetRaw: 110, source: "athlete",
+    });
     const input = athleteInput(REFERENCE_ATHLETE);
     const p = buildTrainingPlan(input);
     for (const l of p.goal.lifts) {
-      assert.equal(l.target, input.diagnosis.bestFit!.targets.lifts.find((t) => t.lift === l.lift)!.target);
+      assert.equal(l.targetRaw, input.diagnosis.bestFit!.targets.lifts.find((t) => t.lift === l.lift)!.target);
     }
   });
 
@@ -471,6 +475,183 @@ describe("determinism", () => {
     for (const file of readdirSync(dir)) {
       const src = readFileSync(new URL(file, dir), "utf8");
       assert.doesNotMatch(src, /\bDate\b|Math\.random|performance\.now|crypto/, file);
+    }
+  });
+});
+
+// ---- Fixes before Phase B --------------------------------------------------------
+
+describe("lift coverage (fix 1)", () => {
+  it("trains every lift in the table or the week-8 test at working weight every week, and shows only prescribed weights", () => {
+    for (const { name, p } of ALL) {
+      const testLifts = new Set(
+        p.weeks[7].days.flatMap((d) => d.lift?.sets.filter((s) => s.load === "test").map((s) => s.lift) ?? []),
+      );
+      const rows = p.atAGlance.rows.filter((r) => r.kind === "lift");
+      const lifts = new Set<string>([...testLifts, ...rows.map((r) => r.key)]);
+      for (const w of p.weeks.slice(0, 7)) {
+        const sets = w.days.flatMap((d) => d.lift?.sets ?? []);
+        for (const lift of lifts) {
+          assert.ok(sets.some((s) => s.lift === lift && s.load === "working"), `${name}: ${lift} has no working set in week ${w.week}`);
+        }
+        for (const r of rows) {
+          const cell = r.cells[w.week - 1].km;
+          const weight = Number(cell.split(" ")[0]);
+          if (Number.isNaN(weight)) continue;
+          assert.ok(
+            sets.some((s) => s.lift === r.key && s.load === "working" && s.weight === weight),
+            `${name}: ${r.key} week ${w.week} shows ${cell} but no session prescribes it`,
+          );
+        }
+      }
+    }
+  });
+
+  it("gives BALANCED and STRENGTH with two lift days an A and a B session", () => {
+    for (const spec of [withAnswers(BALANCED, { daysAvailable: 5 }), withAnswers(BALANCED, { daysAvailable: 4 }), withAnswers(STRENGTH, { daysAvailable: 4 })]) {
+      const p = plan(spec);
+      assert.equal(p.schedule.liftSessions, 2);
+      assert.deepEqual(p.weeks[0].days.filter((d) => d.lift).map((d) => d.lift!.slot), ["A", "B"]);
+    }
+  });
+});
+
+describe("lift session length (fix 2)", () => {
+  it("is 5 min warm-up + 5 min per lift + 4 min per working set + 2.5 min per light set, to the nearest 5", () => {
+    assert.equal(plan(REFERENCE_ATHLETE).weeks[0].days[0].durationMinutes, 45);
+    for (const { p } of ALL) {
+      for (const w of p.weeks) for (const d of w.days) {
+        if (d.kind !== "lift") continue;
+        const sets = d.lift!.sets;
+        const raw =
+          5 +
+          5 * new Set(sets.map((s) => s.lift)).size +
+          sets.reduce((a, s) => a + s.sets * (s.load === "light" || s.load === "test_light" ? 2.5 : 4), 0);
+        assert.equal(d.durationMinutes, Math.max(10, Math.round(raw / 5) * 5));
+      }
+    }
+  });
+});
+
+describe("session text (fixes 3 and 4)", () => {
+  it("writes each line as a purpose, with no weights, sets, reps or minutes", () => {
+    for (const { name, p } of ALL) {
+      for (const w of p.weeks) for (const d of w.days) {
+        for (const text of [d.line.km, d.line.mi]) {
+          assert.doesNotMatch(text, /\d\s*(kg|lb|min|×)/, `${name} week ${w.week} ${d.day}: ${text}`);
+          assert.match(text, /[a-z]/);
+        }
+      }
+    }
+    const ref = plan(REFERENCE_ATHLETE);
+    assert.equal(ref.weeks[0].days[0].line.km, "Your main bench day. Bench comes first while you're fresh.");
+    assert.equal(ref.weeks[0].days[5].line.km, "Bench again, with lighter legs so you're fresh for Sunday's long run.");
+    assert.equal(ref.weeks[0].days[1].line.km, "Slow enough to talk in full sentences.");
+    assert.equal(ref.weeks[0].days[2].line.km, "Your one hard run of the week. This keeps your speed.");
+    assert.equal(ref.weeks[0].days[6].line.km, "Your longest run, all at easy pace.");
+    assert.equal(ref.weeks[7].days[0].line.km, "Retest day: see how many reps you get at your week 1 weights.");
+  });
+
+  it("keeps how-to steps short and session-specific, with general advice in guidance", () => {
+    for (const { name, p } of ALL) {
+      let reminders = 0;
+      for (const w of p.weeks) for (const d of w.days) {
+        assert.ok(d.howTo.length <= 6, `${name} week ${w.week} ${d.day} has ${d.howTo.length} steps`);
+        for (const h of d.howTo) {
+          assert.doesNotMatch(h.km, /Paces are a guide|Warm up for 5 minutes|Rest 2–3 minutes|Sets of 5:|5–8 reps:/, name);
+          if (h.km.startsWith("Reminder:")) {
+            reminders++;
+            assert.equal(w.week, 1, name);
+          }
+        }
+      }
+      assert.ok(reminders <= 2, name);
+      assert.ok(p.guidance.lifting.some((g) => g.includes("add a rep a week; when you hit the top of the range on every set, the planned weight goes up")));
+      assert.ok(p.guidance.lifting.some((g) => g.startsWith("Reps in reserve")));
+      assert.match(p.guidance.paces, p.paces ? /Paces are a guide/ : /Run by effort/);
+    }
+  });
+});
+
+describe("goal targets (fix 5)", () => {
+  it("rounds every displayed lift target to the athlete's step", () => {
+    for (const { name, p } of ALL) {
+      for (const l of p.goal.lifts) {
+        if (l.target === null) continue;
+        assert.equal(Math.round((l.target / p.units.step) * 1e6) % 1e6, 0, `${name} ${l.lift} ${l.target}`);
+        assert.ok(Math.abs(l.target - l.targetRaw!) <= p.units.step / 2 + 1e-9);
+      }
+    }
+    const lb = plan(LB_LIFTER);
+    assert.deepEqual(lb.goal.lifts.map((l) => l.target), [230, 340, 415]);
+  });
+});
+
+const RUNNER: AthleteSpec = {
+  unit: "kg",
+  bodyweight: 70,
+  bench: 60,
+  squat: 90,
+  deadlift: 110,
+  run: { distance: "10k", time: "48:00" },
+  answers: {
+    primaryGoal: "endurance", targetEvent: "10k", daysAvailable: 6, weeklyRunVolume: "50p",
+    strengthSessions: 2, enduranceSessions: 5, background: "running",
+  },
+};
+
+describe("running caps (fix 6)", () => {
+  const easyKinds: RunKind[] = ["easy", "easy_strides"];
+  it("keeps every easy run at least 10 minutes shorter than that week's long run", () => {
+    for (const { name, p } of [...ALL, { name: "runner", p: plan(RUNNER) }]) {
+      for (const w of p.weeks) {
+        const long = w.days.find((d) => d.run && (d.run.kind === "long" || d.run.kind === "long_tempo_finish"))?.run
+          ?? w.days.find((d) => d.title === "Long run/walk")?.run;
+        if (!long) continue;
+        for (const d of w.days) {
+          const r = d.run;
+          if (!r || d.kind === "combined") continue;
+          if (easyKinds.includes(r.kind) || (r.kind === "run_walk" && d.title === "Run/walk")) {
+            assert.ok(r.minutes <= long.minutes - 10, `${name} week ${w.week} ${d.day}: ${r.minutes} vs long ${long.minutes}`);
+          }
+        }
+      }
+    }
+  });
+
+  it("runs less than the target, flagged, when caps stop it fitting", () => {
+    const p = plan(RUNNER);
+    assert.equal(p.flags.volumeCapped, true);
+    for (const w of p.weeks.slice(0, 7)) {
+      assert.ok(w.days.filter((d) => d.run?.kind === "easy").every((d) => d.run!.minutes <= 80));
+      assert.equal(w.totals.longRunMinutes, 90);
+    }
+    // The long run is capped, so the build comes from the quality sessions.
+    assert.ok(p.weeks[6].totals.runMinutes > p.weeks[0].totals.runMinutes);
+    assert.equal(plan(REFERENCE_ATHLETE).flags.volumeCapped, false);
+  });
+});
+
+describe("at a glance and paces used (fixes 7 and 8)", () => {
+  it("names the session when a slot changes kind", () => {
+    const p = plan(RUNNER);
+    const tempo = p.atAGlance.rows.find((r) => r.label === "Tempo run (Fri)")!;
+    assert.equal(tempo.cells[0].km, "2 × 8 min");
+    assert.match(tempo.cells[7].km, /^Easy \d+ min$/);
+    const intervals = p.atAGlance.rows.find((r) => r.label === "Intervals (Wed)")!;
+    assert.equal(intervals.cells[7].km, "10K time trial");
+  });
+
+  it("lists only the paces this athlete's sessions use", () => {
+    assert.deepEqual(plan(REFERENCE_ATHLETE).paces?.used, ["easy", "tempo", "test"]);
+    assert.deepEqual(plan(RUNNER).paces?.used, ["easy", "tempo", "interval", "test"]);
+    assert.deepEqual(plan(BEGINNER).paces?.used, []);
+    const half = plan(withAnswers({ ...ENDURANCE, run: { distance: "half", time: "1:45:00" } }, { daysAvailable: 6 }));
+    assert.ok(!half.paces!.used.includes("test"));
+    for (const { p } of ALL) {
+      if (!p.paces) continue;
+      const zones = new Set(p.weeks.flatMap((w) => w.days.flatMap((d) => d.run?.zones ?? [])));
+      assert.deepEqual(new Set(p.paces.used), zones);
     }
   });
 });

@@ -9,23 +9,25 @@ Where km and mi text differ, both are shown as `km — mi`.
 - **Template:** Strength focus (scenario strength_push, selected for goal; priority lift bench)
 - **Units:** kg (step 2.5, bar 20); run units default km, both km and mi provided
 - **Schedule:** 6 days available → 6 sessions (3 lift, 3 run), 1 rest
-- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
-- **Paces** (from 5K 22:30; 5K equivalent 1350 s): easy 5:45–6:10 /km — 9:15–9:55 /mi · tempo 4:45–4:55 /km — 7:40–7:55 /mi · intervals 4:25–4:35 /km — 7:10–7:25 /mi · test 4:30 /km — 7:15 /mi
-- **Goal:** Bench 100 → 107.5 (scenario), Squat 140 → 143.5 (scenario), Deadlift 180 → 184.5 (scenario); run: 5K 22:30 → hold
+- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · volumeCapped false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
+- **Paces** (from 5K 22:30; 5K equivalent 1350 s): easy 5:45–6:10 /km — 9:15–9:55 /mi · tempo 4:45–4:55 /km — 7:40–7:55 /mi · intervals 4:25–4:35 /km — 7:10–7:25 /mi · test 4:30 /km — 7:15 /mi · used: easy, tempo, test
+- **Goal:** Bench 100 → 107.5 (scenario), Squat 140 → 142.5 (scenario), Deadlift 180 → 185 (scenario); run: 5K 22:30 → hold
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
 - **Day order:** Mon H · Tue E · Wed T · Thu H · Fri - · Sat L · Sun LR
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 95 | 140 | ≈24 km / ≈15 mi | 55 | 235 |
-| 2 | Foundation | 95 | 140 | ≈24 km / ≈15 mi | 55 | 235 |
-| 3 | Build | 95 | 150 | ≈26 km / ≈16 mi | 60 | 245 |
-| 4 | Build | 95 | 150 | ≈26 km / ≈16 mi | 60 | 245 |
-| 5 | Build | 95 | 160 | ≈27.5 km / ≈17 mi | 65 | 255 |
-| 6 | Build | 95 | 160 | ≈27.5 km / ≈17 mi | 65 | 255 |
-| 7 | Peak and retest | 95 | 160 | ≈27.5 km / ≈17 mi | 65 | 255 |
-| 8 | Peak and retest | 80 | 125 | ≈22 km / ≈13.5 mi | 40 | 205 |
+| 1 | Foundation | 135 | 140 | ≈24 km / ≈15 mi | 55 | 275 |
+| 2 | Foundation | 135 | 140 | ≈24 km / ≈15 mi | 55 | 275 |
+| 3 | Build | 135 | 150 | ≈26 km / ≈16 mi | 60 | 285 |
+| 4 | Build | 135 | 150 | ≈26 km / ≈16 mi | 60 | 285 |
+| 5 | Build | 135 | 160 | ≈27.5 km / ≈17 mi | 65 | 295 |
+| 6 | Build | 135 | 160 | ≈27.5 km / ≈17 mi | 65 | 295 |
+| 7 | Peak and retest | 135 | 160 | ≈27.5 km / ≈17 mi | 65 | 295 |
+| 8 | Peak and retest | 105 | 125 | ≈22 km / ≈13.5 mi | 40 | 230 |
 
 ### At a glance
 
@@ -36,106 +38,112 @@ Where km and mi text differ, both are shown as `km — mi`.
 | Deadlift | 140 kg | 140 kg | 142.5 kg | 142.5 kg | 145 kg | 145 kg | 147.5 kg | Test · 140 kg |
 | Easy run (Tue) | 45 min | 45 min | 50 min | 50 min | 50 min | 50 min | 50 min | 35 min |
 | Tempo run (Wed) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | 5K time trial |
-| Long run (Sun) | 55 min | 55 min | 60 min | 60 min | 65 min | 65 min | 65 min | 40 min |
+| Long run (Sun) | 55 min | 55 min | 60 min | 60 min | 65 min | 65 min | 65 min | Easy 40 min |
 
 ### Week 1 — Foundation (Weeks 1–2)
 
 _Settle into your working weights. Start each rep range at the bottom with clean reps, and keep every run easy enough to talk._
 
-- **Mon · Lift A · Bench first** (30 min)
-  - Bench 4 × 5–8 at 77.5 kg, Squat 3 × 5 at 110 kg.
+- **Mon · Lift A · Bench first** (45 min) — _Your main bench day. Bench comes first while you're fresh._
   - Bench: 4 × 5–8 @ 77.5 kg
   - Squat: 3 × 5 @ 110 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3. Squat warm-up: 20 kg × 10, 65 kg × 5, 87.5 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Tue · Easy run** (45 min)
-  - 45 min at 5:45–6:10 /km (≈7.5 km). — 45 min at 9:15–9:55 /mi (≈4.5 mi).
-  - Easy run: 45 min · 5:45–6:10 /km — 45 min · 9:15–9:55 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Tempo run** (40 min)
-  - 40 min: 2 × 8 min at 4:45–4:55 /km, 3 min easy jog between (≈7.5 km). — 40 min: 2 × 8 min at 7:40–7:55 /mi, 3 min easy jog between (≈4.5 mi).
+    1. Ramp-up: Bench 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3.
+    2. Ramp-up: Squat 20 kg × 10, 65 kg × 5, 87.5 kg × 3.
+    3. Reminder: stop each set with 1–2 good reps left.
+- **Tue · Easy run** (45 min) — _Slow enough to talk in full sentences._
+  - Easy run: 45 min · 5:45–6:10 /km · ≈7.5 km — 45 min · 9:15–9:55 /mi · ≈4.5 mi
+    1. Keep it conversational the whole way.
+    2. Reminder: paces are a guide; go by effort on hills or tired legs.
+- **Wed · Tempo run** (40 min) — _Your one hard run of the week. This keeps your speed._
   - Warm-up: 10 min · 5:45–6:10 /km — 10 min · 9:15–9:55 /mi
   - Tempo: 2 × 8 min · 4:45–4:55 /km · 3 min easy jog between — 2 × 8 min · 7:40–7:55 /mi · 3 min easy jog between
   - Cool-down: 10 min · 5:45–6:10 /km — 10 min · 9:15–9:55 /mi
-  - How to: Warm up for 10 minutes at easy pace. Run 2 × 8 minutes at 4:45–4:55 /km: comfortably hard, you can say a few words but not hold a conversation. — Run 2 × 8 minutes at 7:40–7:55 /mi: comfortably hard, you can say a few words but not hold a conversation. Jog easily for 3 minutes between them. Cool down for 10 minutes at easy pace. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Thu · Lift B · Bench first** (30 min)
-  - Bench 4 × 5–8 at 77.5 kg, Deadlift 3 × 5 at 140 kg.
+  - Total: 40 min · ≈7.5 km — 40 min · ≈4.5 mi
+    1. Warm up 10 min easy.
+    2. Run 2 × 8 min at 4:45–4:55 /km, with 3 min easy jog between: you can say a few words, not hold a conversation. — Run 2 × 8 min at 7:40–7:55 /mi, with 3 min easy jog between: you can say a few words, not hold a conversation.
+    3. Cool down 10 min easy.
+- **Thu · Lift B · Bench first** (45 min) — _Your second bench day, paired with heavy deadlift._
   - Bench: 4 × 5–8 @ 77.5 kg
   - Deadlift: 3 × 5 @ 140 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3. Deadlift warm-up: 20 kg × 10, 85 kg × 5, 112.5 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
+    1. Ramp-up: Bench 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3.
+    2. Ramp-up: Deadlift 20 kg × 10, 85 kg × 5, 112.5 kg × 3.
 - **Fri · Rest**
-- **Sat · Lift C · light legs** (35 min)
-  - Bench 4 × 5–8 at 77.5 kg, Squat 2 × 5 at 105 kg, Deadlift 2 × 5 at 135 kg.
+- **Sat · Lift C · light legs** (45 min) — _Bench again, with lighter legs so you're fresh for Sunday's long run._
   - Bench: 4 × 5–8 @ 77.5 kg
   - Squat (light): 2 × 5 @ 105 kg
   - Deadlift (light): 2 × 5 @ 135 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3. Squat warm-up: 20 kg × 10, 62.5 kg × 5, 85 kg × 3. Deadlift warm-up: 20 kg × 10, 80 kg × 5, 107.5 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Sun · Long run** (55 min)
-  - 55 min at 5:45–6:10 /km (≈9 km). — 55 min at 9:15–9:55 /mi (≈5.5 mi).
-  - Long run: 55 min · 5:45–6:10 /km — 55 min · 9:15–9:55 /mi
-  - How to: Easy the whole way: you should be able to talk in full sentences at the end. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+    1. Ramp-up sets: Bench 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3; Squat 20 kg × 10, 62.5 kg × 5, 85 kg × 3; Deadlift 20 kg × 10, 80 kg × 5, 107.5 kg × 3.
+    2. Keep the light squats and deadlifts fast and smooth.
+- **Sun · Long run** (55 min) — _Your longest run, all at easy pace._
+  - Long run: 55 min · 5:45–6:10 /km · ≈9 km — 55 min · 9:15–9:55 /mi · ≈5.5 mi
+    1. Start slower than feels necessary and stay easy to the end.
 
 ### Week 8 — Peak and retest (Weeks 7–8)
 
 _Week 7 is the heaviest week. Week 8 cuts the volume and retests your lifts and your run._
 
-- **Mon · Lift test** (35 min)
-  - Retest day. Bench: one set of as many good reps as possible at 77.5 kg; Squat: one set of as many good reps as possible at 110 kg; Deadlift: one set of as many good reps as possible at 140 kg. Then lighter sets to finish.
+- **Mon · Lift test** (45 min) — _Retest day: see how many reps you get at your week 1 weights._
   - Bench test: 1 set, as many good reps as possible @ 77.5 kg · stop 1 rep short of failure
   - Bench (light): 2 × 5 @ 70 kg
   - Squat test: 1 set, as many good reps as possible @ 110 kg · stop 1 rep short of failure
   - Squat (light): 2 × 5 @ 100 kg
   - Deadlift test: 1 set, as many good reps as possible @ 140 kg · stop 1 rep short of failure
   - Deadlift (light): 2 × 5 @ 125 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3. Squat warm-up: 20 kg × 10, 65 kg × 5, 87.5 kg × 3. Deadlift warm-up: 20 kg × 10, 85 kg × 5, 112.5 kg × 3. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set.
-- **Tue · Easy run** (35 min)
-  - 35 min at 5:45–6:10 /km (≈6 km). — 35 min at 9:15–9:55 /mi (≈3.5 mi).
-  - Easy run: 35 min · 5:45–6:10 /km — 35 min · 9:15–9:55 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Time trial: 5K** (50 min)
-  - 15 min easy, then a 5K time trial, then 10 min easy (≈9 km). — 15 min easy, then a 5K time trial, then 10 min easy (≈5.5 mi).
+    1. Ramp-up sets: Bench 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3; Squat 20 kg × 10, 65 kg × 5, 87.5 kg × 3; Deadlift 20 kg × 10, 85 kg × 5, 112.5 kg × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
+- **Tue · Easy run** (35 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 35 min · 5:45–6:10 /km · ≈6 km — 35 min · 9:15–9:55 /mi · ≈3.5 mi
+    1. Keep it conversational the whole way.
+- **Wed · Time trial: 5K** (50 min) — _Test day: run your 5K as fast as you can hold evenly._
   - Warm-up: 15 min · 5:45–6:10 /km · finish with 3 relaxed strides — 15 min · 9:15–9:55 /mi · finish with 3 relaxed strides
   - 5K time trial: Start around 4:30 /km — Start around 7:15 /mi
   - Cool-down: 10 min · 5:45–6:10 /km — 10 min · 9:15–9:55 /mi
-  - How to: Warm up for 15 minutes at easy pace, then 3 relaxed strides. Run 5K at the fastest pace you can hold evenly. Start around 4:30 /km and pick it up only in the last part. The starting pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly. Start around 7:15 /mi and pick it up only in the last part. The starting pace is a guide, not a prediction. Record your time. Choose a flat route, or the same route as your benchmark if you can. Cool down for 10 minutes at easy pace.
-- **Thu · Light lift** (20 min)
-  - Bench 2 × 5 at 70 kg, Deadlift 2 × 5 at 125 kg.
+  - Total: 50 min · ≈9 km — 50 min · ≈5.5 mi
+    1. Warm up 15 min easy, then 3 relaxed strides.
+    2. Run 5K at the fastest pace you can hold evenly, starting around 4:30 /km. That pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly, starting around 7:15 /mi. That pace is a guide, not a prediction.
+    3. Record your time, then cool down 10 min easy.
+- **Thu · Light lift** (25 min) — _Easy lifting to stay fresh for the rest of test week._
   - Bench (light): 2 × 5 @ 70 kg
   - Deadlift (light): 2 × 5 @ 125 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Deadlift warm-up: 20 kg × 10, 75 kg × 5, 100 kg × 3. Rest 2–3 minutes between working sets, a little less on light sets.
+    1. Ramp-up: Bench 20 kg × 10, 42.5 kg × 5, 55 kg × 3.
+    2. Ramp-up: Deadlift 20 kg × 10, 75 kg × 5, 100 kg × 3.
+    3. Keep every rep quick and easy.
 - **Fri · Rest**
-- **Sat · Light lift** (25 min)
-  - Bench 2 × 5 at 70 kg, Squat 2 × 5 at 100 kg, Deadlift 2 × 5 at 125 kg.
+- **Sat · Light lift** (35 min) — _Easy lifting to stay fresh for the rest of test week._
   - Bench (light): 2 × 5 @ 70 kg
   - Squat (light): 2 × 5 @ 100 kg
   - Deadlift (light): 2 × 5 @ 125 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Squat warm-up: 20 kg × 10, 60 kg × 5, 80 kg × 3. Deadlift warm-up: 20 kg × 10, 75 kg × 5, 100 kg × 3. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Sun · Easy run** (40 min)
-  - 40 min at 5:45–6:10 /km (≈6.5 km). — 40 min at 9:15–9:55 /mi (≈4 mi).
-  - Easy run: 40 min · 5:45–6:10 /km — 40 min · 9:15–9:55 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+    1. Ramp-up sets: Bench 20 kg × 10, 42.5 kg × 5, 55 kg × 3; Squat 20 kg × 10, 60 kg × 5, 80 kg × 3; Deadlift 20 kg × 10, 75 kg × 5, 100 kg × 3.
+    2. Keep every rep quick and easy.
+- **Sun · Easy run** (40 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 40 min · 5:45–6:10 /km · ≈6.5 km — 40 min · 9:15–9:55 /mi · ≈4 mi
+    1. Keep it conversational the whole way.
 
 ## b. lb lifter (bench 225 / squat 315 / deadlift 405 lb, 5K 26:00, 10–20 km, 4 days, squat priority)
 
 - **Template:** Strength focus (scenario strength_push, selected for goal; priority lift squat)
 - **Units:** lb (step 5, bar 45); run units default mi, both km and mi provided
 - **Schedule:** 4 days available → 4 sessions (2 lift, 2 run), 3 rest
-- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
-- **Paces** (from 5K 26:00; 5K equivalent 1560 s): easy 6:40–7:05 /km — 10:45–11:30 /mi · tempo 5:30–5:40 /km — 8:50–9:05 /mi · intervals 5:10–5:20 /km — 8:15–8:30 /mi · test 5:10 /km — 8:20 /mi
-- **Goal:** Bench 225 → 231 (scenario), Squat 315 → 339 (scenario), Deadlift 405 → 415 (scenario); run: 5K 26:00 → hold
+- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · volumeCapped false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
+- **Paces** (from 5K 26:00; 5K equivalent 1560 s): easy 6:40–7:05 /km — 10:45–11:30 /mi · tempo 5:30–5:40 /km — 8:50–9:05 /mi · intervals 5:10–5:20 /km — 8:15–8:30 /mi · test 5:10 /km — 8:20 /mi · used: easy, tempo, test
+- **Goal:** Bench 225 → 230 (scenario), Squat 315 → 340 (scenario), Deadlift 405 → 415 (scenario); run: 5K 26:00 → hold
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
 - **Day order:** Mon H · Tue - · Wed T · Thu H · Fri - · Sat - · Sun LR
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 60 | 70 | ≈10.5 km / ≈6.5 mi | 30 | 130 |
-| 2 | Foundation | 60 | 70 | ≈10.5 km / ≈6.5 mi | 30 | 130 |
-| 3 | Build | 60 | 75 | ≈11.5 km / ≈7 mi | 35 | 135 |
-| 4 | Build | 60 | 75 | ≈11.5 km / ≈7 mi | 35 | 135 |
-| 5 | Build | 60 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 140 |
-| 6 | Build | 60 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 140 |
-| 7 | Peak and retest | 60 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 140 |
-| 8 | Peak and retest | 55 | 75 | ≈11.5 km / ≈7 mi | 20 | 130 |
+| 1 | Foundation | 90 | 70 | ≈10.5 km / ≈6.5 mi | 30 | 160 |
+| 2 | Foundation | 90 | 70 | ≈10.5 km / ≈6.5 mi | 30 | 160 |
+| 3 | Build | 90 | 75 | ≈11.5 km / ≈7 mi | 35 | 165 |
+| 4 | Build | 90 | 75 | ≈11.5 km / ≈7 mi | 35 | 165 |
+| 5 | Build | 90 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 170 |
+| 6 | Build | 90 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 170 |
+| 7 | Peak and retest | 90 | 80 | ≈12.5 km / ≈7.5 mi | 35 | 170 |
+| 8 | Peak and retest | 70 | 75 | ≈11.5 km / ≈7 mi | 20 | 145 |
 
 ### At a glance
 
@@ -145,90 +153,98 @@ _Week 7 is the heaviest week. Week 8 cuts the volume and retests your lifts and 
 | Bench | 175 lb | 175 lb | 180 lb | 180 lb | 185 lb | 185 lb | 190 lb | Test · 175 lb |
 | Deadlift | 315 lb | 315 lb | 320 lb | 320 lb | 325 lb | 325 lb | 330 lb | Test · 315 lb |
 | Tempo run (Wed) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | 5K time trial |
-| Long run (Sun) | 30 min | 30 min | 35 min | 35 min | 35 min | 35 min | 35 min | 20 min |
+| Long run (Sun) | 30 min | 30 min | 35 min | 35 min | 35 min | 35 min | 35 min | Easy 20 min |
 
 ### Week 1 — Foundation (Weeks 1–2)
 
 _Settle into your working weights. Start each rep range at the bottom with clean reps, and keep every run easy enough to talk._
 
-- **Mon · Lift A · Squat first** (30 min)
-  - Squat 4 × 5–8 at 245 lb, Bench 3 × 5 at 175 lb.
+- **Mon · Lift A · Squat first** (45 min) — _Your main squat day. Squat comes first while you're fresh._
   - Squat: 4 × 5–8 @ 245 lb
   - Bench: 3 × 5 @ 175 lb
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 45 lb × 10, 145 lb × 5, 195 lb × 3. Bench warm-up: 45 lb × 10, 105 lb × 5, 140 lb × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
+    1. Ramp-up: Squat 45 lb × 10, 145 lb × 5, 195 lb × 3.
+    2. Ramp-up: Bench 45 lb × 10, 105 lb × 5, 140 lb × 3.
+    3. Reminder: stop each set with 1–2 good reps left.
 - **Tue · Rest**
-- **Wed · Tempo run** (40 min)
-  - 40 min: 2 × 8 min at 5:30–5:40 /km, 3 min easy jog between (≈6.5 km). — 40 min: 2 × 8 min at 8:50–9:05 /mi, 3 min easy jog between (≈4 mi).
+- **Wed · Tempo run** (40 min) — _Your one hard run of the week. This keeps your speed._
   - Warm-up: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
   - Tempo: 2 × 8 min · 5:30–5:40 /km · 3 min easy jog between — 2 × 8 min · 8:50–9:05 /mi · 3 min easy jog between
   - Cool-down: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
-  - How to: Warm up for 10 minutes at easy pace. Run 2 × 8 minutes at 5:30–5:40 /km: comfortably hard, you can say a few words but not hold a conversation. — Run 2 × 8 minutes at 8:50–9:05 /mi: comfortably hard, you can say a few words but not hold a conversation. Jog easily for 3 minutes between them. Cool down for 10 minutes at easy pace. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Thu · Lift B · Squat first** (30 min)
-  - Squat 4 × 5–8 at 245 lb, Deadlift 3 × 5 at 315 lb.
+  - Total: 40 min · ≈6.5 km — 40 min · ≈4 mi
+    1. Warm up 10 min easy.
+    2. Run 2 × 8 min at 5:30–5:40 /km, with 3 min easy jog between: you can say a few words, not hold a conversation. — Run 2 × 8 min at 8:50–9:05 /mi, with 3 min easy jog between: you can say a few words, not hold a conversation.
+    3. Cool down 10 min easy.
+    4. Reminder: paces are a guide; go by effort on hills or tired legs.
+- **Thu · Lift B · Squat first** (45 min) — _Your second squat day, paired with heavy deadlift._
   - Squat: 4 × 5–8 @ 245 lb
   - Deadlift: 3 × 5 @ 315 lb
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 45 lb × 10, 145 lb × 5, 195 lb × 3. Deadlift warm-up: 45 lb × 10, 190 lb × 5, 250 lb × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
+    1. Ramp-up: Squat 45 lb × 10, 145 lb × 5, 195 lb × 3.
+    2. Ramp-up: Deadlift 45 lb × 10, 190 lb × 5, 250 lb × 3.
 - **Fri · Rest**
 - **Sat · Rest**
-- **Sun · Long run** (30 min)
-  - 30 min at 6:40–7:05 /km (≈4.5 km). — 30 min at 10:45–11:30 /mi (≈2.5 mi).
-  - Long run: 30 min · 6:40–7:05 /km — 30 min · 10:45–11:30 /mi
-  - How to: Easy the whole way: you should be able to talk in full sentences at the end. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Long run** (30 min) — _Your longest run, all at easy pace._
+  - Long run: 30 min · 6:40–7:05 /km · ≈4.5 km — 30 min · 10:45–11:30 /mi · ≈2.5 mi
+    1. Start slower than feels necessary and stay easy to the end.
 
 ### Week 8 — Peak and retest (Weeks 7–8)
 
 _Week 7 is the heaviest week. Week 8 cuts the volume and retests your lifts and your run._
 
-- **Mon · Lift test** (35 min)
-  - Retest day. Squat: one set of as many good reps as possible at 245 lb; Bench: one set of as many good reps as possible at 175 lb; Deadlift: one set of as many good reps as possible at 315 lb. Then lighter sets to finish.
+- **Mon · Lift test** (45 min) — _Retest day: see how many reps you get at your week 1 weights._
   - Squat test: 1 set, as many good reps as possible @ 245 lb · stop 1 rep short of failure
   - Squat (light): 2 × 5 @ 220 lb
   - Bench test: 1 set, as many good reps as possible @ 175 lb · stop 1 rep short of failure
   - Bench (light): 2 × 5 @ 160 lb
   - Deadlift test: 1 set, as many good reps as possible @ 315 lb · stop 1 rep short of failure
   - Deadlift (light): 2 × 5 @ 285 lb
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 45 lb × 10, 145 lb × 5, 195 lb × 3. Bench warm-up: 45 lb × 10, 105 lb × 5, 140 lb × 3. Deadlift warm-up: 45 lb × 10, 190 lb × 5, 250 lb × 3. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set.
+    1. Ramp-up sets: Squat 45 lb × 10, 145 lb × 5, 195 lb × 3; Bench 45 lb × 10, 105 lb × 5, 140 lb × 3; Deadlift 45 lb × 10, 190 lb × 5, 250 lb × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
 - **Tue · Rest**
-- **Wed · Time trial: 5K** (55 min)
-  - 15 min easy, then a 5K time trial, then 10 min easy (≈8.5 km). — 15 min easy, then a 5K time trial, then 10 min easy (≈5.5 mi).
+- **Wed · Time trial: 5K** (55 min) — _Test day: run your 5K as fast as you can hold evenly._
   - Warm-up: 15 min · 6:40–7:05 /km · finish with 3 relaxed strides — 15 min · 10:45–11:30 /mi · finish with 3 relaxed strides
   - 5K time trial: Start around 5:10 /km — Start around 8:20 /mi
   - Cool-down: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
-  - How to: Warm up for 15 minutes at easy pace, then 3 relaxed strides. Run 5K at the fastest pace you can hold evenly. Start around 5:10 /km and pick it up only in the last part. The starting pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly. Start around 8:20 /mi and pick it up only in the last part. The starting pace is a guide, not a prediction. Record your time. Choose a flat route, or the same route as your benchmark if you can. Cool down for 10 minutes at easy pace.
-- **Thu · Light lift** (20 min)
-  - Squat 2 × 5 at 220 lb, Deadlift 2 × 5 at 285 lb.
+  - Total: 55 min · ≈8.5 km — 55 min · ≈5.5 mi
+    1. Warm up 15 min easy, then 3 relaxed strides.
+    2. Run 5K at the fastest pace you can hold evenly, starting around 5:10 /km. That pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly, starting around 8:20 /mi. That pace is a guide, not a prediction.
+    3. Record your time, then cool down 10 min easy.
+- **Thu · Light lift** (25 min) — _Easy lifting to stay fresh for the rest of test week._
   - Squat (light): 2 × 5 @ 220 lb
   - Deadlift (light): 2 × 5 @ 285 lb
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 45 lb × 10, 130 lb × 5, 175 lb × 3. Deadlift warm-up: 45 lb × 10, 170 lb × 5, 230 lb × 3. Rest 2–3 minutes between working sets, a little less on light sets.
+    1. Ramp-up: Squat 45 lb × 10, 130 lb × 5, 175 lb × 3.
+    2. Ramp-up: Deadlift 45 lb × 10, 170 lb × 5, 230 lb × 3.
+    3. Keep every rep quick and easy.
 - **Fri · Rest**
 - **Sat · Rest**
-- **Sun · Easy run** (20 min)
-  - 20 min at 6:40–7:05 /km (≈3 km). — 20 min at 10:45–11:30 /mi (≈2 mi).
-  - Easy run: 20 min · 6:40–7:05 /km — 20 min · 10:45–11:30 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Easy run** (20 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 20 min · 6:40–7:05 /km · ≈3 km — 20 min · 10:45–11:30 /mi · ≈2 mi
+    1. Keep it conversational the whole way.
 
 ## c. Endurance runner (10K 48:00, lifts 60/90/110 kg, 50+ km, 6 days, endurance goal)
 
 - **Template:** Endurance focus (scenario endurance_push, selected for goal; priority lift —)
 - **Units:** kg (step 2.5, bar 20); run units default km, both km and mi provided
 - **Schedule:** 6 days available → 6 sessions (2 lift, 4 run), 1 rest
-- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · runWalk false · hardRunsAllowed true · runTest time trial (10K) · liftTest working_set
-- **Paces** (from 10K 48:00; 5K equivalent 1381.3 s): easy 5:55–6:20 /km — 9:30–10:10 /mi · tempo 4:50–5:00 /km — 7:50–8:05 /mi · intervals 4:35–4:40 /km — 7:20–7:35 /mi · test 4:35–4:50 /km — 7:25–7:45 /mi
+- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · volumeCapped true · runWalk false · hardRunsAllowed true · runTest time trial (10K) · liftTest working_set
+- **Paces** (from 10K 48:00; 5K equivalent 1381.3 s): easy 5:55–6:20 /km — 9:30–10:10 /mi · tempo 4:50–5:00 /km — 7:50–8:05 /mi · intervals 4:35–4:40 /km — 7:20–7:35 /mi · test 4:35–4:50 /km — 7:25–7:45 /mi · used: easy, tempo, interval, test
 - **Goal:** Bench 60 → hold, Squat 90 → hold, Deadlift 110 → hold; run: 10K 48:00 → 10K 46:05 (scenario)
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
 - **Day order:** Mon H · Tue E · Wed I · Thu L · Fri T · Sat - · Sun LR
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 75 | 265 | ≈44.5 km / ≈28 mi | 90 | 340 |
-| 2 | Foundation | 75 | 265 | ≈44.5 km / ≈28 mi | 90 | 340 |
-| 3 | Build | 75 | 270 | ≈46 km / ≈28.5 mi | 90 | 345 |
-| 4 | Build | 75 | 270 | ≈46 km / ≈28.5 mi | 90 | 345 |
-| 5 | Build | 75 | 280 | ≈48 km / ≈29.5 mi | 90 | 355 |
-| 6 | Build | 75 | 280 | ≈48 km / ≈29.5 mi | 90 | 355 |
-| 7 | Peak and retest | 75 | 280 | ≈48 km / ≈29.5 mi | 90 | 355 |
-| 8 | Peak and retest | 60 | 250 | ≈42.5 km / ≈26.5 mi | 55 | 310 |
+| 1 | Foundation | 100 | 255 | ≈43 km / ≈27 mi | 90 | 355 |
+| 2 | Foundation | 100 | 255 | ≈43 km / ≈27 mi | 90 | 355 |
+| 3 | Build | 100 | 260 | ≈44 km / ≈27.5 mi | 90 | 360 |
+| 4 | Build | 100 | 260 | ≈44 km / ≈27.5 mi | 90 | 360 |
+| 5 | Build | 100 | 270 | ≈46 km / ≈28.5 mi | 90 | 370 |
+| 6 | Build | 100 | 270 | ≈46 km / ≈28.5 mi | 90 | 370 |
+| 7 | Peak and retest | 100 | 270 | ≈46 km / ≈28.5 mi | 90 | 370 |
+| 8 | Peak and retest | 80 | 240 | ≈41 km / ≈25.5 mi | 55 | 320 |
 
 ### At a glance
 
@@ -237,110 +253,115 @@ _Week 7 is the heaviest week. Week 8 cuts the volume and retests your lifts and 
 | Bench | 47.5 kg | 47.5 kg | 47.5 kg | 47.5 kg | 50 kg | 50 kg | 50 kg | Test · 47.5 kg |
 | Squat | 70 kg | 70 kg | 70 kg | 70 kg | 72.5 kg | 72.5 kg | 72.5 kg | Test · 70 kg |
 | Deadlift | 85 kg | 85 kg | 85 kg | 85 kg | 87.5 kg | 87.5 kg | 87.5 kg | Test · 85 kg |
-| Easy run (Tue) | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | 60 min |
+| Easy run (Tue) | 80 min | 80 min | 80 min | 80 min | 80 min | 80 min | 80 min | 55 min |
 | Intervals (Wed) | 5 × 3 min | 5 × 3 min | 6 × 3 min | 6 × 3 min | 6 × 4 min | 6 × 4 min | 6 × 4 min | 10K time trial |
-| Tempo run (Fri) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | 60 min |
-| Long run (Sun) | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | 55 min |
+| Tempo run (Fri) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | Easy 55 min |
+| Long run (Sun) | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | 90 min | Easy 55 min |
 
 ### Week 1 — Foundation (Weeks 1–2)
 
 _Learn your paces. Lifting holds your strength with steady sets of five._
 
-- **Mon · Strength maintenance** (40 min)
-  - Squat 3 × 5 at 70 kg, Bench 3 × 5 at 47.5 kg, Deadlift 3 × 5 at 85 kg.
+- **Mon · Strength maintenance** (55 min) — _Keeps your strength steady while running takes priority._
   - Squat: 3 × 5 @ 70 kg
   - Bench: 3 × 5 @ 47.5 kg
   - Deadlift: 3 × 5 @ 85 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Bench warm-up: 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3. Deadlift warm-up: 20 kg × 10, 50 kg × 5, 67.5 kg × 3. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Tue · Easy run** (90 min)
-  - 90 min at 5:55–6:20 /km (≈14.5 km). — 90 min at 9:30–10:10 /mi (≈9 mi).
-  - Easy run: 90 min · 5:55–6:20 /km — 90 min · 9:30–10:10 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Intervals** (45 min)
-  - 45 min: 5 × 3 min at 4:35–4:40 /km, 2 min easy jog between (≈8 km). — 45 min: 5 × 3 min at 7:20–7:35 /mi, 2 min easy jog between (≈5 mi).
+    1. Ramp-up sets: Squat 20 kg × 10, 42.5 kg × 5, 55 kg × 3; Bench 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3; Deadlift 20 kg × 10, 50 kg × 5, 67.5 kg × 3.
+    2. Reminder: stop each set with 1–2 good reps left.
+- **Tue · Easy run** (80 min) — _Slow enough to talk in full sentences._
+  - Easy run: 80 min · 5:55–6:20 /km · ≈13 km — 80 min · 9:30–10:10 /mi · ≈8 mi
+    1. Keep it conversational the whole way.
+    2. Reminder: paces are a guide; go by effort on hills or tired legs.
+- **Wed · Intervals** (45 min) — _Short, fast repeats that build your top-end speed._
   - Warm-up: 10 min · 5:55–6:20 /km — 10 min · 9:30–10:10 /mi
   - Intervals: 5 × 3 min · 4:35–4:40 /km · 2 min easy jog between — 5 × 3 min · 7:20–7:35 /mi · 2 min easy jog between
   - Cool-down: 10 min · 5:55–6:20 /km — 10 min · 9:30–10:10 /mi
-  - How to: Warm up for 10 minutes at easy pace. Run 5 × 3 minutes at 4:35–4:40 /km: hard but controlled. The last rep should be as fast as the first. — Run 5 × 3 minutes at 7:20–7:35 /mi: hard but controlled. The last rep should be as fast as the first. Jog easily for 2 minutes between them. Cool down for 10 minutes at easy pace. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Thu · Strength maintenance · light legs** (35 min)
-  - Bench 3 × 5 at 47.5 kg, Squat 3 × 5 at 65 kg, Deadlift 3 × 5 at 80 kg.
+  - Total: 45 min · ≈8 km — 45 min · ≈5 mi
+    1. Warm up 10 min easy.
+    2. Run 5 × 3 min at 4:35–4:40 /km, with 2 min easy jog between. The last rep should be as fast as the first. — Run 5 × 3 min at 7:20–7:35 /mi, with 2 min easy jog between. The last rep should be as fast as the first.
+    3. Cool down 10 min easy.
+- **Thu · Strength maintenance · light legs** (45 min) — _Bench again, with lighter legs so you're fresh for Friday's tempo run._
   - Bench: 3 × 5 @ 47.5 kg
   - Squat (light): 3 × 5 @ 65 kg
   - Deadlift (light): 3 × 5 @ 80 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3. Squat warm-up: 20 kg × 10, 40 kg × 5, 52.5 kg × 3. Deadlift warm-up: 20 kg × 10, 47.5 kg × 5, 65 kg × 3. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Fri · Tempo run** (40 min)
-  - 40 min: 2 × 8 min at 4:50–5:00 /km, 3 min easy jog between (≈7 km). — 40 min: 2 × 8 min at 7:50–8:05 /mi, 3 min easy jog between (≈4.5 mi).
+    1. Ramp-up sets: Bench 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3; Squat 20 kg × 10, 40 kg × 5, 52.5 kg × 3; Deadlift 20 kg × 10, 47.5 kg × 5, 65 kg × 3.
+    2. Keep the light squats and deadlifts fast and smooth.
+- **Fri · Tempo run** (40 min) — _Comfortably hard, sustained running that lifts your threshold._
   - Warm-up: 10 min · 5:55–6:20 /km — 10 min · 9:30–10:10 /mi
   - Tempo: 2 × 8 min · 4:50–5:00 /km · 3 min easy jog between — 2 × 8 min · 7:50–8:05 /mi · 3 min easy jog between
   - Cool-down: 10 min · 5:55–6:20 /km — 10 min · 9:30–10:10 /mi
-  - How to: Warm up for 10 minutes at easy pace. Run 2 × 8 minutes at 4:50–5:00 /km: comfortably hard, you can say a few words but not hold a conversation. — Run 2 × 8 minutes at 7:50–8:05 /mi: comfortably hard, you can say a few words but not hold a conversation. Jog easily for 3 minutes between them. Cool down for 10 minutes at easy pace. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+  - Total: 40 min · ≈7 km — 40 min · ≈4.5 mi
+    1. Warm up 10 min easy.
+    2. Run 2 × 8 min at 4:50–5:00 /km, with 3 min easy jog between: you can say a few words, not hold a conversation. — Run 2 × 8 min at 7:50–8:05 /mi, with 3 min easy jog between: you can say a few words, not hold a conversation.
+    3. Cool down 10 min easy.
 - **Sat · Rest**
-- **Sun · Long run** (90 min)
-  - 90 min at 5:55–6:20 /km (≈14.5 km). — 90 min at 9:30–10:10 /mi (≈9 mi).
-  - Long run: 90 min · 5:55–6:20 /km — 90 min · 9:30–10:10 /mi
-  - How to: Easy the whole way: you should be able to talk in full sentences at the end. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Long run** (90 min) — _Your longest run, all at easy pace._
+  - Long run: 90 min · 5:55–6:20 /km · ≈14.5 km — 90 min · 9:30–10:10 /mi · ≈9 mi
+    1. Start slower than feels necessary and stay easy to the end.
 
 ### Week 8 — Peak and retest (Weeks 7–8)
 
 _Week 7 is the biggest running week. Week 8 backs off and retests your run and your lifts._
 
-- **Mon · Lift test** (35 min)
-  - Retest day. Bench: one set of as many good reps as possible at 47.5 kg; Squat: one set of as many good reps as possible at 70 kg; Deadlift: one set of as many good reps as possible at 85 kg. Then lighter sets to finish.
+- **Mon · Lift test** (45 min) — _Retest day: see how many reps you get at your week 1 weights._
   - Bench test: 1 set, as many good reps as possible @ 47.5 kg · stop 1 rep short of failure
   - Bench (light): 2 × 5 @ 42.5 kg
   - Squat test: 1 set, as many good reps as possible @ 70 kg · stop 1 rep short of failure
   - Squat (light): 2 × 5 @ 62.5 kg
   - Deadlift test: 1 set, as many good reps as possible @ 85 kg · stop 1 rep short of failure
   - Deadlift (light): 2 × 5 @ 77.5 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3. Squat warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Deadlift warm-up: 20 kg × 10, 50 kg × 5, 67.5 kg × 3. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set.
-- **Tue · Easy run** (60 min)
-  - 60 min at 5:55–6:20 /km (≈10 km). — 60 min at 9:30–10:10 /mi (≈6 mi).
-  - Easy run: 60 min · 5:55–6:20 /km — 60 min · 9:30–10:10 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Time trial: 10K** (75 min)
-  - 15 min easy, then a 10K time trial, then 10 min easy (≈14 km). — 15 min easy, then a 10K time trial, then 10 min easy (≈8.5 mi).
+    1. Ramp-up sets: Bench 20 kg × 10, 27.5 kg × 5, 37.5 kg × 3; Squat 20 kg × 10, 42.5 kg × 5, 55 kg × 3; Deadlift 20 kg × 10, 50 kg × 5, 67.5 kg × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
+- **Tue · Easy run** (55 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 55 min · 5:55–6:20 /km · ≈9 km — 55 min · 9:30–10:10 /mi · ≈5.5 mi
+    1. Keep it conversational the whole way.
+- **Wed · Time trial: 10K** (75 min) — _Test day: run your 10K as fast as you can hold evenly._
   - Warm-up: 15 min · 5:55–6:20 /km · finish with 3 relaxed strides — 15 min · 9:30–10:10 /mi · finish with 3 relaxed strides
   - 10K time trial: Start around 4:35–4:50 /km — Start around 7:25–7:45 /mi
   - Cool-down: 10 min · 5:55–6:20 /km — 10 min · 9:30–10:10 /mi
-  - How to: Warm up for 15 minutes at easy pace, then 3 relaxed strides. Run 10K at the fastest pace you can hold evenly. Start around 4:35–4:50 /km and pick it up only in the last part. The starting pace is a guide, not a prediction. — Run 10K at the fastest pace you can hold evenly. Start around 7:25–7:45 /mi and pick it up only in the last part. The starting pace is a guide, not a prediction. Record your time. Choose a flat route, or the same route as your benchmark if you can. Cool down for 10 minutes at easy pace.
-- **Thu · Light lift** (25 min)
-  - Bench 2 × 5 at 42.5 kg, Squat 2 × 5 at 62.5 kg, Deadlift 2 × 5 at 77.5 kg.
+  - Total: 75 min · ≈14 km — 75 min · ≈8.5 mi
+    1. Warm up 15 min easy, then 3 relaxed strides.
+    2. Run 10K at the fastest pace you can hold evenly, starting around 4:35–4:50 /km. That pace is a guide, not a prediction. — Run 10K at the fastest pace you can hold evenly, starting around 7:25–7:45 /mi. That pace is a guide, not a prediction.
+    3. Record your time, then cool down 10 min easy.
+- **Thu · Light lift** (35 min) — _Easy lifting to stay fresh for the rest of test week._
   - Bench (light): 2 × 5 @ 42.5 kg
   - Squat (light): 2 × 5 @ 62.5 kg
   - Deadlift (light): 2 × 5 @ 77.5 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 25 kg × 5, 35 kg × 3. Squat warm-up: 20 kg × 10, 37.5 kg × 5, 50 kg × 3. Deadlift warm-up: 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Fri · Easy run** (60 min)
-  - 60 min at 5:55–6:20 /km (≈10 km). — 60 min at 9:30–10:10 /mi (≈6 mi).
-  - Easy run: 60 min · 5:55–6:20 /km — 60 min · 9:30–10:10 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+    1. Ramp-up sets: Bench 20 kg × 10, 25 kg × 5, 35 kg × 3; Squat 20 kg × 10, 37.5 kg × 5, 50 kg × 3; Deadlift 20 kg × 10, 47.5 kg × 5, 62.5 kg × 3.
+    2. Keep every rep quick and easy.
+- **Fri · Easy run** (55 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 55 min · 5:55–6:20 /km · ≈9 km — 55 min · 9:30–10:10 /mi · ≈5.5 mi
+    1. Keep it conversational the whole way.
 - **Sat · Rest**
-- **Sun · Easy run** (55 min)
-  - 55 min at 5:55–6:20 /km (≈9 km). — 55 min at 9:30–10:10 /mi (≈5.5 mi).
-  - Easy run: 55 min · 5:55–6:20 /km — 55 min · 9:30–10:10 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Easy run** (55 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 55 min · 5:55–6:20 /km · ≈9 km — 55 min · 9:30–10:10 /mi · ≈5.5 mi
+    1. Keep it conversational the whole way.
 
 ## d. Balanced athlete (5 days, endurance trailing, 21–35 km)
 
 - **Template:** Balanced (scenario balanced, selected for close_profile; priority lift —)
 - **Units:** kg (step 2.5, bar 20); run units default km, both km and mi provided
 - **Schedule:** 5 days available → 5 sessions (2 lift, 3 run), 2 rest
-- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
-- **Paces** (from 5K 26:00; 5K equivalent 1560 s): easy 6:40–7:05 /km — 10:45–11:30 /mi · tempo 5:30–5:40 /km — 8:50–9:05 /mi · intervals 5:10–5:20 /km — 8:15–8:30 /mi · test 5:05–5:10 /km — 8:10–8:20 /mi
-- **Goal:** Bench 90 → 92.5 (scenario), Squat 120 → 123.5 (scenario), Deadlift 150 → 154.5 (scenario); run: 5K 26:00 → 5K 25:29 (scenario)
-- **Day order:** Mon H · Tue E · Wed - · Thu L · Fri T · Sat - · Sun LR
+- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · volumeCapped false · runWalk false · hardRunsAllowed true · runTest time trial (5K) · liftTest working_set
+- **Paces** (from 5K 26:00; 5K equivalent 1560 s): easy 6:40–7:05 /km — 10:45–11:30 /mi · tempo 5:30–5:40 /km — 8:50–9:05 /mi · intervals 5:10–5:20 /km — 8:15–8:30 /mi · test 5:05–5:10 /km — 8:10–8:20 /mi · used: easy, tempo, test
+- **Goal:** Bench 90 → 92.5 (scenario), Squat 120 → 122.5 (scenario), Deadlift 150 → 155 (scenario); run: 5K 26:00 → 5K 25:29 (scenario)
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
+- **Day order:** Mon H · Tue E · Wed T · Thu H · Fri - · Sat - · Sun LR
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 60 | 140 | ≈21 km / ≈13 mi | 55 | 200 |
-| 2 | Foundation | 60 | 140 | ≈21 km / ≈13 mi | 55 | 200 |
-| 3 | Build | 60 | 150 | ≈22.5 km / ≈14 mi | 60 | 210 |
-| 4 | Build | 60 | 150 | ≈22.5 km / ≈14 mi | 60 | 210 |
-| 5 | Build | 60 | 155 | ≈23 km / ≈14.5 mi | 60 | 215 |
-| 6 | Build | 60 | 155 | ≈23 km / ≈14.5 mi | 60 | 215 |
-| 7 | Peak and retest | 60 | 155 | ≈23 km / ≈14.5 mi | 60 | 215 |
-| 8 | Peak and retest | 60 | 125 | ≈19 km / ≈11.5 mi | 35 | 185 |
+| 1 | Foundation | 80 | 140 | ≈21 km / ≈13 mi | 55 | 220 |
+| 2 | Foundation | 80 | 140 | ≈21 km / ≈13 mi | 55 | 220 |
+| 3 | Build | 80 | 150 | ≈22.5 km / ≈14 mi | 60 | 230 |
+| 4 | Build | 80 | 150 | ≈22.5 km / ≈14 mi | 60 | 230 |
+| 5 | Build | 80 | 155 | ≈23 km / ≈14.5 mi | 60 | 235 |
+| 6 | Build | 80 | 155 | ≈23 km / ≈14.5 mi | 60 | 235 |
+| 7 | Peak and retest | 80 | 155 | ≈23 km / ≈14.5 mi | 60 | 235 |
+| 8 | Peak and retest | 70 | 125 | ≈19 km / ≈11.5 mi | 35 | 195 |
 
 ### At a glance
 
@@ -350,99 +371,103 @@ _Week 7 is the biggest running week. Week 8 backs off and retests your run and y
 | Squat | 92.5 kg | 92.5 kg | 95 kg | 95 kg | 97.5 kg | 97.5 kg | 100 kg | Test · 92.5 kg |
 | Deadlift | 117.5 kg | 117.5 kg | 120 kg | 120 kg | 122.5 kg | 122.5 kg | 125 kg | Test · 117.5 kg |
 | Easy run (Tue) | 45 min | 45 min | 50 min | 50 min | 50 min | 50 min | 50 min | 35 min |
-| Tempo run (Fri) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | 5K time trial |
-| Long run (Sun) | 55 min | 55 min | 60 min | 60 min | 60 min | 60 min | 60 min | 35 min |
+| Tempo run (Wed) | 2 × 8 min | 2 × 8 min | 2 × 9 min | 2 × 9 min | 2 × 10 min | 2 × 10 min | 2 × 10 min | 5K time trial |
+| Long run (Sun) | 55 min | 55 min | 60 min | 60 min | 60 min | 60 min | 60 min | Easy 35 min |
 
 ### Week 1 — Foundation (Weeks 1–2)
 
 _Learn your weights and your paces. Finish every session feeling you had more to give._
 
-- **Mon · Lift A** (30 min)
-  - Squat 3 × 5–8 at 92.5 kg, Bench 3 × 5–8 at 70 kg.
+- **Mon · Lift A** (40 min) — _Squat and bench: steady strength work that leaves energy for your runs._
   - Squat: 3 × 5–8 @ 92.5 kg
   - Bench: 3 × 5–8 @ 70 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 20 kg × 10, 55 kg × 5, 75 kg × 3. Bench warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Tue · Easy run** (45 min)
-  - 45 min at 6:40–7:05 /km (≈6.5 km). — 45 min at 10:45–11:30 /mi (≈4 mi).
-  - Easy run: 45 min · 6:40–7:05 /km — 45 min · 10:45–11:30 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Rest**
-- **Thu · Lift C · light legs** (30 min)
-  - Bench 3 × 5–8 at 70 kg, Squat 2 × 5 at 87.5 kg, Deadlift 2 × 5 at 112.5 kg.
-  - Bench: 3 × 5–8 @ 70 kg
-  - Squat (light): 2 × 5 @ 87.5 kg
-  - Deadlift (light): 2 × 5 @ 112.5 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Squat warm-up: 20 kg × 10, 52.5 kg × 5, 70 kg × 3. Deadlift warm-up: 20 kg × 10, 67.5 kg × 5, 90 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Fri · Tempo run** (40 min)
-  - 40 min: 2 × 8 min at 5:30–5:40 /km, 3 min easy jog between (≈6.5 km). — 40 min: 2 × 8 min at 8:50–9:05 /mi, 3 min easy jog between (≈4 mi).
+    1. Ramp-up: Squat 20 kg × 10, 55 kg × 5, 75 kg × 3.
+    2. Ramp-up: Bench 20 kg × 10, 42.5 kg × 5, 55 kg × 3.
+    3. Reminder: stop each set with 1–2 good reps left.
+- **Tue · Easy run** (45 min) — _Slow enough to talk in full sentences._
+  - Easy run: 45 min · 6:40–7:05 /km · ≈6.5 km — 45 min · 10:45–11:30 /mi · ≈4 mi
+    1. Keep it conversational the whole way.
+    2. Reminder: paces are a guide; go by effort on hills or tired legs.
+- **Wed · Tempo run** (40 min) — _Your one hard run of the week. This keeps your speed._
   - Warm-up: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
   - Tempo: 2 × 8 min · 5:30–5:40 /km · 3 min easy jog between — 2 × 8 min · 8:50–9:05 /mi · 3 min easy jog between
   - Cool-down: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
-  - How to: Warm up for 10 minutes at easy pace. Run 2 × 8 minutes at 5:30–5:40 /km: comfortably hard, you can say a few words but not hold a conversation. — Run 2 × 8 minutes at 8:50–9:05 /mi: comfortably hard, you can say a few words but not hold a conversation. Jog easily for 3 minutes between them. Cool down for 10 minutes at easy pace. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+  - Total: 40 min · ≈6.5 km — 40 min · ≈4 mi
+    1. Warm up 10 min easy.
+    2. Run 2 × 8 min at 5:30–5:40 /km, with 3 min easy jog between: you can say a few words, not hold a conversation. — Run 2 × 8 min at 8:50–9:05 /mi, with 3 min easy jog between: you can say a few words, not hold a conversation.
+    3. Cool down 10 min easy.
+- **Thu · Lift B** (40 min) — _Deadlift and bench: steady strength work that leaves energy for your runs._
+  - Deadlift: 3 × 5–8 @ 117.5 kg
+  - Bench: 3 × 5–8 @ 70 kg
+    1. Ramp-up: Deadlift 20 kg × 10, 70 kg × 5, 95 kg × 3.
+    2. Ramp-up: Bench 20 kg × 10, 42.5 kg × 5, 55 kg × 3.
+- **Fri · Rest**
 - **Sat · Rest**
-- **Sun · Long run** (55 min)
-  - 55 min at 6:40–7:05 /km (≈8 km). — 55 min at 10:45–11:30 /mi (≈5 mi).
-  - Long run: 55 min · 6:40–7:05 /km — 55 min · 10:45–11:30 /mi
-  - How to: Easy the whole way: you should be able to talk in full sentences at the end. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Long run** (55 min) — _Your longest run, all at easy pace._
+  - Long run: 55 min · 6:40–7:05 /km · ≈8 km — 55 min · 10:45–11:30 /mi · ≈5 mi
+    1. Start slower than feels necessary and stay easy to the end.
 
 ### Week 8 — Peak and retest (Weeks 7–8)
 
 _Week 7 is the peak for both. Week 8 backs off and retests both._
 
-- **Mon · Lift test** (35 min)
-  - Retest day. Bench: one set of as many good reps as possible at 70 kg; Squat: one set of as many good reps as possible at 92.5 kg; Deadlift: one set of as many good reps as possible at 117.5 kg. Then lighter sets to finish.
+- **Mon · Lift test** (45 min) — _Retest day: see how many reps you get at your week 1 weights._
   - Bench test: 1 set, as many good reps as possible @ 70 kg · stop 1 rep short of failure
   - Bench (light): 2 × 5 @ 62.5 kg
   - Squat test: 1 set, as many good reps as possible @ 92.5 kg · stop 1 rep short of failure
   - Squat (light): 2 × 5 @ 82.5 kg
   - Deadlift test: 1 set, as many good reps as possible @ 117.5 kg · stop 1 rep short of failure
   - Deadlift (light): 2 × 5 @ 105 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 42.5 kg × 5, 55 kg × 3. Squat warm-up: 20 kg × 10, 55 kg × 5, 75 kg × 3. Deadlift warm-up: 20 kg × 10, 70 kg × 5, 95 kg × 3. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set.
-- **Tue · Easy run** (35 min)
-  - 35 min at 6:40–7:05 /km (≈5 km). — 35 min at 10:45–11:30 /mi (≈3 mi).
-  - Easy run: 35 min · 6:40–7:05 /km — 35 min · 10:45–11:30 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
-- **Wed · Rest**
-- **Thu · Light lift** (25 min)
-  - Bench 2 × 5 at 62.5 kg, Squat 2 × 5 at 82.5 kg, Deadlift 2 × 5 at 105 kg.
-  - Bench (light): 2 × 5 @ 62.5 kg
-  - Squat (light): 2 × 5 @ 82.5 kg
-  - Deadlift (light): 2 × 5 @ 105 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 37.5 kg × 5, 50 kg × 3. Squat warm-up: 20 kg × 10, 50 kg × 5, 65 kg × 3. Deadlift warm-up: 20 kg × 10, 62.5 kg × 5, 85 kg × 3. Rest 2–3 minutes between working sets, a little less on light sets.
-- **Fri · Time trial: 5K** (55 min)
-  - 15 min easy, then a 5K time trial, then 10 min easy (≈8.5 km). — 15 min easy, then a 5K time trial, then 10 min easy (≈5.5 mi).
+    1. Ramp-up sets: Bench 20 kg × 10, 42.5 kg × 5, 55 kg × 3; Squat 20 kg × 10, 55 kg × 5, 75 kg × 3; Deadlift 20 kg × 10, 70 kg × 5, 95 kg × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
+- **Tue · Easy run** (35 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 35 min · 6:40–7:05 /km · ≈5 km — 35 min · 10:45–11:30 /mi · ≈3 mi
+    1. Keep it conversational the whole way.
+- **Wed · Time trial: 5K** (55 min) — _Test day: run your 5K as fast as you can hold evenly._
   - Warm-up: 15 min · 6:40–7:05 /km · finish with 3 relaxed strides — 15 min · 10:45–11:30 /mi · finish with 3 relaxed strides
   - 5K time trial: Start around 5:05–5:10 /km — Start around 8:10–8:20 /mi
   - Cool-down: 10 min · 6:40–7:05 /km — 10 min · 10:45–11:30 /mi
-  - How to: Warm up for 15 minutes at easy pace, then 3 relaxed strides. Run 5K at the fastest pace you can hold evenly. Start around 5:05–5:10 /km and pick it up only in the last part. The starting pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly. Start around 8:10–8:20 /mi and pick it up only in the last part. The starting pace is a guide, not a prediction. Record your time. Choose a flat route, or the same route as your benchmark if you can. Cool down for 10 minutes at easy pace.
+  - Total: 55 min · ≈8.5 km — 55 min · ≈5.5 mi
+    1. Warm up 15 min easy, then 3 relaxed strides.
+    2. Run 5K at the fastest pace you can hold evenly, starting around 5:05–5:10 /km. That pace is a guide, not a prediction. — Run 5K at the fastest pace you can hold evenly, starting around 8:10–8:20 /mi. That pace is a guide, not a prediction.
+    3. Record your time, then cool down 10 min easy.
+- **Thu · Light lift** (25 min) — _Easy lifting to stay fresh for the rest of test week._
+  - Deadlift (light): 2 × 5 @ 105 kg
+  - Bench (light): 2 × 5 @ 62.5 kg
+    1. Ramp-up: Deadlift 20 kg × 10, 62.5 kg × 5, 85 kg × 3.
+    2. Ramp-up: Bench 20 kg × 10, 37.5 kg × 5, 50 kg × 3.
+    3. Keep every rep quick and easy.
+- **Fri · Rest**
 - **Sat · Rest**
-- **Sun · Easy run** (35 min)
-  - 35 min at 6:40–7:05 /km (≈5 km). — 35 min at 10:45–11:30 /mi (≈3 mi).
-  - Easy run: 35 min · 6:40–7:05 /km — 35 min · 10:45–11:30 /mi
-  - How to: Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift.
+- **Sun · Easy run** (35 min) — _Short and easy, to stay fresh for test week._
+  - Easy run: 35 min · 6:40–7:05 /km · ≈5 km — 35 min · 10:45–11:30 /mi · ≈3 mi
+    1. Keep it conversational the whole way.
 
 ## e. Beginner with an injury note, no running background, 3 days
 
 - **Template:** Endurance focus (scenario endurance_push, selected for lower_side; priority lift —)
 - **Units:** kg (step 2.5, bar 20); run units default km, both km and mi provided
 - **Schedule:** 3 days available → 3 sessions (1 lift, 2 run), 4 rest
-- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · runWalk true · hardRunsAllowed false · runTest effort check · liftTest rep_check
-- **Paces** (from 5K 34:00; 5K equivalent 2040 s): easy 8:40–9:20 /km — 14:00–15:00 /mi · tempo 7:10–7:25 /km — 11:35–11:55 /mi · intervals 6:45–6:55 /km — 10:50–11:10 /mi · test —
+- **Flags:** templateFallback false · minimumDaysNote false · cappedByLimits false · volumeCapped true · runWalk true · hardRunsAllowed false · runTest effort check · liftTest rep_check
+- **Paces** (from 5K 34:00; 5K equivalent 2040 s): easy 8:40–9:20 /km — 14:00–15:00 /mi · tempo 7:10–7:25 /km — 11:35–11:55 /mi · intervals 6:45–6:55 /km — 10:50–11:10 /mi · test — · used: none
 - **Goal:** Bench 50 → hold, Squat 70 → hold, Deadlift 80 → hold; run: 5K 34:00 → 5K 32:38 (scenario)
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
 - **Day order:** Mon F · Tue - · Wed T · Thu - · Fri - · Sat LR · Sun -
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 40 | 55 | — | 30 | 95 |
-| 2 | Foundation | 40 | 55 | — | 30 | 95 |
-| 3 | Build | 40 | 60 | — | 35 | 100 |
-| 4 | Build | 40 | 60 | — | 35 | 100 |
-| 5 | Build | 40 | 65 | — | 40 | 105 |
-| 6 | Build | 40 | 65 | — | 40 | 105 |
-| 7 | Peak and retest | 40 | 65 | — | 40 | 105 |
-| 8 | Peak and retest | 35 | 55 | — | 25 | 90 |
+| 1 | Foundation | 45 | 50 | — | 30 | 95 |
+| 2 | Foundation | 45 | 50 | — | 30 | 95 |
+| 3 | Build | 45 | 55 | — | 35 | 100 |
+| 4 | Build | 45 | 55 | — | 35 | 100 |
+| 5 | Build | 45 | 60 | — | 40 | 105 |
+| 6 | Build | 45 | 60 | — | 40 | 105 |
+| 7 | Peak and retest | 45 | 60 | — | 40 | 105 |
+| 8 | Peak and retest | 45 | 55 | — | 25 | 100 |
 
 ### At a glance
 
@@ -451,56 +476,59 @@ _Week 7 is the peak for both. Week 8 backs off and retests both._
 | Bench | 40 kg | 40 kg | 40 kg | 40 kg | 42.5 kg | 42.5 kg | 42.5 kg | Test · 40 kg |
 | Squat | 55 kg | 55 kg | 55 kg | 55 kg | 57.5 kg | 57.5 kg | 57.5 kg | Test · 55 kg |
 | Deadlift | 62.5 kg | 62.5 kg | 62.5 kg | 62.5 kg | 65 kg | 65 kg | 65 kg | Test · 62.5 kg |
-| Run/walk (Wed) | 25 min · 1:1 | 25 min · 1:1 | 25 min · 2:1 | 25 min · 2:1 | 25 min · 3:1 | 25 min · 3:1 | 25 min · 3:1 | Effort check |
+| Run/walk (Wed) | 20 min · 1:1 | 20 min · 1:1 | 20 min · 2:1 | 20 min · 2:1 | 20 min · 3:1 | 20 min · 3:1 | 20 min · 3:1 | Effort check |
 | Long run/walk (Sat) | 30 min · 1:1 | 30 min · 1:1 | 35 min · 2:1 | 35 min · 2:1 | 40 min · 3:1 | 40 min · 3:1 | 40 min · 3:1 | 25 min · 3:1 |
 
 ### Week 1 — Foundation (Weeks 1–2)
 
 _Learn your paces. Lifting holds your strength with steady sets of five._
 
-- **Mon · Full-body lift** (40 min)
-  - Squat 3 × 5 at 55 kg, Bench 3 × 5 at 40 kg, Deadlift 3 × 5 at 62.5 kg.
-  - Squat: 3 × 5 @ 55 kg
-  - Bench: 3 × 5 @ 40 kg
-  - Deadlift: 3 × 5 @ 62.5 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 20 kg × 10, 32.5 kg × 5, 45 kg × 3. Bench warm-up: 20 kg × 10, 25 kg × 5, 32.5 kg × 3. Deadlift warm-up: 20 kg × 10, 37.5 kg × 5, 50 kg × 3. Sets of 5: smooth and repeatable, with 2–3 reps left in the tank. Rest 2–3 minutes between working sets, a little less on light sets.
+- **Mon · Full-body lift** (45 min) — _One full-body session that keeps all three lifts strong while running leads._
+  - Squat: 2 × 5 @ 55 kg
+  - Bench: 2 × 5 @ 40 kg
+  - Deadlift: 2 × 5 @ 62.5 kg
+    1. Ramp-up sets: Squat 20 kg × 10, 32.5 kg × 5, 45 kg × 3; Bench 20 kg × 10, 25 kg × 5, 32.5 kg × 3; Deadlift 20 kg × 10, 37.5 kg × 5, 50 kg × 3.
+    2. Reminder: stop each set with 1–2 good reps left.
 - **Tue · Rest**
-- **Wed · Run/walk** (25 min)
-  - 25 min alternating 1 min running and 1 min walking.
-  - Run/walk: 25 min · run 1 min / walk 1 min
-  - How to: Alternate 1 minute of running with 1 minute of brisk walking. Run slowly enough to talk. If you can't, slow down; the walking breaks are part of the plan. Effort-check baseline: inside this run, pick a route of about 20 minutes you can repeat. Run it at conversational effort, record the time, and rate the effort from 1 to 10. You will repeat it in week 8.
+- **Wed · Run/walk** (20 min) — _Running and walking in turns, building your running a little at a time._
+  - Run/walk: 20 min · run 1 min / walk 1 min
+    1. Alternate 1 min running with 1 min brisk walking.
+    2. If you can't talk while running, slow down.
+    3. Effort-check baseline: inside this run, time a route of about 20 min you can repeat, at conversational effort. Note the time and rate the effort 1–10; you'll repeat it in week 8.
 - **Thu · Rest**
 - **Fri · Rest**
-- **Sat · Long run/walk** (30 min)
-  - 30 min alternating 1 min running and 1 min walking.
+- **Sat · Long run/walk** (30 min) — _Your longest session of the week, running and walking in turns._
   - Long run/walk: 30 min · run 1 min / walk 1 min
-  - How to: Alternate 1 minute of running with 1 minute of brisk walking. Run slowly enough to talk. If you can't, slow down; the walking breaks are part of the plan.
+    1. Alternate 1 min running with 1 min brisk walking.
+    2. If you can't talk while running, slow down.
 - **Sun · Rest**
 
 ### Week 8 — Peak and retest (Weeks 7–8)
 
 _Week 7 is the biggest running week. Week 8 backs off and retests your run and your lifts._
 
-- **Mon · Lift test** (35 min)
-  - Retest day. Bench: one set of as many good reps as possible at 40 kg; Squat: one set of as many good reps as possible at 55 kg; Deadlift: one set of as many good reps as possible at 62.5 kg. Then lighter sets to finish.
+- **Mon · Lift test** (45 min) — _Retest day: see how many reps you get at your week 1 weights._
   - Bench test: 1 set, as many good reps as possible @ 40 kg · stop 2–3 reps short of failure
   - Bench (light): 2 × 5 @ 35 kg
   - Squat test: 1 set, as many good reps as possible @ 55 kg · stop 2–3 reps short of failure
   - Squat (light): 2 × 5 @ 50 kg
   - Deadlift test: 1 set, as many good reps as possible @ 62.5 kg · stop 2–3 reps short of failure
   - Deadlift (light): 2 × 5 @ 57.5 kg
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 25 kg × 5, 32.5 kg × 3. Squat warm-up: 20 kg × 10, 32.5 kg × 5, 45 kg × 3. Deadlift warm-up: 20 kg × 10, 37.5 kg × 5, 50 kg × 3. Test set: as many good reps as possible at the weight shown, then stop 2–3 reps short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set.
+    1. Ramp-up sets: Bench 20 kg × 10, 25 kg × 5, 32.5 kg × 3; Squat 20 kg × 10, 32.5 kg × 5, 45 kg × 3; Deadlift 20 kg × 10, 37.5 kg × 5, 50 kg × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 2–3 reps short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
 - **Tue · Rest**
-- **Wed · Effort check** (30 min)
-  - The same easy loop as week 1, about 20 min, timed and rated.
+- **Wed · Effort check** (30 min) — _Repeat your week 1 loop at the same easy effort and compare._
   - Effort-check loop: 20 min · conversational effort · record time and effort 1–10
-  - How to: Jog or walk easily for 5 minutes before and after. Run the same route you used in week 1, about 20 minutes, at conversational effort. Use the same run/walk pattern as week 1: 1 min running, 1 min walking. Record the time and rate the effort from 1 to 10. The same route at the same effort, faster or easier, is progress. This is not a race: keep it conversational.
+    1. Jog or walk easily for 5 min first.
+    2. Run the same route as week 1, about 20 min, at the same easy effort and the same run/walk pattern (1 min / 1 min).
+    3. Record the time and rate the effort from 1 to 10. Faster or easier at the same effort is progress.
 - **Thu · Rest**
 - **Fri · Rest**
-- **Sat · Run/walk** (25 min)
-  - 25 min alternating 3 min running and 1 min walking.
+- **Sat · Run/walk** (25 min) — _Running and walking in turns, building your running a little at a time._
   - Run/walk: 25 min · run 3 min / walk 1 min
-  - How to: Alternate 3 minutes of running with 1 minute of brisk walking. Run slowly enough to talk. If you can't, slow down; the walking breaks are part of the plan.
+    1. Alternate 3 min running with 1 min brisk walking.
+    2. If you can't talk while running, slow down.
 - **Sun · Rest**
 
 ## f. 1-day athlete
@@ -508,23 +536,25 @@ _Week 7 is the biggest running week. Week 8 backs off and retests your run and y
 - **Template:** Balanced (scenario balanced, selected for close_profile; priority lift —)
 - **Units:** kg (step 2.5, bar 20); run units default km, both km and mi provided
 - **Schedule:** 1 days available → 1 sessions (1 lift, 1 run), 6 rest
-- **Flags:** templateFallback false · minimumDaysNote true · cappedByLimits false · runWalk false · hardRunsAllowed true · runTest effort check · liftTest working_set
-- **Paces** (from 5K 25:00; 5K equivalent 1500 s): easy 6:25–6:50 /km — 10:20–11:00 /mi · tempo 5:15–5:25 /km — 8:30–8:45 /mi · intervals 4:55–5:05 /km — 8:00–8:10 /mi · test —
-- **Goal:** Bench 85 → 87.5 (scenario), Squat 110 → 113.5 (scenario), Deadlift 140 → 144 (scenario); run: 5K 25:00 → 5K 24:30 (scenario)
+- **Flags:** templateFallback false · minimumDaysNote true · cappedByLimits false · volumeCapped false · runWalk false · hardRunsAllowed true · runTest effort check · liftTest working_set
+- **Paces** (from 5K 25:00; 5K equivalent 1500 s): easy 6:25–6:50 /km — 10:20–11:00 /mi · tempo 5:15–5:25 /km — 8:30–8:45 /mi · intervals 4:55–5:05 /km — 8:00–8:10 /mi · test — · used: easy
+- **Goal:** Bench 85 → 87.5 (scenario), Squat 110 → 112.5 (scenario), Deadlift 140 → 145 (scenario); run: 5K 25:00 → 5K 24:30 (scenario)
+- **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
 - **Day order:** Mon C · Tue - · Wed - · Thu - · Fri - · Sat - · Sun -
 
 ### Weekly totals
 
 | Week | Phase | Lift min | Run min | Run distance | Long run | Total min |
 |---|---|---|---|---|---|---|
-| 1 | Foundation | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 2 | Foundation | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 3 | Build | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 4 | Build | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 5 | Build | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 6 | Build | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 7 | Peak and retest | 40 | 15 | ≈2.5 km / ≈1.5 mi | — | 55 |
-| 8 | Peak and retest | 35 | 15 | ≈2.5 km / ≈1.5 mi | — | 50 |
+| 1 | Foundation | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 2 | Foundation | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 3 | Build | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 4 | Build | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 5 | Build | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 6 | Build | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 7 | Peak and retest | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
+| 8 | Peak and retest | 45 | 15 | ≈2.5 km / ≈1.5 mi | — | 60 |
 
 ### At a glance
 
@@ -539,13 +569,16 @@ _Week 7 is the biggest running week. Week 8 backs off and retests your run and y
 
 _Learn your weights and your paces. Finish every session feeling you had more to give._
 
-- **Mon · Full-body lift + easy run** (55 min)
-  - Squat 3 × 5–8 at 85 kg, Bench 3 × 5–8 at 67.5 kg, Deadlift 3 × 5–8 at 110 kg. Then: 15 min at 6:25–6:50 /km (≈2.5 km). — Squat 3 × 5–8 at 85 kg, Bench 3 × 5–8 at 67.5 kg, Deadlift 3 × 5–8 at 110 kg. Then: 15 min at 10:20–11:00 /mi (≈1.5 mi).
-  - Squat: 3 × 5–8 @ 85 kg
-  - Bench: 3 × 5–8 @ 67.5 kg
-  - Deadlift: 3 × 5–8 @ 110 kg
-  - Easy run: 15 min · 6:25–6:50 /km — 15 min · 10:20–11:00 /mi
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Squat warm-up: 20 kg × 10, 50 kg × 5, 67.5 kg × 3. Bench warm-up: 20 kg × 10, 40 kg × 5, 55 kg × 3. Deadlift warm-up: 20 kg × 10, 65 kg × 5, 87.5 kg × 3. 5–8 reps: finish each set with 1–2 good reps left. Add a rep a week while the weight stays the same. Rest 2–3 minutes between working sets, a little less on light sets. Then the run: 15 minutes. Conversational: you can talk in full sentences. Paces are a guide. On hills, in heat or on tired legs, go by effort and let the pace drift. Effort-check baseline: inside this run, pick a route of about 15 minutes you can repeat. Run it at conversational effort, record the time, and rate the effort from 1 to 10. You will repeat it in week 8.
+- **Mon · Full-body lift + easy run** (60 min) — _Your whole week in one session: lifts first, then a short easy run._
+  - Squat: 2 × 5–8 @ 85 kg
+  - Bench: 2 × 5–8 @ 67.5 kg
+  - Deadlift: 2 × 5–8 @ 110 kg
+  - Easy run: 15 min · 6:25–6:50 /km · ≈2.5 km — 15 min · 10:20–11:00 /mi · ≈1.5 mi
+    1. Ramp-up sets: Squat 20 kg × 10, 50 kg × 5, 67.5 kg × 3; Bench 20 kg × 10, 40 kg × 5, 55 kg × 3; Deadlift 20 kg × 10, 65 kg × 5, 87.5 kg × 3.
+    2. Reminder: stop each set with 1–2 good reps left.
+    3. Keep it conversational the whole way.
+    4. Effort-check baseline: inside this run, time a route of about 15 min you can repeat, at conversational effort. Note the time and rate the effort 1–10; you'll repeat it in week 8.
+    5. Reminder: paces are a guide; go by effort on hills or tired legs.
 - **Tue · Rest**
 - **Wed · Rest**
 - **Thu · Rest**
@@ -557,8 +590,7 @@ _Learn your weights and your paces. Finish every session feeling you had more to
 
 _Week 7 is the peak for both. Week 8 backs off and retests both._
 
-- **Mon · Lift test + effort check** (50 min)
-  - Retest day. Bench: one set of as many good reps as possible at 67.5 kg; Squat: one set of as many good reps as possible at 85 kg; Deadlift: one set of as many good reps as possible at 110 kg. Then lighter sets to finish. Then: The same easy loop as week 1, about 15 min, timed and rated.
+- **Mon · Lift test + effort check** (60 min) — _Retest day: lift at your week 1 weights, then repeat your easy loop._
   - Bench test: 1 set, as many good reps as possible @ 67.5 kg · stop 1 rep short of failure
   - Bench (light): 2 × 5 @ 60 kg
   - Squat test: 1 set, as many good reps as possible @ 85 kg · stop 1 rep short of failure
@@ -566,7 +598,11 @@ _Week 7 is the peak for both. Week 8 backs off and retests both._
   - Deadlift test: 1 set, as many good reps as possible @ 110 kg · stop 1 rep short of failure
   - Deadlift (light): 2 × 5 @ 100 kg
   - Effort-check loop: 15 min · conversational effort · record time and effort 1–10
-  - How to: Warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Bench warm-up: 20 kg × 10, 40 kg × 5, 55 kg × 3. Squat warm-up: 20 kg × 10, 50 kg × 5, 67.5 kg × 3. Deadlift warm-up: 20 kg × 10, 65 kg × 5, 87.5 kg × 3. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. A good rep has the same depth and control as your first. Write down the reps for each lift: that is your week-8 result. Finish with the lighter sets shown. Rest 3 minutes before each test set. Then the run: 15 minutes. Run the same route you used in week 1, about 15 minutes, at conversational effort. Record the time and rate the effort from 1 to 10. The same route at the same effort, faster or easier, is progress. This is not a race: keep it conversational.
+    1. Ramp-up sets: Bench 20 kg × 10, 40 kg × 5, 55 kg × 3; Squat 20 kg × 10, 50 kg × 5, 67.5 kg × 3; Deadlift 20 kg × 10, 65 kg × 5, 87.5 kg × 3.
+    2. Test set: as many good reps as possible at the weight shown, then stop 1 rep short of failure. Rest 3 minutes before each one.
+    3. Write down your reps for each lift, then finish with the lighter sets.
+    4. Run the same route as week 1, about 15 min, at the same easy effort.
+    5. Record the time and rate the effort from 1 to 10. Faster or easier at the same effort is progress.
 - **Tue · Rest**
 - **Wed · Rest**
 - **Thu · Rest**
