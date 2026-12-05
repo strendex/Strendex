@@ -135,7 +135,7 @@ describe("reference athlete (100 / 140 / 180 kg, 5K 22:30, 36–50 km, 6 days, b
   it("retests with a 5K time trial in the tempo slot of week 8", () => {
     assert.deepEqual(p.flags.runTest, { kind: "time_trial", distanceLabel: "5K" });
     assert.equal(p.weeks[7].days[2].run?.kind, "time_trial");
-    assert.equal(p.weeks[7].days[2].title, "Time trial: 5K");
+    assert.equal(p.weeks[7].days[2].title, "5K test");
   });
 });
 
@@ -391,7 +391,7 @@ describe("plan limits (D1)", () => {
     assert.equal(p.flags.liftTest, "rep_check");
     for (const w of p.weeks) for (const d of w.days) assert.notEqual(d.run?.hard, true);
     assert.ok(p.weeks[0].days.some((d) => d.howTo.some((h) => h.km.startsWith("Effort-check baseline"))));
-    assert.ok(p.weeks[7].days[0].items.some((it) => it.spec.km.includes("stop 2–3 reps short of failure")));
+    assert.ok(p.weeks[7].days[0].howTo.some((h) => h.km.includes("stop 2–3 reps short of failure")));
   });
 
   it("turns tempo into easy running with strides when hard runs are not allowed", () => {
@@ -635,11 +635,12 @@ describe("running caps (fix 6)", () => {
 describe("at a glance and paces used (fixes 7 and 8)", () => {
   it("names the session when a slot changes kind", () => {
     const p = plan(RUNNER);
-    const tempo = p.atAGlance.rows.find((r) => r.label === "Tempo run (Fri)")!;
-    assert.equal(tempo.cells[0].km, "2 × 8 min");
-    assert.match(tempo.cells[7].km, /^Easy \d+ min$/);
-    const intervals = p.atAGlance.rows.find((r) => r.label === "Intervals (Wed)")!;
-    assert.equal(intervals.cells[7].km, "10K time trial");
+    const tempo = p.atAGlance.rows.find((r) => r.label === "Tempo run")!;
+    assert.equal(tempo.sub.km, "Friday · main set");
+    assert.equal(tempo.cells[0].km, "2×8");
+    assert.match(tempo.cells[7].km, /^Easy \d+$/);
+    const intervals = p.atAGlance.rows.find((r) => r.label === "Intervals")!;
+    assert.equal(intervals.cells[7].km, "10K test");
   });
 
   it("lists only the paces this athlete's sessions use", () => {
@@ -653,5 +654,64 @@ describe("at a glance and paces used (fixes 7 and 8)", () => {
       const zones = new Set(p.weeks.flatMap((w) => w.days.flatMap((d) => d.run?.zones ?? [])));
       assert.deepEqual(new Set(p.paces.used), zones);
     }
+  });
+});
+
+describe("design wording (Phase B copy pass)", () => {
+  const p = plan(REFERENCE_ATHLETE);
+  const w1 = p.weeks[0].days;
+
+  it("titles sessions by their lifts and runs", () => {
+    assert.deepEqual(w1.map((d) => d.title), [
+      "Bench + squat", "Easy run", "Tempo run", "Bench + deadlift", "Rest", "Bench + light legs", "Long run",
+    ]);
+    assert.equal(p.weeks[7].days[0].title, "Bench, squat + deadlift test");
+    assert.equal(p.weeks[7].days[3].title, "Light bench + deadlift");
+  });
+
+  it("writes lift items as sets of reps at a weight", () => {
+    assert.deepEqual(w1[0].items.map((i) => [i.name, i.spec.km]), [
+      ["Bench press", "4 sets of 5–8 reps at 77.5 kg"],
+      ["Squat", "3 sets of 5 reps at 110 kg"],
+    ]);
+    assert.equal(p.weeks[7].days[0].items[0].spec.km, "1 set, max good reps at 77.5 kg, then 2 sets of 5 reps at 70 kg");
+  });
+
+  it("splits run items into time, pace and distance", () => {
+    assert.deepEqual(w1[1].items.map((i) => [i.name, i.spec.km, i.spec.mi]), [
+      ["Time", "45 min, no stopping", "45 min, no stopping"],
+      ["Pace", "5:45–6:10 /km", "9:15–9:55 /mi"],
+      ["Distance", "about 7.5 km", "about 4.5 mi"],
+    ]);
+    assert.deepEqual(w1[2].items.map((i) => i.name), ["Warm-up", "Main set", "Between", "Cool-down", "Distance"]);
+    assert.deepEqual(p.weeks[7].days[2].items.map((i) => [i.name, i.spec.km]), [
+      ["Warm-up", "15 min easy + 3 relaxed strides"],
+      ["Test", "5K at about 4:30 /km"],
+      ["Cool-down", "10 min easy"],
+      ["Target", "under 22:30"],
+    ]);
+  });
+
+  it("names the phases and writes a note for every week from what changes", () => {
+    assert.deepEqual([...new Set(p.weeks.map((w) => w.phase.name))], ["Find your footing", "Build", "Peak and test"]);
+    assert.match(p.weeks[2].note, /^First step up: every lift goes up a little, your easy run grows to 50 minutes, your long run reaches 60 minutes and tempo efforts reach 9 minutes\.$/);
+    assert.match(p.weeks[4].note, /lifts go up again.*long run reaches 65 minutes.*tempo efforts reach 10 minutes/);
+    assert.match(p.weeks[1].note, /more reps on every bench set/);
+    assert.equal(p.weeks[7].note, "A lighter week, then you test your lifts and your 5K.");
+    for (const { p: q } of ALL) for (const w of q.weeks) assert.ok(w.note.length > 10);
+  });
+
+  it("gives the at-a-glance table short cells, a sub-label per row and a weekly running row", () => {
+    const rows = p.atAGlance.rows;
+    const bench = rows.find((r) => r.key === "bench")!;
+    assert.deepEqual([bench.label, bench.sub.km], ["Bench press", "4 × 5–8 · kg"]);
+    assert.deepEqual(bench.cells.map((c) => c.km), ["77.5", "77.5", "80", "80", "82.5", "82.5", "85", "Test"]);
+    const easy = rows.find((r) => r.label === "Easy run")!;
+    assert.equal(easy.sub.km, "Tuesday · min");
+    assert.deepEqual(easy.cells.map((c) => c.km), ["45", "45", "50", "50", "50", "50", "50", "35"]);
+    const total = rows.find((r) => r.kind === "total")!;
+    assert.deepEqual([total.sub.km, total.sub.mi], ["per week · km", "per week · mi"]);
+    assert.deepEqual(total.cells.map((c) => c.km), p.weeks.map((w) => String(w.totals.runDistance!.km)));
+    assert.equal(total.cells[0].km, "24");
   });
 });

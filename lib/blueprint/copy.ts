@@ -1,16 +1,17 @@
 // Display text for the Blueprint plan engine. Pure module.
 //
-// Every title, line, how-to step and guidance note in the plan is written here
-// from fixed templates and the engine's own numbers — never by AI.
+// Every title, line, item, how-to step, week note and guidance note in the
+// plan is written here from fixed templates and the engine's own numbers —
+// never by AI. Wording follows the approved report design
+// (docs/design/blueprint-v2-mockup.html).
 //
-// - `line` says what a session is FOR, in plain English. It never carries a
-//   weight, set, rep or duration: those live in `items`.
-// - `howTo` holds only steps specific to that session, at most a handful.
-//   General advice (paces are a guide, warm-up, reps in reserve, rest, double
-//   progression) is written once, in `guidance`.
+// - `line` says what a session is FOR. It never carries a weight, set, rep or
+//   duration: those live in `items`.
+// - `howTo` holds only steps specific to that session. General advice lives
+//   once, in `guidance`.
 // - Anything that names a pace or a distance is written once per run unit.
 
-import { LIFT_LABEL, formatWeight, warmUpSets } from "./loads";
+import { formatWeight, warmUpSets } from "./loads";
 import type {
   DayName,
   LiftId,
@@ -29,8 +30,9 @@ import type {
 export const same = (text: string): UnitText => ({ km: text, mi: text });
 const each = (fn: (unit: RunUnit) => string): UnitText => ({ km: fn("km"), mi: fn("mi") });
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const DAY_LONG: Record<DayName, string> = {
+export const DAY_LONG: Record<DayName, string> = {
   Mon: "Monday",
   Tue: "Tuesday",
   Wed: "Wednesday",
@@ -40,30 +42,102 @@ const DAY_LONG: Record<DayName, string> = {
   Sun: "Sunday",
 };
 
-// ---- Phases and templates ----------------------------------------------------------
+/** Short lift names, for titles: "Bench + squat". */
+export const LIFT_SHORT: Record<LiftId, string> = { bench: "Bench", squat: "Squat", deadlift: "Deadlift" };
+/** Full lift names, for items, the at-a-glance table and lift cards. */
+export const LIFT_NAME: Record<LiftId, string> = { bench: "Bench press", squat: "Squat", deadlift: "Deadlift" };
 
-export const PHASE_NAMES = ["Foundation", "Build", "Peak and retest"] as const;
+/** "Bench", "Bench + squat", "Squat, bench + deadlift". */
+export function joinLifts(names: string[]): string {
+  const [first, ...rest] = names;
+  if (!first) return "";
+  if (rest.length === 0) return first;
+  const tail = rest.map(lower);
+  return tail.length === 1 ? `${first} + ${tail[0]}` : `${first}, ${tail.slice(0, -1).join(", ")} + ${tail[tail.length - 1]}`;
+}
+
+/** "a, b and c" — for sentences. */
+export function joinWords(words: string[]): string {
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+// ---- Phases, weeks and templates ----------------------------------------------------
+
+export const PHASE_NAMES = ["Find your footing", "Build", "Peak and test"] as const;
 
 const PHASE_FOCUS: Record<TemplateId, readonly [string, string, string]> = {
   strength_focus: [
-    "Settle into your working weights. Start each rep range at the bottom with clean reps, and keep every run easy enough to talk.",
-    "The weights go up every two weeks. Add a rep inside the range before the weight rises; the runs grow slowly.",
-    "Week 7 is the heaviest week. Week 8 cuts the volume and retests your lifts and your run.",
+    "Lifts start at about 75–80% of your best. Nothing should feel close to failing. You're learning the routine.",
+    "Lifts step up every two weeks, and your runs grow a little at a time.",
+    "Week 7 is your heaviest. Week 8 is lighter, then you test your lifts and your run to see how far you've come.",
   ],
   endurance_focus: [
-    "Learn your paces. Lifting holds your strength with steady sets of five.",
-    "The quality runs get longer and the long run grows. Lifting stays at maintenance.",
-    "Week 7 is the biggest running week. Week 8 backs off and retests your run and your lifts.",
+    "Lifts start at about 75–80% of your best and hold steady while running leads. You're learning your paces.",
+    "Your runs build a little at a time. Lifts step up once, in week 5.",
+    "Week 7 is your biggest running week. Week 8 is lighter, then you test your run and your lifts.",
   ],
   balanced: [
-    "Learn your weights and your paces. Finish every session feeling you had more to give.",
-    "Lifts and runs build together, one small step at a time.",
-    "Week 7 is the peak for both. Week 8 backs off and retests both.",
+    "Lifts start at about 75–80% of your best and every run stays comfortable. You're learning the routine.",
+    "Lifts step up every two weeks while your runs grow a little at a time.",
+    "Week 7 is your heaviest. Week 8 is lighter, then you test your lifts and your run.",
   ],
 };
 
 export function phaseFocus(template: TemplateId, phaseIndex: 0 | 1 | 2): string {
   return PHASE_FOCUS[template][phaseIndex];
+}
+
+/** What changed from the week before, for the week note. */
+export type WeekChange = {
+  liftsUp: boolean;
+  easyTo: number | null;
+  longTo: number | null;
+  tempoTo: number | null;
+  intervalsTo: string | null;
+};
+
+export type WeekNoteContext = {
+  maintenance: boolean;
+  /** The strength focus lift, for "more reps on every bench set". */
+  focusLift: LiftId | null;
+  /** "your 5K" for a time trial, null for an effort check. */
+  runTestLabel: string | null;
+  hasLifts: boolean;
+};
+
+/** One short note per week, from what actually changes that week. */
+export function weekNote(week: number, change: WeekChange, ctx: WeekNoteContext): string {
+  if (week === 1) {
+    return ctx.maintenance
+      ? "Weights start at about 75–80% of your best and hold steady. Learn the routine and your paces."
+      : "Weights start at about 75–80% of your best. Nothing should feel close to failing. Learn the routine.";
+  }
+  if (week === 2) {
+    return ctx.focusLift
+      ? `Same weights and runs as week 1. Aim to get more reps on every ${lower(LIFT_SHORT[ctx.focusLift])} set.`
+      : "Same weights and runs as week 1. Aim for an extra rep where you can.";
+  }
+  if (week === 4) return "Same as week 3. Own these weights before the next step.";
+  if (week === 6) return "Same as week 5. Hitting your reps here means you're on track.";
+  if (week === 8) {
+    return ctx.runTestLabel
+      ? `A lighter week, then you test your lifts and your ${ctx.runTestLabel}.`
+      : "A lighter week, then you test your lifts and repeat your effort-check loop.";
+  }
+  const parts: string[] = [];
+  if (change.liftsUp) parts.push(week === 3 ? "every lift goes up a little" : week === 5 ? "lifts go up again" : "lifts go up one last step");
+  if (change.easyTo !== null) parts.push(`your easy run grows to ${change.easyTo} minutes`);
+  if (change.longTo !== null) parts.push(`your long run reaches ${change.longTo} minutes`);
+  if (change.tempoTo !== null) parts.push(`tempo efforts reach ${change.tempoTo} minutes`);
+  if (change.intervalsTo !== null) parts.push(`intervals grow to ${change.intervalsTo}`);
+  const reminder = ctx.hasLifts ? " Still stop every set with 1–2 good reps left." : "";
+  if (week === 7) {
+    if (parts.length === 0) return `Same as week 6: the last full week before the test.${reminder}`;
+    return `Your heaviest week: ${joinWords(parts)}.${reminder}`;
+  }
+  if (parts.length === 0) return "Same as last week. Own these weights and paces.";
+  return `${week === 3 ? "First" : "Second"} step up: ${joinWords(parts)}.`;
 }
 
 export const TEMPLATE_LABEL: Record<TemplateId, string> = {
@@ -87,7 +161,7 @@ export function guidanceText(hasPaces: boolean, missingLifts: LiftId[]): { paces
   ];
   if (missingLifts.length > 0) {
     lifting.push(
-      `No ${missingLifts.map((l) => LIFT_LABEL[l].toLowerCase()).join(" or ")} number was entered, so choose a weight you could lift 2–3 more times than written, and use it again for the week 8 test.`,
+      `No ${missingLifts.map((l) => lower(LIFT_SHORT[l])).join(" or ")} number was entered, so choose a weight you could lift 2–3 more times than written, and use it again for the week 8 test.`,
     );
   }
   return { paces, lifting };
@@ -120,28 +194,36 @@ const RUN_NOUN: Record<RunKind, string> = {
   long: "long run",
   long_tempo_finish: "long run",
   run_walk: "run/walk",
-  time_trial: "time trial",
+  time_trial: "test",
   effort_check: "effort check",
 };
 
 const freshFor = (next: NextRun) => (next ? `${DAY_LONG[next.day]}'s ${RUN_NOUN[next.kind]}` : "the rest of your week");
 
-export function liftTitle(template: TemplateId, slot: LiftSlot, sets: LiftSet[]): string {
-  if (slot === "test") return "Lift test";
-  if (slot === "light") return "Light lift";
-  if (slot === "F") return "Full-body lift";
-  if (template === "endurance_focus") return slot === "L" ? "Strength maintenance · light legs" : "Strength maintenance";
-  if (slot === "C") return "Lift C · light legs";
-  if (template === "strength_focus" && sets.length > 0) return `Lift ${slot} · ${LIFT_LABEL[sets[0].lift]} first`;
-  return `Lift ${slot}`;
+const uniqueLifts = (sets: LiftSet[]) => [...new Set(sets.map((s) => s.lift))];
+
+/** "Bench + squat", "Bench + light legs", "Light squat + bench", "Bench, squat + deadlift test". */
+export function liftTitle(slot: LiftSlot, sets: LiftSet[]): string {
+  const lifts = uniqueLifts(sets);
+  if (slot === "test") return `${joinLifts(uniqueLifts(sets.filter((s) => s.load === "test")).map((l) => LIFT_SHORT[l]))} test`;
+  if (slot === "light") return `Light ${lower(joinLifts(lifts.map((l) => LIFT_SHORT[l])))}`;
+  if (slot === "C" || slot === "L") {
+    const first = sets[0];
+    if (first && first.load === "light") {
+      return `Light ${lower(joinLifts(lifts.map((l) => LIFT_SHORT[l])))}`;
+    }
+    const heavy = uniqueLifts(sets.filter((s) => s.load !== "light")).map((l) => LIFT_SHORT[l]);
+    return `${joinLifts(heavy)} + light legs`;
+  }
+  return joinLifts(lifts.map((l) => LIFT_SHORT[l]));
 }
 
 /** What the session is for. No weights, sets, reps or minutes. */
 function liftLine(slot: LiftSlot, sets: LiftSet[], ctx: LiftTextContext, focus: LiftId | "overall" | null): string {
   const first = sets[0]?.lift;
   const second = sets.find((s) => s.lift !== first)?.lift;
-  const F = first ? LIFT_LABEL[first] : "Lifting";
-  const S = second ? LIFT_LABEL[second] : null;
+  const F = first ? LIFT_SHORT[first] : "Lifting";
+  const S = second ? LIFT_SHORT[second] : null;
   if (slot === "test") return "Retest day: see how many reps you get at your week 1 weights.";
   if (slot === "light") return "Easy lifting to stay fresh for the rest of test week.";
   if (slot === "F") {
@@ -162,22 +244,21 @@ function liftLine(slot: LiftSlot, sets: LiftSet[], ctx: LiftTextContext, focus: 
     : `Your second ${lower(F)} day${S ? `, paired with heavy ${lower(S)}` : ""}.`;
 }
 
-function setSpec(s: LiftSet, ctx: LiftTextContext): string {
+/** "4 sets of 5–8 reps at 77.5 kg". */
+function setPhrase(s: LiftSet, unit: WeightUnit): string {
   if (s.load === "test") {
-    const at = s.weight !== null ? ` @ ${formatWeight(s.weight, ctx.unit)}` : " @ your week-1 weight";
-    return `1 set, as many good reps as possible${at} · ${TEST_STOP[ctx.liftTest]}`;
+    return s.weight !== null ? `1 set, max good reps at ${formatWeight(s.weight, unit)}` : "1 set, max good reps at your week-1 weight";
   }
-  const scheme = `${s.sets} × ${s.reps}`;
-  return s.weight !== null
-    ? `${scheme} @ ${formatWeight(s.weight, ctx.unit)}`
-    : `${scheme} · a weight that leaves 2–3 reps in reserve`;
+  const scheme = `${s.sets} ${s.sets === 1 ? "set" : "sets"} of ${s.reps} reps`;
+  return s.weight !== null ? `${scheme} at ${formatWeight(s.weight, unit)}` : `${scheme}, a weight with 2–3 reps in reserve`;
 }
 
-function setName(s: LiftSet): string {
-  const label = LIFT_LABEL[s.lift];
-  if (s.load === "test") return `${label} test`;
-  if (s.load === "light" || s.load === "test_light") return `${label} (light)`;
-  return label;
+/** One item per lift: a test day reads "1 set, max good reps at 77.5 kg, then 2 sets of 5 reps at 70 kg". */
+function liftItems(sets: LiftSet[], unit: WeightUnit): PlanItem[] {
+  return uniqueLifts(sets).map((lift) => ({
+    name: LIFT_NAME[lift],
+    spec: same(sets.filter((s) => s.lift === lift).map((s) => setPhrase(s, unit)).join(", then ")),
+  }));
 }
 
 /** Ramp-up steps: one per lift, or one combined step for three or more lifts. */
@@ -187,7 +268,7 @@ function rampSteps(sets: LiftSet[], unit: WeightUnit): string[] {
   const parts: string[] = [];
   for (const [lift, weight] of top) {
     const ramp = warmUpSets(weight, unit);
-    if (ramp.length > 0) parts.push(`${LIFT_LABEL[lift]} ${ramp.map((r) => `${formatWeight(r.weight, unit)} × ${r.reps}`).join(", ")}`);
+    if (ramp.length > 0) parts.push(`${LIFT_SHORT[lift]} ${ramp.map((r) => `${formatWeight(r.weight, unit)} × ${r.reps}`).join(", ")}`);
   }
   if (parts.length === 0) return [];
   if (parts.length >= 3) return [`Ramp-up sets: ${parts.join("; ")}.`];
@@ -200,7 +281,6 @@ export function liftText(
   ctx: LiftTextContext,
   focus: LiftId | "overall" | null,
 ): { title: string; line: string; items: PlanItem[]; howTo: string[] } {
-  const items = sets.map((s) => ({ name: setName(s), spec: same(setSpec(s, ctx)) }));
   const howTo = rampSteps(sets, ctx.unit);
   if (slot === "test") {
     howTo.push(
@@ -213,7 +293,11 @@ export function liftText(
     howTo.push("Keep the light squats and deadlifts fast and smooth.");
   }
   if (ctx.first) howTo.push("Reminder: stop each set with 1–2 good reps left.");
-  return { title: liftTitle(ctx.template, slot, sets), line: liftLine(slot, sets, ctx, focus), items, howTo };
+  return { title: liftTitle(slot, sets), line: liftLine(slot, sets, ctx, focus), items: liftItems(sets, ctx.unit), howTo };
+}
+
+export function combinedTitle(test: boolean): string {
+  return test ? "Lift test + effort check" : "Full-body lift + easy run";
 }
 
 export function combinedLine(test: boolean): string {
@@ -233,7 +317,16 @@ export type RunSpec =
   | { kind: "intervals"; minutes: number; warm: number; reps: number; work: number; jog: number; cool: number }
   | { kind: "long_tempo_finish"; minutes: number; finish: number }
   | { kind: "run_walk"; minutes: number; run: number; walk: number; long: boolean }
-  | { kind: "time_trial"; minutes: number; warm: number; cool: number; distanceLabel: string; standInFor: string | null }
+  | {
+      kind: "time_trial";
+      minutes: number;
+      warm: number;
+      cool: number;
+      distanceLabel: string;
+      standInFor: string | null;
+      /** The benchmark time to beat, when the trial is at the benchmark distance. */
+      target: string | null;
+    }
   | { kind: "effort_check"; minutes: number; loop: number; runWalk: { run: number; walk: number } | null };
 
 const EFFORT: Record<"easy" | "tempo" | "interval", string> = {
@@ -246,14 +339,8 @@ function paceText(paces: Paces, zone: "easy" | "tempo" | "interval"): UnitText {
   return paces ? paces[zone].display : same(EFFORT[zone]);
 }
 
-/** The whole session, for runs with several parts. */
-const total = (minutes: number, d: PlanDistance | null): PlanItem => ({
-  name: "Total",
-  spec: d ? { km: `${minutes} min · ${d.display.km}`, mi: `${minutes} min · ${d.display.mi}` } : same(`${minutes} min`),
-});
-
-const withDistance = (text: UnitText, d: PlanDistance | null): UnitText =>
-  d ? { km: `${text.km} · ${d.display.km}`, mi: `${text.mi} · ${d.display.mi}` } : text;
+const distanceItem = (d: PlanDistance | null): PlanItem[] =>
+  d ? [{ name: "Distance", spec: { km: `about ${d.display.km.replace("≈", "")}`, mi: `about ${d.display.mi.replace("≈", "")}` } }] : [];
 
 export function runTitle(spec: RunSpec): string {
   switch (spec.kind) {
@@ -264,44 +351,33 @@ export function runTitle(spec: RunSpec): string {
     case "intervals": return "Intervals";
     case "long_tempo_finish": return "Long run, tempo finish";
     case "run_walk": return spec.long ? "Long run/walk" : "Run/walk";
-    case "time_trial": return `Time trial: ${spec.distanceLabel}`;
+    case "time_trial": return `${spec.distanceLabel} test`;
     case "effort_check": return "Effort check";
   }
 }
 
-/** A short summary for the at-a-glance table. */
-export function runGlance(spec: RunSpec): string {
-  switch (spec.kind) {
-    case "easy":
-    case "long":
-      return `${spec.minutes} min`;
-    case "easy_strides": return `${spec.minutes} min + strides`;
-    case "tempo": return `${spec.reps} × ${spec.work} min`;
-    case "intervals": return `${spec.reps} × ${spec.work} min`;
-    case "long_tempo_finish": return `${spec.minutes} min · last ${spec.finish} tempo`;
-    case "run_walk": return `${spec.minutes} min · ${spec.run}:${spec.walk}`;
-    case "time_trial": return `${spec.distanceLabel} time trial`;
-    case "effort_check": return "Effort check";
-  }
-}
-
-const GLANCE_KIND: Record<RunKind, string> = {
-  easy: "Easy",
-  long: "Long",
-  easy_strides: "Easy",
-  tempo: "Tempo",
-  intervals: "Intervals",
-  long_tempo_finish: "Long",
-  run_walk: "Run/walk",
-  time_trial: "",
-  effort_check: "",
-};
-
-/** A cell under a row whose week-1 session was `rowKind`: names the session when it is a different one. */
+/** The at-a-glance cell for a run: bare numbers, or the session's name when it changes kind. */
 export function glanceCell(rowKind: RunKind, spec: RunSpec): string {
-  const summary = runGlance(spec);
-  if (spec.kind === rowKind || spec.kind === "time_trial" || spec.kind === "effort_check") return summary;
-  return `${GLANCE_KIND[spec.kind]} ${summary}`;
+  switch (spec.kind) {
+    case "time_trial": return `${spec.distanceLabel} test`;
+    case "effort_check": return "Check";
+    case "tempo":
+    case "intervals": {
+      const v = `${spec.reps}×${spec.work}`;
+      return spec.kind === rowKind ? v : `${upper(spec.kind === "tempo" ? "tempo" : "intervals")} ${v}`;
+    }
+    default: {
+      const v = String(spec.minutes);
+      if (spec.kind === rowKind || (rowKind === "easy" && spec.kind === "easy_strides") || (rowKind === "long" && spec.kind === "long_tempo_finish")) return v;
+      if (spec.kind === "run_walk") return rowKind === "run_walk" ? v : `Run/walk ${v}`;
+      return `${spec.kind === "long" || spec.kind === "long_tempo_finish" ? "Long" : "Easy"} ${v}`;
+    }
+  }
+}
+
+/** The at-a-glance sub-label for a run row: "Tuesday · min", "Wednesday · main set". */
+export function glanceRunSub(day: DayName, spec: RunSpec): string {
+  return `${DAY_LONG[day]} · ${spec.kind === "tempo" || spec.kind === "intervals" ? "main set" : "min"}`;
 }
 
 export type RunTextContext = {
@@ -347,22 +423,27 @@ export function runText(
   const easy = paceText(paces, "easy");
   const tempo = paceText(paces, "tempo");
   const interval = paceText(paces, "interval");
-  const title = runTitle(spec);
   let items: PlanItem[];
   let howTo: UnitText[];
 
   switch (spec.kind) {
     case "easy":
     case "long":
-      items = [{ name: title, spec: withDistance(each((u) => `${spec.minutes} min · ${easy[u]}`), distance) }];
+      items = [
+        { name: "Time", spec: same(`${spec.minutes} min, no stopping`) },
+        { name: "Pace", spec: easy },
+        ...distanceItem(distance),
+      ];
       howTo = [
         same(spec.kind === "long" ? "Start slower than feels necessary and stay easy to the end." : "Keep it conversational the whole way."),
       ];
       break;
     case "easy_strides":
       items = [
-        { name: "Easy run", spec: withDistance(each((u) => `${spec.minutes} min · ${easy[u]}`), distance) },
-        { name: "Strides", spec: same("4 × 20 s relaxed, walk back between") },
+        { name: "Time", spec: same(`${spec.minutes} min`) },
+        { name: "Pace", spec: easy },
+        { name: "Strides", spec: same("4 × 20 s, relaxed, near the end") },
+        ...distanceItem(distance),
       ];
       howTo = [
         same("Run easy for most of it."),
@@ -373,38 +454,39 @@ export function runText(
     case "intervals": {
       const zone = spec.kind === "tempo" ? tempo : interval;
       items = [
-        { name: "Warm-up", spec: each((u) => `${spec.warm} min · ${easy[u]}`) },
-        {
-          name: spec.kind === "tempo" ? "Tempo" : "Intervals",
-          spec: each((u) => `${spec.reps} × ${spec.work} min · ${zone[u]} · ${spec.jog} min easy jog between`),
-        },
-        { name: "Cool-down", spec: each((u) => `${spec.cool} min · ${easy[u]}`) },
-        total(spec.minutes, distance),
+        { name: "Warm-up", spec: same(`${spec.warm} min easy`) },
+        { name: "Main set", spec: each((u) => `${spec.reps} × ${spec.work} min at ${zone[u]}`) },
+        { name: "Between", spec: same(`${spec.jog} min easy jog`) },
+        { name: "Cool-down", spec: same(`${spec.cool} min easy`) },
+        ...distanceItem(distance),
       ];
       howTo = [
-        same(`Warm up ${spec.warm} min easy.`),
-        each((u) =>
+        same(
           spec.kind === "tempo"
-            ? `Run ${spec.reps} × ${spec.work} min at ${zone[u]}, with ${spec.jog} min easy jog between: you can say a few words, not hold a conversation.`
-            : `Run ${spec.reps} × ${spec.work} min at ${zone[u]}, with ${spec.jog} min easy jog between. The last rep should be as fast as the first.`,
+            ? "Comfortably hard: steady breathing, only a few words at a time."
+            : "Hard but controlled. The last rep should be as fast as the first.",
         ),
-        same(`Cool down ${spec.cool} min easy.`),
+        same("Every effort should be the same pace. If the last one is much slower, start the first one slower next week."),
       ];
       break;
     }
     case "long_tempo_finish":
       items = [
-        { name: "Easy", spec: each((u) => `${spec.minutes - spec.finish} min · ${easy[u]}`) },
-        { name: "Tempo finish", spec: each((u) => `${spec.finish} min · ${tempo[u]}`) },
-        total(spec.minutes, distance),
+        { name: "Time", spec: same(`${spec.minutes} min`) },
+        { name: "Easy", spec: each((u) => `${spec.minutes - spec.finish} min at ${easy[u]}`) },
+        { name: "Finish", spec: each((u) => `${spec.finish} min at ${tempo[u]}`) },
+        ...distanceItem(distance),
       ];
       howTo = [
         same(`Run the first ${spec.minutes - spec.finish} min easy.`),
-        each((u) => `Finish with ${spec.finish} min at ${tempo[u]}, comfortably hard and even.`),
+        same(`Finish with ${spec.finish} min at tempo, comfortably hard and even.`),
       ];
       break;
     case "run_walk":
-      items = [{ name: title, spec: same(`${spec.minutes} min · run ${spec.run} min / walk ${spec.walk} min`) }];
+      items = [
+        { name: "Time", spec: same(`${spec.minutes} min`) },
+        { name: "Pattern", spec: same(`run ${spec.run} min, walk ${spec.walk} min`) },
+      ];
       howTo = [
         same(`Alternate ${spec.run} min running with ${spec.walk} min brisk walking.`),
         same("If you can't talk while running, slow down."),
@@ -413,30 +495,31 @@ export function runText(
     case "time_trial": {
       const test = paces?.test ?? null;
       items = [
-        { name: "Warm-up", spec: each((u) => `${spec.warm} min · ${easy[u]} · finish with 3 relaxed strides`) },
-        { name: `${spec.distanceLabel} time trial`, spec: test ? each((u) => `Start around ${test.display[u]}`) : same("Fastest even pace you can hold") },
-        { name: "Cool-down", spec: each((u) => `${spec.cool} min · ${easy[u]}`) },
-        total(spec.minutes, distance),
+        { name: "Warm-up", spec: same(`${spec.warm} min easy + 3 relaxed strides`) },
+        { name: "Test", spec: test ? each((u) => `${spec.distanceLabel} at about ${test.display[u]}`) : same(`${spec.distanceLabel}, fastest even pace`) },
+        { name: "Cool-down", spec: same(`${spec.cool} min easy`) },
+        ...(spec.target ? [{ name: "Target", spec: same(`under ${spec.target}`) }] : []),
       ];
       howTo = [
-        same(`Warm up ${spec.warm} min easy, then 3 relaxed strides.`),
         test
-          ? each((u) => `Run ${spec.distanceLabel} at the fastest pace you can hold evenly, starting around ${test.display[u]}. That pace is a guide, not a prediction.`)
-          : same(`Run ${spec.distanceLabel} at the fastest pace you can hold evenly. Start steady and pick it up only near the end.`),
+          ? each((u) => `Start at about ${test.display[u]}, not faster. Speed up only near the end if you feel good. That pace is a guide, not a prediction.`)
+          : same("Start steady, not fast. Speed up only near the end if you feel good."),
         ...(spec.standInFor
           ? [same(`This is a ${spec.distanceLabel} time trial, not a ${spec.standInFor.toLowerCase()}. Record it as a ${spec.distanceLabel} time.`)]
           : []),
-        same(`Record your time, then cool down ${spec.cool} min easy.`),
+        same("Write down your time."),
       ];
       break;
     }
     case "effort_check":
-      items = [{ name: "Effort-check loop", spec: same(`${spec.loop} min · conversational effort · record time and effort 1–10`) }];
+      items = [
+        { name: "Loop", spec: same(`about ${spec.loop} min, same route as week 1`) },
+        { name: "Effort", spec: same(spec.runWalk ? `conversational, run ${spec.runWalk.run} min / walk ${spec.runWalk.walk} min` : "conversational") },
+        { name: "Record", spec: same("time and effort, 1–10") },
+      ];
       howTo = [
         ...(spec.minutes > spec.loop ? [same(`Jog or walk easily for ${Math.round((spec.minutes - spec.loop) / 2)} min first.`)] : []),
-        same(
-          `Run the same route as week 1, about ${spec.loop} min, at the same easy effort${spec.runWalk ? ` and the same run/walk pattern (${spec.runWalk.run} min / ${spec.runWalk.walk} min)` : ""}.`,
-        ),
+        same("Run the same route as week 1 at the same easy effort."),
         same("Record the time and rate the effort from 1 to 10. Faster or easier at the same effort is progress."),
       ];
       break;
@@ -451,5 +534,5 @@ export function runText(
   if (ctx.first && spec.kind !== "run_walk") {
     howTo.push(same(paces ? "Reminder: paces are a guide; go by effort on hills or tired legs." : "Reminder: run by feel, at an effort you could talk through."));
   }
-  return { title, line: runLine(spec, ctx), items, howTo };
+  return { title: runTitle(spec), line: runLine(spec, ctx), items, howTo };
 }

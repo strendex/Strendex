@@ -134,6 +134,8 @@ export type WeekTotals = {
 export type PlanWeek = {
   week: number;
   phase: { name: string; range: (typeof PHASE_WEEKS)[number]; focus: string };
+  /** One short note on what this week asks for, from what changes in it. */
+  note: string;
   totals: WeekTotals;
   days: PlanDay[];
 };
@@ -157,7 +159,13 @@ export type GoalRun = {
   target: { label: string; time: string; source: "athlete" | "scenario" } | null;
 };
 
-export type GlanceRow = { key: string; label: string; kind: "lift" | "run"; cells: UnitText[] };
+/**
+ * One row of the at-a-glance table. Cells are short ("77.5", "45", "2×8"); the
+ * unit or meaning is in `sub` ("4 × 5–8 · kg", "Tuesday · min"). A cell names
+ * the session when it differs from the row's ("Easy 40", "5K test"). The
+ * "total" row is weekly running distance (or minutes when there is none).
+ */
+export type GlanceRow = { key: string; label: string; sub: UnitText; kind: "lift" | "run" | "total"; cells: UnitText[] };
 
 export type WarmUp = {
   lift: LiftId;

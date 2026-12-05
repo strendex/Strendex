@@ -1,0 +1,67 @@
+// The stored shape of a Performance Blueprint v2 report. Pure types plus a
+// shape check — safe to import from client and server.
+//
+// A v2 report carries the engine's TrainingPlan (every number), a small
+// `aiText` object (Phase C fills it; each field may be null and is then hidden),
+// and the server-owned score facts the old format also carried. The old
+// (ar-v11) AthleteReviewResponse has no `format` field and still renders with
+// ReportView.
+
+import type {
+  AssessmentAnswers,
+  AthleteReviewComputed,
+  AthleteReviewDiagnosis,
+  AthleteReviewResponse,
+  Scenario,
+} from "@/lib/athleteReview/types";
+import type { TrainingPlan } from "./types";
+
+export const BLUEPRINT_V2_FORMAT = "blueprint_v2" as const;
+
+/** The only AI-written text in a v2 report. Null fields are not shown. */
+export type BlueprintAiText = {
+  /** Bold lead of the summary sentence: "A strong lifter who runs well." */
+  summaryLead: string | null;
+  /** The rest of the summary sentence. */
+  summary: string | null;
+  /** "Why the plan is built this way" paragraph. */
+  why: string | null;
+};
+
+/**
+ * Only the answers the report reads. The full questionnaire holds free text
+ * (injury note, "what's holding you back") that the page never needs.
+ */
+export type RecoveryAnswers = Pick<AssessmentAnswers, "sleepHours" | "sleepQuality" | "stress" | "recovery">;
+
+export type BlueprintV2Result = {
+  format: typeof BLUEPRINT_V2_FORMAT;
+  plan: TrainingPlan;
+  aiText: BlueprintAiText;
+  computed: AthleteReviewComputed;
+  diagnosis: AthleteReviewDiagnosis;
+  scenarios: Scenario[];
+  recoveryAnswers: RecoveryAnswers;
+  meta: AthleteReviewResponse["meta"];
+};
+
+/** Either report format the delivery page can render. */
+export type BlueprintResult = AthleteReviewResponse | BlueprintV2Result;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Enough of a v2 report to render it. The server validated the rest. */
+export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result {
+  return (
+    isRecord(value) &&
+    value.format === BLUEPRINT_V2_FORMAT &&
+    isRecord(value.plan) &&
+    value.plan.version === 1 &&
+    Array.isArray(value.plan.weeks) &&
+    isRecord(value.aiText) &&
+    isRecord(value.computed) &&
+    isRecord(value.diagnosis) &&
+    Array.isArray(value.scenarios) &&
+    isRecord(value.recoveryAnswers)
+  );
+}

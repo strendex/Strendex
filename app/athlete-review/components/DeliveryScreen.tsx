@@ -19,6 +19,8 @@ import {
 } from "@/lib/athleteReview/deliveryClient";
 import { GeneratingScreen } from "./screens";
 import { Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
+import { isBlueprintV2Result } from "@/lib/blueprint/reportTypes";
+import BlueprintReportV2 from "./blueprint-v2/BlueprintReportV2";
 import ReportView from "./ReportView";
 
 const CONFIRMING_POLL_MS = 3_000;
@@ -163,7 +165,12 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
   if (delivery.state === "complete" && delivery.result) {
     return (
       <div className="ph-no-capture">
-        <ReportView result={delivery.result} />
+        {/* A v2 report has the plan engine's plan; anything else is the original format. */}
+        {isBlueprintV2Result(delivery.result) ? (
+          <BlueprintReportV2 result={delivery.result} />
+        ) : (
+          <ReportView result={delivery.result} />
+        )}
       </div>
     );
   }

@@ -15,25 +15,28 @@ import { BLOCK_WEEKS, PHASE_WEEKS, type AssessmentAnswers, type Scenario, type S
 import type { RunDistance } from "@/lib/scoring/core";
 
 import {
+  LIFT_NAME,
   PHASE_NAMES,
   TEMPLATE_LABEL,
   combinedLine,
+  combinedTitle,
   glanceCell,
+  glanceRunSub,
   guidanceText,
   liftText,
   phaseFocus,
   runText,
   runTitle,
   same,
+  weekNote,
   type NextRun,
   type Paces,
   type RunSpec,
+  type WeekChange,
 } from "./copy";
 import {
   LEG_LIFTS,
-  LIFT_LABEL,
   WEIGHT_UNITS,
-  formatWeight,
   lightWeight,
   roundToStep,
   testLightWeight,
@@ -467,7 +470,15 @@ function decideRunTest(
           distanceLabel,
           standInFor,
           seconds,
-          spec: { kind: "time_trial", minutes, warm, cool, distanceLabel, standInFor },
+          spec: {
+            kind: "time_trial",
+            minutes,
+            warm,
+            cool,
+            distanceLabel,
+            standInFor,
+            target: standInFor ? null : formatClock(run.seconds),
+          },
         };
       }
     }
@@ -682,7 +693,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
         return {
           day,
           kind: "combined",
-          title: `${lift.slot === "test" ? "Lift test" : "Full-body lift"} + ${rt.title.toLowerCase()}`,
+          title: combinedTitle(lift.slot === "test"),
           durationMinutes: lift.minutes + runOut.minutes,
           line: same(combinedLine(lift.slot === "test")),
           items: [...lt.items, ...rt.items],
@@ -704,9 +715,16 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
       trainedLastWeek = planLifts.filter((l) => trained.has(l));
     }
     const phaseIndex = week <= 2 ? 0 : week <= 6 ? 1 : 2;
+    const change = weekChange(dayList, specRow, weeks[weeks.length - 1]?.days ?? null, specGrid[specGrid.length - 2] ?? null);
     weeks.push({
       week,
       phase: { name: PHASE_NAMES[phaseIndex], range: PHASE_WEEKS[phaseIndex], focus: phaseFocus(template, phaseIndex) },
+      note: weekNote(week, change, {
+        maintenance: template === "endurance_focus",
+        focusLift: focus && focus !== "overall" ? focus : null,
+        runTestLabel: test.kind === "time_trial" ? test.distanceLabel : null,
+        hasLifts: liftDaysPerWeek > 0,
+      }),
       totals: weekTotals(dayList, order),
       days: dayList,
     });
@@ -856,9 +874,8 @@ function weekTotals(days: PlanDay[], order: SlotCode[]): PlanWeek["totals"] {
 
 /**
  * The at-a-glance table, read back from the sessions themselves, so it only
- * ever shows what is prescribed: a lift's working weight that week (or its
- * light or test weight when that is all it gets), and each run slot's actual
- * session, named when it changes kind.
+ * ever shows what is prescribed. Cells are short; the unit is in each row's
+ * `sub`. A run cell names the session when the slot changes kind that week.
  */
 function glance(
   weeks: PlanWeek[],
@@ -868,21 +885,22 @@ function glance(
   ctx: LiftContext,
 ): TrainingPlan["atAGlance"] {
   const rows: GlanceRow[] = [];
+  const num = (w: number) => (Number.isInteger(w) ? String(w) : w.toFixed(1));
   for (const lift of lifts) {
     const perWeek = weeks.map((w) => w.days.flatMap((d) => d.lift?.sets.filter((s) => s.lift === lift) ?? []));
     if (perWeek.every((sets) => sets.length === 0)) continue;
+    const firstWorking =
+      perWeek[0].find((s) => s.load === "working" && s.role === "priority") ?? perWeek[0].find((s) => s.load === "working");
+    const sub = firstWorking ? `${firstWorking.sets} × ${firstWorking.reps} · ${ctx.unit}` : ctx.unit;
     const cells = perWeek.map((sets) => {
-      const pick = (load: LiftSet["load"]) => sets.find((s) => s.load === load);
-      const show = (s: LiftSet) => (s.weight === null ? "by feel" : formatWeight(s.weight, ctx.unit));
-      const working = pick("working");
-      if (working) return same(working.weight === null ? "By feel" : formatWeight(working.weight, ctx.unit));
-      const tested = pick("test");
-      if (tested) return same(`Test · ${show(tested)}`);
-      const light = pick("light") ?? pick("test_light");
-      if (light) return same(`Light · ${show(light)}`);
+      const working = sets.find((s) => s.load === "working");
+      if (working) return same(working.weight === null ? "Feel" : num(working.weight));
+      if (sets.some((s) => s.load === "test")) return same("Test");
+      const light = sets.find((s) => s.load === "light" || s.load === "test_light");
+      if (light) return same(light.weight === null ? "Light" : `Light ${num(light.weight)}`);
       return same("—");
     });
-    rows.push({ key: lift, label: LIFT_LABEL[lift], kind: "lift", cells });
+    rows.push({ key: lift, label: LIFT_NAME[lift], sub: same(sub), kind: "lift", cells });
   }
   order.forEach((code, i) => {
     const first = specs[0][i];
@@ -892,9 +910,60 @@ function glance(
       const spec = row[i];
       return same(spec ? glanceCell(first.kind, spec) : "—");
     });
-    rows.push({ key: `run_${DAY_NAMES[i].toLowerCase()}`, label: `${label} (${DAY_NAMES[i]})`, kind: "run", cells });
+    rows.push({
+      key: `run_${DAY_NAMES[i].toLowerCase()}`,
+      label,
+      sub: same(glanceRunSub(DAY_NAMES[i], first)),
+      kind: "run",
+      cells,
+    });
   });
+  if (rows.some((r) => r.kind === "run")) {
+    const byDistance = weeks.every((w) => w.totals.runDistance !== null);
+    rows.push({
+      key: "running_total",
+      label: "Running",
+      sub: byDistance ? { km: "per week · km", mi: "per week · mi" } : same("per week · min"),
+      kind: "total",
+      cells: weeks.map((w) => {
+        const d = w.totals.runDistance;
+        return d ? { km: num(d.km), mi: num(d.mi) } : same(String(w.totals.runMinutes));
+      }),
+    });
+  }
   return { columns: weeks.map((w) => `Week ${w.week}`), rows };
+}
+
+/** What changed since the previous week, read from the sessions. */
+function weekChange(
+  days: PlanDay[],
+  specs: (RunSpec | null)[],
+  prevDays: PlanDay[] | null,
+  prevSpecs: (RunSpec | null)[] | null,
+): WeekChange {
+  const change: WeekChange = { liftsUp: false, easyTo: null, longTo: null, tempoTo: null, intervalsTo: null };
+  if (!prevDays || !prevSpecs) return change;
+  const working = (list: PlanDay[]) => {
+    const m = new Map<LiftId, number>();
+    for (const d of list) for (const s of d.lift?.sets ?? []) if (s.load === "working" && s.weight !== null) m.set(s.lift, s.weight);
+    return m;
+  };
+  const now = working(days);
+  const before = working(prevDays);
+  change.liftsUp = [...now].some(([lift, w]) => before.has(lift) && w > before.get(lift)!);
+  specs.forEach((spec, i) => {
+    const prev = prevSpecs[i];
+    if (!spec || !prev || spec.kind !== prev.kind) return;
+    const isLong = spec.kind === "long" || spec.kind === "long_tempo_finish" || (spec.kind === "run_walk" && spec.long);
+    if (spec.kind === "tempo" && prev.kind === "tempo" && spec.work > prev.work) change.tempoTo = spec.work;
+    else if (spec.kind === "intervals" && prev.kind === "intervals" && (spec.reps !== prev.reps || spec.work !== prev.work)) {
+      change.intervalsTo = `${spec.reps} × ${spec.work} minutes`;
+    } else if (spec.kind !== "tempo" && spec.kind !== "intervals" && spec.minutes > prev.minutes) {
+      if (isLong) change.longTo = spec.minutes;
+      else if (spec.kind !== "time_trial" && spec.kind !== "effort_check") change.easyTo = spec.minutes;
+    }
+  });
+  return change;
 }
 
 /** The paces that appear in at least one session. */

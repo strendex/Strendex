@@ -1,0 +1,109 @@
+// Blueprint v2 screen: server-rendered markup for all six sample athletes, the
+// original report format still rendering with ReportView, and the design
+// preview's production lock.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import BlueprintReport from "../app/athlete-review/components/blueprint-v2/BlueprintReport";
+import ReportView from "../app/athlete-review/components/ReportView";
+import { SAMPLE_IDS, sampleResult } from "../lib/blueprint/devSample";
+import { previewAllowed } from "../lib/blueprint/previewAccess";
+import { fixtureResponse } from "./fixtures/blueprint";
+
+const render = (id: (typeof SAMPLE_IDS)[number], initialWeek = 0) =>
+  renderToStaticMarkup(createElement(BlueprintReport, { result: sampleResult(id), initialWeek }));
+
+const SECTIONS = [
+  "Your Performance Blueprint",
+  "Your training, week by week",
+  "All 8 weeks at a glance",
+  "Why the plan is built this way",
+  "Lifting well",
+  "When things don&#x27;t go to plan",
+  "Recovery basics",
+  "After week 8",
+  "How this Blueprint was made",
+  "What would move your score most?",
+  "Training guidance, not medical advice.",
+];
+
+describe("Blueprint v2 report markup", () => {
+  it("renders every section, in order, for every sample", () => {
+    for (const id of SAMPLE_IDS) {
+      const html = render(id);
+      let at = -1;
+      for (const s of SECTIONS) {
+        const i = html.indexOf(s);
+        assert.ok(i > at, `${id}: "${s}" missing or out of order`);
+        at = i;
+      }
+      assert.doesNotMatch(html, /undefined|NaN|\{\{|\[object Object\]/, id);
+    }
+  });
+
+  it("renders the reference athlete's week 1 and its paces", () => {
+    const html = render("a");
+    for (const text of [
+      "Week 1 · Find your footing",
+      "Bench + squat",
+      "4 sets of 5–8 reps at 77.5 kg",
+      "Your one hard run of the week. This keeps your speed.",
+      "5:45–6:10",
+      "Your running paces",
+      "Tempo · Wednesday",
+      "th percentile",
+      "107.5 kg",
+    ]) {
+      assert.ok(html.includes(text), text);
+    }
+    assert.ok(!html.includes("Intervals ·"), "no interval pace card without interval sessions");
+  });
+
+  it("opens any week", () => {
+    assert.ok(render("a", 7).includes("Week 8 · Peak and test"));
+    assert.ok(render("a", 7).includes("Bench, squat + deadlift test"));
+  });
+
+  it("hides the pace cards for a run/walk athlete", () => {
+    assert.ok(!render("e").includes("Your running paces"));
+  });
+
+  it("keeps the report's colours on its own wrapper", () => {
+    const html = render("a");
+    assert.match(html, /--bp-panel:#16191F/i);
+    assert.match(html, /--bp-inner:#121419/i);
+    assert.match(html, /--bp-track:#23272F/i);
+    const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    assert.doesNotMatch(globals, /6E9BFF|FF9F4A|--bp-/i);
+  });
+
+  it("still renders the original report format with ReportView", () => {
+    const html = renderToStaticMarkup(createElement(ReportView, { result: fixtureResponse(), onRetake: () => {} }));
+    assert.ok(html.includes("Your Performance Blueprint"));
+    assert.ok(!html.includes("All 8 weeks at a glance"));
+  });
+});
+
+describe("design preview lock", () => {
+  it("allows only a Vercel preview or next dev", () => {
+    assert.equal(previewAllowed({ VERCEL_ENV: "preview", NODE_ENV: "production" }), true);
+    assert.equal(previewAllowed({ NODE_ENV: "development" }), true);
+    assert.equal(previewAllowed({ VERCEL_ENV: "production", NODE_ENV: "production" }), false);
+    assert.equal(previewAllowed({ NODE_ENV: "production" }), false);
+    assert.equal(previewAllowed({ NODE_ENV: "test" }), false);
+    assert.equal(previewAllowed({}), false);
+  });
+
+  it("checks the lock before doing anything, on every request", () => {
+    const src = readFileSync(new URL("../app/blueprint-preview/page.tsx", import.meta.url), "utf8");
+    assert.match(src, /export const dynamic = "force-dynamic"/);
+    assert.match(src, /index: false/);
+    const body = src.slice(src.indexOf("export default async function"));
+    const lock = body.indexOf("if (!previewAllowed(process.env)) notFound();");
+    assert.ok(lock > 0 && lock < body.indexOf("await searchParams") && lock < body.indexOf("sampleResult("));
+  });
+});

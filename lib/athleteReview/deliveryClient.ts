@@ -7,6 +7,7 @@
 // Starting an attempt costs money, so nothing here repeats one. If the answer to
 // a start is lost, the next read says what happened.
 
+import { isBlueprintV2Result, type BlueprintResult } from "@/lib/blueprint/reportTypes";
 import type { AthleteReviewResponse } from "./types";
 
 export const REPORT_ENDPOINT = "/api/blueprint/report";
@@ -24,8 +25,8 @@ export type Delivery = {
   state: DeliveryState;
   orderId: string | null;
   retryAfterSeconds: number | null;
-  /** Only with state "complete". */
-  result: AthleteReviewResponse | null;
+  /** Only with state "complete": the original (ar-v11) report or a Blueprint v2 report. */
+  result: BlueprintResult | null;
 };
 
 type FetchImpl = (input: string, init: RequestInit) => Promise<Response>;
@@ -40,8 +41,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Enough of a finished report to render it. The server validated the rest. */
-function asResult(value: unknown): AthleteReviewResponse | null {
+/** Enough of a finished report to render it, in either format. The server validated the rest. */
+function asResult(value: unknown): BlueprintResult | null {
+  if (isBlueprintV2Result(value)) return value;
   return isRecord(value) && isRecord(value.report) && isRecord(value.computed) && isRecord(value.diagnosis) && Array.isArray(value.scenarios)
     ? (value as AthleteReviewResponse)
     : null;
