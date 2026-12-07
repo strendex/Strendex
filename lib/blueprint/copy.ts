@@ -9,7 +9,9 @@
 //   duration: those live in `items`.
 // - `howTo` holds only steps specific to that session. General advice lives
 //   once, in `guidance`.
-// - Anything that names a pace or a distance is written once per run unit.
+// - Anything that names a pace or a distance is written once per run unit;
+//   anything that names a weight is written once per weight unit. No text
+//   names both.
 
 import { formatWeight, warmUpSets } from "./loads";
 import type {
@@ -20,15 +22,28 @@ import type {
   PaceRange,
   PlanDistance,
   PlanItem,
+  PlanText,
+  ReportUnits,
   RunKind,
   RunUnit,
   TemplateId,
   UnitText,
+  WeightText,
   WeightUnit,
+  Weights,
 } from "./types";
 
 export const same = (text: string): UnitText => ({ km: text, mi: text });
 const each = (fn: (unit: RunUnit) => string): UnitText => ({ km: fn("km"), mi: fn("mi") });
+const eachWeight = (fn: (unit: WeightUnit) => string): WeightText => ({ kg: fn("kg"), lb: fn("lb") });
+
+/** Whether a piece of plan text is written per weight unit. */
+export const isWeightText = (text: PlanText): text is WeightText => "kg" in text;
+
+/** A piece of plan text in the units the report is showing. */
+export function textIn(text: PlanText, units: ReportUnits): string {
+  return isWeightText(text) ? text[units.weight] : text[units.run];
+}
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -174,7 +189,6 @@ export type NextRun = { day: DayName; kind: RunKind } | null;
 
 export type LiftTextContext = {
   template: TemplateId;
-  unit: WeightUnit;
   liftTest: "working_set" | "rep_check";
   next: NextRun;
   /** The first lift session of the plan carries one short reminder. */
@@ -247,32 +261,43 @@ function liftLine(slot: LiftSlot, sets: LiftSet[], ctx: LiftTextContext, focus: 
 /** "4 sets of 5–8 reps at 77.5 kg". */
 function setPhrase(s: LiftSet, unit: WeightUnit): string {
   if (s.load === "test") {
-    return s.weight !== null ? `1 set, max good reps at ${formatWeight(s.weight, unit)}` : "1 set, max good reps at your week-1 weight";
+    return s.weight !== null ? `1 set, max good reps at ${formatWeight(s.weight[unit], unit)}` : "1 set, max good reps at your week-1 weight";
   }
   const scheme = `${s.sets} ${s.sets === 1 ? "set" : "sets"} of ${s.reps} reps`;
-  return s.weight !== null ? `${scheme} at ${formatWeight(s.weight, unit)}` : `${scheme}, a weight with 2–3 reps in reserve`;
+  return s.weight !== null ? `${scheme} at ${formatWeight(s.weight[unit], unit)}` : `${scheme}, a weight with 2–3 reps in reserve`;
 }
 
 /** One item per lift: a test day reads "1 set, max good reps at 77.5 kg, then 2 sets of 5 reps at 70 kg". */
-function liftItems(sets: LiftSet[], unit: WeightUnit): PlanItem[] {
+function liftItems(sets: LiftSet[]): PlanItem[] {
   return uniqueLifts(sets).map((lift) => ({
     name: LIFT_NAME[lift],
-    spec: same(sets.filter((s) => s.lift === lift).map((s) => setPhrase(s, unit)).join(", then ")),
+    spec: eachWeight((unit) => sets.filter((s) => s.lift === lift).map((s) => setPhrase(s, unit)).join(", then ")),
   }));
 }
 
-/** Ramp-up steps: one per lift, or one combined step for three or more lifts. */
-function rampSteps(sets: LiftSet[], unit: WeightUnit): string[] {
-  const top = new Map<LiftId, number>();
+/**
+ * Ramp-up steps: one per lift, or one combined step for three or more lifts.
+ * A lift gets a step when it needs ramp-up sets in either unit, so both units
+ * always have the same steps.
+ */
+function rampSteps(sets: LiftSet[]): WeightText[] {
+  const top = new Map<LiftId, Weights>();
   for (const s of sets) if (s.weight !== null && !top.has(s.lift)) top.set(s.lift, s.weight);
-  const parts: string[] = [];
+  const parts: WeightText[] = [];
   for (const [lift, weight] of top) {
-    const ramp = warmUpSets(weight, unit);
-    if (ramp.length > 0) parts.push(`${LIFT_SHORT[lift]} ${ramp.map((r) => `${formatWeight(r.weight, unit)} × ${r.reps}`).join(", ")}`);
+    const ramps = { kg: warmUpSets(weight.kg, "kg"), lb: warmUpSets(weight.lb, "lb") };
+    if (ramps.kg.length === 0 && ramps.lb.length === 0) continue;
+    parts.push(
+      eachWeight((unit) =>
+        ramps[unit].length > 0
+          ? `${LIFT_SHORT[lift]} ${ramps[unit].map((r) => `${formatWeight(r.weight, unit)} × ${r.reps}`).join(", ")}`
+          : `${LIFT_SHORT[lift]} none needed (the empty bar is your working weight)`,
+      ),
+    );
   }
   if (parts.length === 0) return [];
-  if (parts.length >= 3) return [`Ramp-up sets: ${parts.join("; ")}.`];
-  return parts.map((p) => `Ramp-up: ${p}.`);
+  if (parts.length >= 3) return [eachWeight((unit) => `Ramp-up sets: ${parts.map((p) => p[unit]).join("; ")}.`)];
+  return parts.map((p) => eachWeight((unit) => `Ramp-up: ${p[unit]}.`));
 }
 
 export function liftText(
@@ -280,20 +305,21 @@ export function liftText(
   sets: LiftSet[],
   ctx: LiftTextContext,
   focus: LiftId | "overall" | null,
-): { title: string; line: string; items: PlanItem[]; howTo: string[] } {
-  const howTo = rampSteps(sets, ctx.unit);
+): { title: string; line: string; items: PlanItem[]; howTo: PlanText[] } {
+  const howTo: PlanText[] = rampSteps(sets);
+  const add = (...steps: string[]) => howTo.push(...steps.map(same));
   if (slot === "test") {
-    howTo.push(
+    add(
       `Test set: as many good reps as possible at the weight shown, then ${TEST_STOP[ctx.liftTest]}. Rest 3 minutes before each one.`,
       "Write down your reps for each lift, then finish with the lighter sets.",
     );
   } else if (slot === "light") {
-    howTo.push("Keep every rep quick and easy.");
+    add("Keep every rep quick and easy.");
   } else if (sets.some((s) => (s.lift === "squat" || s.lift === "deadlift") && s.load === "light")) {
-    howTo.push("Keep the light squats and deadlifts fast and smooth.");
+    add("Keep the light squats and deadlifts fast and smooth.");
   }
-  if (ctx.first) howTo.push("Reminder: stop each set with 1–2 good reps left.");
-  return { title: liftTitle(slot, sets), line: liftLine(slot, sets, ctx, focus), items: liftItems(sets, ctx.unit), howTo };
+  if (ctx.first) add("Reminder: stop each set with 1–2 good reps left.");
+  return { title: liftTitle(slot, sets), line: liftLine(slot, sets, ctx, focus), items: liftItems(sets), howTo };
 }
 
 export function combinedTitle(test: boolean): string {

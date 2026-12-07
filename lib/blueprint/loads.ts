@@ -1,16 +1,32 @@
 // Lift loads for the Blueprint plan engine. Pure module.
 //
-// Every weight is worked out natively in the athlete's own unit: kg in 2.5 kg
-// steps, lb in 5 lb steps. Nothing is converted and then rounded. The entered
-// lift is read back from the diagnosis' benchmark (already in the athlete's
-// unit), and treated as their current one-rep max.
+// Every weight is worked out natively in each unit: kg in 2.5 kg steps on a
+// 20 kg bar, lb in 5 lb steps on a 45 lb bar. A plate weight is never
+// converted from the other unit and then rounded. The entered lift is read back
+// from the diagnosis' benchmark in the athlete's unit, converted exactly for
+// the other unit, and treated as their current one-rep max.
 
-import type { LiftId, WeightUnit } from "./types";
+import { kilogramsToPounds, poundsToKilograms } from "@/lib/scoring/core/units";
+import type { LiftId, WeightUnit, Weights } from "./types";
 
 export const WEIGHT_UNITS: Record<WeightUnit, { step: number; bar: number }> = {
   kg: { step: 2.5, bar: 20 },
   lb: { step: 5, bar: 45 },
 };
+
+/** A weight in each unit, from a function worked out natively per unit. */
+export function inBothUnits(fn: (unit: WeightUnit) => number): Weights {
+  return { kg: fn("kg"), lb: fn("lb") };
+}
+
+/** The same weight in another unit, exactly — not rounded. */
+export function convertWeight(value: number, from: WeightUnit, to: WeightUnit): number {
+  if (from === to) return value;
+  return to === "lb" ? kilogramsToPounds(value) : poundsToKilograms(value);
+}
+
+/** The nearest half unit: how a converted lift is shown, as on the rest of the site. */
+export const toHalf = (value: number) => Math.round(value * 2) / 2;
 
 export const WORKING_FRACTION = 0.78;
 export const TEST_LIGHT_FRACTION = 0.9;

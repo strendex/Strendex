@@ -8,10 +8,12 @@ import { describe, it } from "node:test";
 
 import { planLimits } from "../lib/athleteReview/planLimits";
 import type { AssessmentAnswers } from "../lib/athleteReview/types";
+import { textIn } from "../lib/blueprint/copy";
 import { WEIGHT_UNITS, testLightWeight, weekOneWeight } from "../lib/blueprint/loads";
 import { buildTrainingPlan } from "../lib/blueprint/trainingPlan";
-import type { LiftId, PlanDay, RunKind, TemplateId, TrainingPlan } from "../lib/blueprint/types";
-import { REFERENCE_ATHLETE, athleteInput, type AthleteSpec } from "./helpers/trainingPlan";
+import type { LiftId, PlanDay, PlanText, RunKind, TemplateId, TrainingPlan, WeightUnit } from "../lib/blueprint/types";
+import { SAMPLE_ATHLETES } from "../lib/blueprint/devSample";
+import { REFERENCE_ATHLETE, athleteInput, planInOneUnit, type AthleteSpec } from "./helpers/trainingPlan";
 
 const plan = (spec: AthleteSpec) => buildTrainingPlan(athleteInput(spec));
 const withAnswers = (spec: AthleteSpec, answers: Partial<AssessmentAnswers>): AthleteSpec => ({
@@ -19,16 +21,23 @@ const withAnswers = (spec: AthleteSpec, answers: Partial<AssessmentAnswers>): At
   answers: { ...spec.answers, ...answers },
 });
 
-/** The weight of `lift` in its first set with this role on the first day it appears, week by week. */
-function weights(p: TrainingPlan, lift: LiftId, role: string, load = "working"): (number | null)[] {
+/**
+ * The weight of `lift` in its first set with this role on the first day it
+ * appears, week by week — in the athlete's own unit unless `unit` is given.
+ */
+function weights(p: TrainingPlan, lift: LiftId, role: string, load = "working", unit?: WeightUnit): (number | null)[] {
   return p.weeks.map((w) => {
     for (const d of w.days) {
       const s = d.lift?.sets.find((x) => x.lift === lift && x.role === role && x.load === load);
-      if (s) return s.weight;
+      if (s) return s.weight?.[unit ?? p.units.weightDefault] ?? null;
     }
     return null;
   });
 }
+
+/** Plan text in the athlete's own weight unit, with running in km (K) or mi (M). */
+const K = (p: TrainingPlan, t: PlanText) => textIn(t, { weight: p.units.weightDefault, run: "km" });
+const M = (p: TrainingPlan, t: PlanText) => textIn(t, { weight: p.units.weightDefault, run: "mi" });
 
 const runOf = (p: TrainingPlan, week: number, kind: RunKind) =>
   p.weeks[week - 1].days.find((d) => d.run?.kind === kind)?.run ?? null;
@@ -142,20 +151,22 @@ describe("reference athlete (100 / 140 / 180 kg, 5K 22:30, 36–50 km, 6 days, b
 describe("weights", () => {
   it("gives a lb athlete 5 lb steps and a 45 lb bar", () => {
     const p = plan(LB_LIFTER);
-    assert.equal(p.units.weight, "lb");
-    assert.deepEqual([p.units.step, p.units.bar], [5, 45]);
+    assert.equal(p.units.weightDefault, "lb");
+    assert.deepEqual([p.units.step.lb, p.units.bar.lb], [5, 45]);
     // 0.78 × 315 = 245.7 → 245 lb, then +1, +2, +3 steps.
     assert.deepEqual(weights(p, "squat", "priority").slice(0, 7), [245, 245, 250, 250, 255, 255, 260]);
-    for (const w of p.warmUps) for (const b of w.byWeight) assert.deepEqual(b.sets[0], { weight: 45, reps: 10 });
+    for (const w of p.warmUps) for (const b of w.byWeight.lb) assert.deepEqual(b.sets[0], { weight: 45, reps: 10 });
   });
 
-  it("keeps every weight a whole multiple of the step and never below the bar", () => {
+  it("keeps every weight, in both units, a whole multiple of that unit's step and never below its bar", () => {
     for (const { name, p } of ALL) {
-      const { step, bar } = WEIGHT_UNITS[p.units.weight];
-      for (const w of p.weeks) for (const d of w.days) for (const s of d.lift?.sets ?? []) {
-        if (s.weight === null) continue;
-        assert.equal(Math.round((s.weight / step) * 1e6) % 1e6, 0, `${name} ${s.weight}`);
-        assert.ok(s.weight >= bar, name);
+      for (const u of ["kg", "lb"] as const) {
+        const { step, bar } = WEIGHT_UNITS[u];
+        for (const w of p.weeks) for (const d of w.days) for (const s of d.lift?.sets ?? []) {
+          if (s.weight === null) continue;
+          assert.equal(Math.round((s.weight[u] / step) * 1e6) % 1e6, 0, `${name} ${s.weight[u]} ${u}`);
+          assert.ok(s.weight[u] >= bar, name);
+        }
       }
     }
   });
@@ -165,14 +176,23 @@ describe("weights", () => {
     assert.equal(weekOneWeight(45, "lb"), 45);
   });
 
-  it("tests in week 8 at the week-1 weight, with light sets at 90%", () => {
+  it("tests in week 8 at the week-1 weight, with light sets at 90%, in each unit", () => {
     for (const { name, p } of ALL) {
       const test = p.weeks[7].days.find((d) => d.lift?.slot === "test");
       assert.ok(test, name);
+      for (const u of ["kg", "lb"] as const) {
+        for (const s of test.lift!.sets) {
+          if (s.weight === null) continue;
+          // Every lift is trained at working weight in week 1, and that is the week-1 weight.
+          const w1 = p.weeks[0].days.flatMap((d) => d.lift?.sets ?? []).find((x) => x.lift === s.lift && x.load === "working")!.weight![u];
+          assert.equal(s.weight[u], s.load === "test" ? w1 : testLightWeight(w1, u), `${name} ${s.lift} ${u}`);
+        }
+      }
+      // In the athlete's own unit, the week-1 weight is 78% of the lift as entered.
+      const own = p.units.weightDefault;
       for (const s of test.lift!.sets) {
-        if (s.weight === null) continue;
-        const w1 = weekOneWeight(p.goal.lifts.find((l) => l.lift === s.lift)!.current, p.units.weight);
-        assert.equal(s.weight, s.load === "test" ? w1 : testLightWeight(w1, p.units.weight), name);
+        if (s.weight === null || s.load !== "test") continue;
+        assert.equal(s.weight[own], weekOneWeight(p.goal.lifts.find((l) => l.lift === s.lift)!.current[own], own), name);
       }
     }
   });
@@ -190,13 +210,13 @@ describe("weights", () => {
 
   it("builds warm-ups from the empty bar, rising, below the working weight", () => {
     for (const { name, p } of ALL) {
-      for (const w of p.warmUps) for (const b of w.byWeight) {
+      for (const u of ["kg", "lb"] as const) for (const w of p.warmUps) for (const b of w.byWeight[u]) {
         let last = 0;
         for (const s of b.sets) {
-          assert.ok(s.weight > last && s.weight < b.weight && s.weight >= p.units.bar, `${name} ${w.lift} ${b.weight}`);
+          assert.ok(s.weight > last && s.weight < b.weight && s.weight >= p.units.bar[u], `${name} ${w.lift} ${b.weight} ${u}`);
           last = s.weight;
         }
-        if (b.weight > p.units.bar) assert.equal(b.sets[0].weight, p.units.bar);
+        if (b.weight > p.units.bar[u]) assert.equal(b.sets[0].weight, p.units.bar[u]);
       }
     }
   });
@@ -232,8 +252,8 @@ describe("running", () => {
       if (d.run?.distance) {
         assert.equal((d.run.distance.mi * 2) % 1, 0);
         assert.equal((d.run.distance.km * 2) % 1, 0);
-        const km = d.items.map((it) => it.spec.km).join(" ");
-        const mi = d.items.map((it) => it.spec.mi).join(" ");
+        const km = d.items.map((it) => K(kg, it.spec)).join(" ");
+        const mi = d.items.map((it) => M(kg, it.spec)).join(" ");
         assert.match(km, /km/);
         assert.match(mi, /mi/);
         assert.doesNotMatch(mi, /\/km|≈[\d.]+ km/);
@@ -284,7 +304,7 @@ describe("running", () => {
     assert.deepEqual(half.flags.runTest, { kind: "time_trial", distanceLabel: "5K" });
     assert.equal(half.paces?.test, null);
     const tt = half.weeks[7].days.find((d) => d.run?.kind === "time_trial")!;
-    assert.ok(tt.howTo.some((h) => h.km.includes("not a half marathon") && h.km.includes("Record it as a 5K time")));
+    assert.ok(tt.howTo.some((h) => K(half, h).includes("not a half marathon") && K(half, h).includes("Record it as a 5K time")));
   });
 });
 
@@ -390,8 +410,8 @@ describe("plan limits (D1)", () => {
     assert.deepEqual(p.flags.runTest, { kind: "effort_check" });
     assert.equal(p.flags.liftTest, "rep_check");
     for (const w of p.weeks) for (const d of w.days) assert.notEqual(d.run?.hard, true);
-    assert.ok(p.weeks[0].days.some((d) => d.howTo.some((h) => h.km.startsWith("Effort-check baseline"))));
-    assert.ok(p.weeks[7].days[0].howTo.some((h) => h.km.includes("stop 2–3 reps short of failure")));
+    assert.ok(p.weeks[0].days.some((d) => d.howTo.some((h) => K(p, h).startsWith("Effort-check baseline"))));
+    assert.ok(p.weeks[7].days[0].howTo.some((h) => K(p, h).includes("stop 2–3 reps short of failure")));
   });
 
   it("turns tempo into easy running with strides when hard runs are not allowed", () => {
@@ -434,13 +454,23 @@ describe("template and goal", () => {
 
   it("uses the athlete's own lift target, otherwise the diagnosis' targets", () => {
     const own = plan(withAnswers(REFERENCE_ATHLETE, { targetLiftValue: 110 }));
+    // 110 kg typed; in lb it is 242.51 exactly, so 245 to the nearest 5 lb. 100 kg is 220.5 lb to the half pound.
     assert.deepEqual(own.goal.lifts[0], {
-      lift: "bench", label: "Bench", current: 100, target: 110, targetRaw: 110, source: "athlete",
+      lift: "bench",
+      label: "Bench",
+      current: { kg: 100, lb: 220.5 },
+      target: { kg: 110, lb: 245 },
+      targetRaw: { kg: 110, lb: 242.51 },
+      source: "athlete",
     });
     const input = athleteInput(REFERENCE_ATHLETE);
     const p = buildTrainingPlan(input);
+    const projected = input.scenarios.find((s) => s.id === input.diagnosis.bestFit!.id)!.projected!;
     for (const l of p.goal.lifts) {
-      assert.equal(l.targetRaw, input.diagnosis.bestFit!.targets.lifts.find((t) => t.lift === l.lift)!.target);
+      assert.equal(l.targetRaw?.kg, input.diagnosis.bestFit!.targets.lifts.find((t) => t.lift === l.lift)!.target);
+      // The other unit comes from the scenario's projected kilograms, not the rounded kg target.
+      const kg = projected.inputs[`${l.lift}Kg`]!;
+      assert.equal(l.targetRaw?.lb, Number((kg * 2.2046226218).toFixed(2)));
     }
   });
 
@@ -495,11 +525,11 @@ describe("lift coverage (fix 1)", () => {
           assert.ok(sets.some((s) => s.lift === lift && s.load === "working"), `${name}: ${lift} has no working set in week ${w.week}`);
         }
         for (const r of rows) {
-          const cell = r.cells[w.week - 1].km;
+          const cell = K(p, r.cells[w.week - 1]);
           const weight = Number(cell.split(" ")[0]);
           if (Number.isNaN(weight)) continue;
           assert.ok(
-            sets.some((s) => s.lift === r.key && s.load === "working" && s.weight === weight),
+            sets.some((s) => s.lift === r.key && s.load === "working" && s.weight?.[p.units.weightDefault] === weight),
             `${name}: ${r.key} week ${w.week} shows ${cell} but no session prescribes it`,
           );
         }
@@ -558,8 +588,8 @@ describe("session text (fixes 3 and 4)", () => {
       for (const w of p.weeks) for (const d of w.days) {
         assert.ok(d.howTo.length <= 6, `${name} week ${w.week} ${d.day} has ${d.howTo.length} steps`);
         for (const h of d.howTo) {
-          assert.doesNotMatch(h.km, /Paces are a guide|Warm up for 5 minutes|Rest 2–3 minutes|Sets of 5:|5–8 reps:/, name);
-          if (h.km.startsWith("Reminder:")) {
+          assert.doesNotMatch(K(p, h), /Paces are a guide|Warm up for 5 minutes|Rest 2–3 minutes|Sets of 5:|5–8 reps:/, name);
+          if (K(p, h).startsWith("Reminder:")) {
             reminders++;
             assert.equal(w.week, 1, name);
           }
@@ -574,16 +604,19 @@ describe("session text (fixes 3 and 4)", () => {
 });
 
 describe("goal targets (fix 5)", () => {
-  it("rounds every displayed lift target to the athlete's step", () => {
+  it("rounds every displayed lift target to each unit's step", () => {
     for (const { name, p } of ALL) {
       for (const l of p.goal.lifts) {
         if (l.target === null) continue;
-        assert.equal(Math.round((l.target / p.units.step) * 1e6) % 1e6, 0, `${name} ${l.lift} ${l.target}`);
-        assert.ok(Math.abs(l.target - l.targetRaw!) <= p.units.step / 2 + 1e-9);
+        for (const u of ["kg", "lb"] as const) {
+          const step = p.units.step[u];
+          assert.equal(Math.round((l.target[u] / step) * 1e6) % 1e6, 0, `${name} ${l.lift} ${l.target[u]} ${u}`);
+          assert.ok(Math.abs(l.target[u] - l.targetRaw![u]) <= step / 2 + 1e-9);
+        }
       }
     }
     const lb = plan(LB_LIFTER);
-    assert.deepEqual(lb.goal.lifts.map((l) => l.target), [230, 340, 415]);
+    assert.deepEqual(lb.goal.lifts.map((l) => l.target?.lb), [230, 340, 415]);
   });
 });
 
@@ -636,11 +669,11 @@ describe("at a glance and paces used (fixes 7 and 8)", () => {
   it("names the session when a slot changes kind", () => {
     const p = plan(RUNNER);
     const tempo = p.atAGlance.rows.find((r) => r.label === "Tempo run")!;
-    assert.equal(tempo.sub.km, "Friday · main set");
-    assert.equal(tempo.cells[0].km, "2×8");
-    assert.match(tempo.cells[7].km, /^Easy \d+$/);
+    assert.equal(K(p, tempo.sub), "Friday · main set");
+    assert.equal(K(p, tempo.cells[0]), "2×8");
+    assert.match(K(p, tempo.cells[7]), /^Easy \d+$/);
     const intervals = p.atAGlance.rows.find((r) => r.label === "Intervals")!;
-    assert.equal(intervals.cells[7].km, "10K test");
+    assert.equal(K(p, intervals.cells[7]), "10K test");
   });
 
   it("lists only the paces this athlete's sessions use", () => {
@@ -670,21 +703,21 @@ describe("design wording (Phase B copy pass)", () => {
   });
 
   it("writes lift items as sets of reps at a weight", () => {
-    assert.deepEqual(w1[0].items.map((i) => [i.name, i.spec.km]), [
+    assert.deepEqual(w1[0].items.map((i) => [i.name, K(p, i.spec)]), [
       ["Bench press", "4 sets of 5–8 reps at 77.5 kg"],
       ["Squat", "3 sets of 5 reps at 110 kg"],
     ]);
-    assert.equal(p.weeks[7].days[0].items[0].spec.km, "1 set, max good reps at 77.5 kg, then 2 sets of 5 reps at 70 kg");
+    assert.equal(K(p, p.weeks[7].days[0].items[0].spec), "1 set, max good reps at 77.5 kg, then 2 sets of 5 reps at 70 kg");
   });
 
   it("splits run items into time, pace and distance", () => {
-    assert.deepEqual(w1[1].items.map((i) => [i.name, i.spec.km, i.spec.mi]), [
+    assert.deepEqual(w1[1].items.map((i) => [i.name, K(p, i.spec), M(p, i.spec)]), [
       ["Time", "45 min, no stopping", "45 min, no stopping"],
       ["Pace", "5:45–6:10 /km", "9:15–9:55 /mi"],
       ["Distance", "about 7.5 km", "about 4.5 mi"],
     ]);
     assert.deepEqual(w1[2].items.map((i) => i.name), ["Warm-up", "Main set", "Between", "Cool-down", "Distance"]);
-    assert.deepEqual(p.weeks[7].days[2].items.map((i) => [i.name, i.spec.km]), [
+    assert.deepEqual(p.weeks[7].days[2].items.map((i) => [i.name, K(p, i.spec)]), [
       ["Warm-up", "15 min easy + 3 relaxed strides"],
       ["Test", "5K at about 4:30 /km"],
       ["Cool-down", "10 min easy"],
@@ -704,14 +737,65 @@ describe("design wording (Phase B copy pass)", () => {
   it("gives the at-a-glance table short cells, a sub-label per row and a weekly running row", () => {
     const rows = p.atAGlance.rows;
     const bench = rows.find((r) => r.key === "bench")!;
-    assert.deepEqual([bench.label, bench.sub.km], ["Bench press", "4 × 5–8 · kg"]);
-    assert.deepEqual(bench.cells.map((c) => c.km), ["77.5", "77.5", "80", "80", "82.5", "82.5", "85", "Test"]);
+    assert.deepEqual([bench.label, K(p, bench.sub)], ["Bench press", "4 × 5–8 · kg"]);
+    assert.deepEqual(bench.cells.map((c) => K(p, c)), ["77.5", "77.5", "80", "80", "82.5", "82.5", "85", "Test"]);
     const easy = rows.find((r) => r.label === "Easy run")!;
-    assert.equal(easy.sub.km, "Tuesday · min");
-    assert.deepEqual(easy.cells.map((c) => c.km), ["45", "45", "50", "50", "50", "50", "50", "35"]);
+    assert.equal(K(p, easy.sub), "Tuesday · min");
+    assert.deepEqual(easy.cells.map((c) => K(p, c)), ["45", "45", "50", "50", "50", "50", "50", "35"]);
     const total = rows.find((r) => r.kind === "total")!;
-    assert.deepEqual([total.sub.km, total.sub.mi], ["per week · km", "per week · mi"]);
-    assert.deepEqual(total.cells.map((c) => c.km), p.weeks.map((w) => String(w.totals.runDistance!.km)));
-    assert.equal(total.cells[0].km, "24");
+    assert.deepEqual([K(p, total.sub), M(p, total.sub)], ["per week · km", "per week · mi"]);
+    assert.deepEqual(total.cells.map((c) => K(p, c)), p.weeks.map((w) => String(w.totals.runDistance!.km)));
+    assert.equal(K(p, total.cells[0]), "24");
+  });
+});
+
+describe("weights in both units (one units control)", () => {
+  const lbAthlete = buildTrainingPlan(athleteInput(SAMPLE_ATHLETES.b.spec));
+
+  it("leaves the lb athlete's lb plan exactly as it was before kg was added", () => {
+    // Fixture: sample b's whole plan as the engine built it before weights were stored in both units.
+    const before = JSON.parse(readFileSync(new URL("./fixtures/blueprintPlanSampleB.lb.json", import.meta.url), "utf8"));
+    assert.equal(lbAthlete.units.weightDefault, "lb");
+    assert.deepEqual(JSON.parse(JSON.stringify(planInOneUnit(lbAthlete, "lb"))), before);
+  });
+
+  it("builds the kg version of the lb athlete natively, in 2.5 kg steps on a 20 kg bar", () => {
+    // 315 lb = 142.88 kg; 78% = 111.45 → 112.5 kg. Not 245 lb converted (111.13 → 110 kg).
+    assert.deepEqual(weights(lbAthlete, "squat", "priority", "working", "kg").slice(0, 7), [112.5, 112.5, 115, 115, 117.5, 117.5, 120]);
+    assert.deepEqual(weights(lbAthlete, "squat", "priority", "working", "lb").slice(0, 7), [245, 245, 250, 250, 255, 255, 260]);
+    assert.deepEqual([lbAthlete.units.step.kg, lbAthlete.units.bar.kg], [2.5, 20]);
+    for (const w of lbAthlete.warmUps) for (const b of w.byWeight.kg) assert.deepEqual(b.sets[0], { weight: 20, reps: 10 });
+    const sets = lbAthlete.weeks.flatMap((w) => w.days.flatMap((d) => d.lift?.sets ?? []));
+    for (const s of sets) if (s.weight) assert.equal(Math.round((s.weight.kg / 2.5) * 1e6) % 1e6, 0, `${s.lift} ${s.weight.kg}`);
+    const kgText = lbAthlete.weeks.flatMap((w) => w.days.flatMap((d) => [...d.items.map((i) => i.spec), ...d.howTo]))
+      .map((t) => textIn(t, { weight: "kg", run: "mi" }))
+      .join(" ");
+    assert.match(kgText, /112\.5 kg/);
+    assert.doesNotMatch(kgText, /\d lb\b/);
+  });
+
+  it("never changes sets, reps, days or runs when the weight unit changes", () => {
+    // Sets, reps, days, durations and runs are stored once; only weights exist per unit. So the
+    // only thing that can differ is text: kg and lb text must match once the weights are taken out.
+    const strip = (t: string) => t.replace(/\d+(\.\d+)? (kg|lb)\b/g, "W").replace(/^(Light )?\d+(\.\d+)?$/, "$1W").replace(/ · (kg|lb)$/, " · U");
+    const both = (t: PlanText, run: "km" | "mi") =>
+      [strip(textIn(t, { weight: "kg", run })), strip(textIn(t, { weight: "lb", run }))] as const;
+    for (const { name, p } of [...ALL, { name: "sample b", p: lbAthlete }]) {
+      const texts = [
+        ...p.weeks.flatMap((w) => w.days.flatMap((d) => [...d.items.map((i) => i.spec), ...d.howTo])),
+        ...p.atAGlance.rows.flatMap((r) => [r.sub, ...r.cells]),
+      ];
+      for (const t of texts) {
+        for (const run of ["km", "mi"] as const) {
+          const [kg, lb] = both(t, run);
+          assert.equal(kg, lb, `${name}: "${textIn(t, { weight: "kg", run })}" vs "${textIn(t, { weight: "lb", run })}"`);
+        }
+      }
+      // Lift text is per weight unit; run text never is, and no text names both a weight and a distance.
+      for (const t of texts) {
+        if ("kg" in t) assert.doesNotMatch(`${t.kg} ${t.lb}`, /\b(km|mi)\b|\/km|\/mi/, name);
+        else assert.doesNotMatch(`${t.km} ${t.mi}`, /\d (kg|lb)\b/, name);
+      }
+    }
   });
 });

@@ -5,21 +5,25 @@
 // Every number comes from the stored report: the plan engine's TrainingPlan and
 // the server's score facts. The only AI text is `aiText`, and each field is
 // hidden when empty. The page only chooses what to show: the selected week and
-// whether running is shown in km or mi.
+// the units (kg or lb, km or mi). The plan holds every weight in both units,
+// so switching only picks which one is shown. The choice is remembered in the
+// browser.
 //
 // The font wrapper lives in BlueprintReportV2.tsx, so this component can also
 // be rendered in tests.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import type { BlueprintV2Result } from "@/lib/blueprint/reportTypes";
 import {
   INTRO_KICKER,
   INTRO_REST,
   afterWeek8Cards,
+  defaultUnits,
   glanceView,
   goalView,
   hasRunUnits,
+  hasWeightUnits,
   introSentence,
   liftCards,
   paceCards,
@@ -30,7 +34,14 @@ import {
   summaryBars,
   weekView,
 } from "@/lib/blueprint/reportView";
-import type { RunUnit } from "@/lib/blueprint/types";
+import type { ReportUnits } from "@/lib/blueprint/types";
+import {
+  browserStorage,
+  parseUnits,
+  readSavedUnits,
+  saveUnits,
+  subscribeToSavedUnits,
+} from "@/lib/blueprint/unitPreference";
 import { GoalCard, SummaryCard } from "./Summary";
 import {
   AfterWeek8Section,
@@ -44,15 +55,35 @@ import {
   WhySection,
 } from "./Sections";
 import { REPORT_TOKENS, SectionHead } from "./styles";
+import { UnitsMenu } from "./UnitsMenu";
 import { GlanceTable, WeekPanel, WeekPicker } from "./Week";
 
-export default function BlueprintReport({ result, initialWeek = 0 }: { result: BlueprintV2Result; initialWeek?: number }) {
+export default function BlueprintReport({
+  result,
+  initialWeek = 0,
+  initialUnits,
+  initialUnitsOpen = false,
+}: {
+  result: BlueprintV2Result;
+  initialWeek?: number;
+  initialUnits?: ReportUnits;
+  initialUnitsOpen?: boolean;
+}) {
   const { plan } = result;
   const [week, setWeek] = useState(initialWeek);
-  const [unit, setUnit] = useState<RunUnit>(plan.units.runDefault);
+  // Units: a choice made on this page, else the one remembered in the browser,
+  // else the athlete's own. The server render has no storage, so it (and
+  // hydration) uses the athlete's own; the remembered choice follows at once.
+  const [chosen, setChosen] = useState<ReportUnits | null>(initialUnits ?? null);
+  const saved = useSyncExternalStore(subscribeToSavedUnits, () => readSavedUnits(browserStorage()), () => null);
+  const units = chosen ?? parseUnits(saved) ?? defaultUnits(plan);
+  const setUnits = (u: ReportUnits) => {
+    setChosen(u);
+    saveUnits(browserStorage(), u);
+  };
 
-  const goal = goalView(plan);
-  const scenarios = scenarioRows(result);
+  const goal = goalView(plan, units.weight);
+  const scenarios = scenarioRows(result, units.weight);
   const phases = [plan.weeks[0].phase, plan.weeks[2].phase, plan.weeks[6].phase];
 
   return (
@@ -82,13 +113,24 @@ export default function BlueprintReport({ result, initialWeek = 0 }: { result: B
             lead="Pick a week. Every session shows that week's exact weights, run times, paces and distances."
           />
           <WeekPicker week={week} onPick={setWeek} />
-          <WeekPanel view={weekView(plan, week, unit)} unit={unit} onUnit={setUnit} showUnitSwitch={hasRunUnits(plan)} />
-          <GlanceTable rows={glanceView(plan, unit)} week={week} onPick={setWeek} />
+          <WeekPanel
+            view={weekView(plan, week, units)}
+            unitsControl={
+              <UnitsMenu
+                units={units}
+                onChange={setUnits}
+                showWeight={hasWeightUnits(plan)}
+                showRun={hasRunUnits(plan)}
+                initialOpen={initialUnitsOpen}
+              />
+            }
+          />
+          <GlanceTable rows={glanceView(plan, units)} week={week} onPick={setWeek} />
         </section>
 
         <WhySection why={result.aiText.why} phases={phases} />
-        <PacesSection intro={pacesIntro(plan)} cards={paceCards(plan, unit)} />
-        <LiftingSection cards={liftCards(plan)} guidance={plan.guidance.lifting} />
+        <PacesSection intro={pacesIntro(plan)} cards={paceCards(plan, units.run)} />
+        <LiftingSection cards={liftCards(plan, units.weight)} guidance={plan.guidance.lifting} />
         <PlanBSection rows={planBRows(plan)} />
         <RecoverySection cards={recoveryCards(plan, result.recoveryAnswers)} />
         <AfterWeek8Section cards={afterWeek8Cards(result)} />

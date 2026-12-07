@@ -27,6 +27,26 @@ export type DayName = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
  */
 export type UnitText = { km: string; mi: string };
 
+/**
+ * A weight in both units. Each is worked out natively from the entered lift
+ * with its own plate rules (2.5 kg steps and a 20 kg bar; 5 lb steps and a
+ * 45 lb bar) — never converted from the other unit's rounded weight.
+ */
+export type Weights = Record<WeightUnit, number>;
+
+/** Text that names a weight, written once per weight unit. */
+export type WeightText = { kg: string; lb: string };
+
+/**
+ * Text shown on the page. Text that names a weight is a WeightText; anything
+ * else (paces, distances, or no number at all) is a UnitText. No text names
+ * both a weight and a distance.
+ */
+export type PlanText = UnitText | WeightText;
+
+/** The units the report is shown in. */
+export type ReportUnits = { weight: WeightUnit; run: RunUnit };
+
 /** What the engine is given: all of it already exists after prepareBlueprint. */
 export type PlanInput = {
   snapshot: BlueprintSnapshot;
@@ -82,8 +102,8 @@ export type LiftSet = {
   sets: number;
   /** "5–8", "5", or "max" for the week-8 test set. */
   reps: string;
-  /** In the athlete's weight unit; null when the athlete did not enter this lift. */
-  weight: number | null;
+  /** In both units; null when the athlete did not enter this lift. */
+  weight: Weights | null;
   load: LiftLoad;
   role: LiftRole;
 };
@@ -107,7 +127,7 @@ export type RunPart = {
   hard: boolean;
 };
 
-export type PlanItem = { name: string; spec: UnitText };
+export type PlanItem = { name: string; spec: PlanText };
 
 export type PlanDay = {
   day: DayName;
@@ -117,7 +137,7 @@ export type PlanDay = {
   durationMinutes: number | null;
   line: UnitText;
   items: PlanItem[];
-  howTo: UnitText[];
+  howTo: PlanText[];
   lift: LiftPart | null;
   run: RunPart | null;
 };
@@ -143,12 +163,15 @@ export type PlanWeek = {
 export type GoalLift = {
   lift: LiftId;
   label: string;
-  /** As entered, in the athlete's unit. */
-  current: number;
-  /** Rounded to the athlete's step (2.5 kg / 5 lb), nearest. */
-  target: number | null;
-  /** The target before rounding to the step, as the athlete typed it or the diagnosis gave it. */
-  targetRaw: number | null;
+  /** As entered in the athlete's unit; the other unit is the same lift converted, to the nearest half unit. */
+  current: Weights;
+  /** Rounded to each unit's step (2.5 kg / 5 lb), nearest. */
+  target: Weights | null;
+  /**
+   * The target before rounding to the step: as the athlete typed it or the
+   * diagnosis gave it, and in the other unit that value converted exactly.
+   */
+  targetRaw: Weights | null;
   /** "athlete": their own targetLiftValue. "scenario": the diagnosis' best-fit target. */
   source: "athlete" | "scenario" | null;
 };
@@ -165,23 +188,24 @@ export type GoalRun = {
  * the session when it differs from the row's ("Easy 40", "5K test"). The
  * "total" row is weekly running distance (or minutes when there is none).
  */
-export type GlanceRow = { key: string; label: string; sub: UnitText; kind: "lift" | "run" | "total"; cells: UnitText[] };
+export type GlanceRow = { key: string; label: string; sub: PlanText; kind: "lift" | "run" | "total"; cells: PlanText[] };
 
-export type WarmUp = {
-  lift: LiftId;
-  byWeight: { weight: number; sets: { weight: number; reps: number }[] }[];
-};
+export type WarmUpRow = { weight: number; sets: { weight: number; reps: number }[] };
+
+/** Ramp-up sets for every weight a lift is trained at, in each unit. */
+export type WarmUp = { lift: LiftId; byWeight: Record<WeightUnit, WarmUpRow[]> };
 
 export type SlotCode = "H" | "L" | "F" | "C" | "E" | "T" | "I" | "LR" | "LT" | "-";
 
 export type TrainingPlan = {
   version: 1;
   units: {
-    weight: WeightUnit;
+    /** The unit the athlete entered their lifts in; the report opens on it. */
+    weightDefault: WeightUnit;
     /** The calculator's unit system decides which run unit the report opens on. */
     runDefault: RunUnit;
-    step: number;
-    bar: number;
+    step: Weights;
+    bar: Weights;
   };
   template: {
     id: TemplateId;

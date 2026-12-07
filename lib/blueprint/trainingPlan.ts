@@ -37,9 +37,12 @@ import {
 import {
   LEG_LIFTS,
   WEIGHT_UNITS,
+  convertWeight,
+  inBothUnits,
   lightWeight,
   roundToStep,
   testLightWeight,
+  toHalf,
   warmUpSets,
   weekOneWeight,
   workingWeight,
@@ -88,6 +91,9 @@ import type {
   TemplateId,
   TrainingPlan,
   WarmUp,
+  WeightText,
+  WeightUnit,
+  Weights,
 } from "./types";
 
 export type { TrainingPlan, PlanInput } from "./types";
@@ -354,22 +360,24 @@ function runParamsByWeek(order: SlotCode[], first: RunParams, ctx: RunContext): 
 
 type LiftContext = {
   template: TemplateId;
-  unit: "kg" | "lb";
-  entered: Partial<Record<LiftId, number>>;
-  weekOne: Partial<Record<LiftId, number>>;
+  /** The week-1 working weight, worked out natively in each unit. */
+  weekOne: Partial<Record<LiftId, Weights>>;
 };
 
-function weightFor(spec: SetSpec, week: number, ctx: LiftContext): number | null {
+/** A set's weight in each unit, each from that unit's own week-1 weight and plate rules. */
+function weightFor(spec: SetSpec, week: number, ctx: LiftContext): Weights | null {
   const w1 = ctx.weekOne[spec.lift];
   if (w1 === undefined) return null;
   const progression = ctx.template === "endurance_focus" ? "maintenance" : "build";
-  const working = workingWeight(w1, week, progression, ctx.unit);
-  switch (spec.load) {
-    case "working": return working;
-    case "light": return lightWeight(working, ctx.unit);
-    case "test": return w1;
-    case "test_light": return testLightWeight(w1, ctx.unit);
-  }
+  return inBothUnits((unit) => {
+    const working = workingWeight(w1[unit], week, progression, unit);
+    switch (spec.load) {
+      case "working": return working;
+      case "light": return lightWeight(working, unit);
+      case "test": return w1[unit];
+      case "test_light": return testLightWeight(w1[unit], unit);
+    }
+  });
 }
 
 /** 5 min warm-up + 5 min ramp-up per lift + 4 min per working set + 2.5 min per light set. */
@@ -486,21 +494,49 @@ function decideRunTest(
   return { kind: "effort_check" };
 }
 
-function goalBlock(input: PlanInput, step: number): TrainingPlan["goal"] {
+/**
+ * An entered lift in `to`. The athlete's own unit is the value as entered; the
+ * other unit is converted exactly from the server's kilograms.
+ */
+function enteredIn(lift: { lift: LiftId; value: number }, input: PlanInput, to: WeightUnit): number {
+  const unit = input.snapshot.benchmark.unitSystem;
+  if (to === unit) return lift.value;
+  const kg = enteredKg(input)[lift.lift] ?? convertWeight(lift.value, unit, "kg");
+  return convertWeight(kg, "kg", to);
+}
+
+function enteredKg(input: PlanInput): Record<LiftId, number | null> {
+  const b = input.snapshot.benchmark;
+  return { bench: b.benchKg, squat: b.squatKg, deadlift: b.deadliftKg };
+}
+
+const twoDp = (n: number) => Number(n.toFixed(2));
+
+function goalBlock(input: PlanInput): TrainingPlan["goal"] {
   const { diagnosis } = input;
   const answers = input.snapshot.answers;
+  const unit = input.snapshot.benchmark.unitSystem;
   const scenario = diagnosis.bestFit?.targets ?? null;
+  const projected = input.scenarios.find((s) => s.id === diagnosis.bestFit?.id)?.projected ?? null;
   const lifts: GoalLift[] = diagnosis.benchmark.lifts.map((l) => {
     const athlete =
       answers.targetLiftValue !== undefined && answers.priorityLift === l.lift ? answers.targetLiftValue : null;
     const fromScenario = scenario?.lifts.find((t) => t.lift === l.lift)?.target ?? null;
     const raw = athlete ?? fromScenario;
+    // In the other unit: the athlete's own target converted exactly, or the
+    // scenario's projected kilograms — never the rounded target converted.
+    const projectedKg = projected?.inputs[`${l.lift}Kg`] ?? null;
+    const rawIn = (u: WeightUnit): number => {
+      if (u === unit || raw === null) return raw!;
+      if (athlete === null && projectedKg !== null) return twoDp(convertWeight(projectedKg, "kg", u));
+      return twoDp(convertWeight(raw, unit, u));
+    };
     return {
       lift: l.lift,
       label: l.label,
-      current: l.value,
-      target: raw === null ? null : roundToStep(raw, step),
-      targetRaw: raw,
+      current: inBothUnits((u) => (u === unit ? l.value : toHalf(enteredIn(l, input, u)))),
+      target: raw === null ? null : inBothUnits((u) => roundToStep(rawIn(u), WEIGHT_UNITS[u].step)),
+      targetRaw: raw === null ? null : inBothUnits(rawIn),
       source: athlete !== null ? "athlete" : fromScenario !== null ? "scenario" : null,
     };
   });
@@ -550,16 +586,15 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
   const template: TemplateId = diagnosis.bestFit ? TEMPLATE_BY_SCENARIO[diagnosis.bestFit.id] : "endurance_focus";
   const focus = strengthFocusFor(template, answers, scenarios);
 
-  // Weights, natively in the athlete's unit.
+  // Weights, natively in each unit from the entered lift.
   const unit = benchmark.unitSystem;
-  const { step, bar } = WEIGHT_UNITS[unit];
   const entered: Partial<Record<LiftId, number>> = {};
-  const weekOne: Partial<Record<LiftId, number>> = {};
+  const weekOne: Partial<Record<LiftId, Weights>> = {};
   for (const l of diagnosis.benchmark.lifts) {
     entered[l.lift] = l.value;
-    weekOne[l.lift] = weekOneWeight(l.value, unit);
+    weekOne[l.lift] = inBothUnits((u) => weekOneWeight(enteredIn(l, input, u), u));
   }
-  const liftCtx: LiftContext = { template, unit, entered, weekOne };
+  const liftCtx: LiftContext = { template, weekOne };
 
   // Schedule.
   const days = clamp(Math.round(answers.daysAvailable), 1, 7);
@@ -685,7 +720,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
       const runCtxText = { baselineLoop, hardRunsInWeek, week8: week === BLOCK_WEEKS, first: week === 1 && i === firstRun };
       const nextSpec = specRow[(i + 1) % 7];
       const next: NextRun = nextSpec ? { day: DAY_NAMES[(i + 1) % 7], kind: nextSpec.kind } : null;
-      const liftTextCtx = { template, unit, liftTest: retest.lifts, next, first: week === 1 && i === firstLift };
+      const liftTextCtx = { template, liftTest: retest.lifts, next, first: week === 1 && i === firstLift };
 
       if (lift && spec && runOut) {
         const lt = liftText(lift.slot, lift.sets, liftTextCtx, focusLift);
@@ -697,14 +732,14 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
           durationMinutes: lift.minutes + runOut.minutes,
           line: same(combinedLine(lift.slot === "test")),
           items: [...lt.items, ...rt.items],
-          howTo: [...lt.howTo.map(same), ...rt.howTo],
+          howTo: [...lt.howTo, ...rt.howTo],
           lift,
           run: runOut,
         };
       }
       if (lift) {
         const lt = liftText(lift.slot, lift.sets, liftTextCtx, focusLift);
-        return { day, kind: "lift", title: lt.title, durationMinutes: lift.minutes, line: same(lt.line), items: lt.items, howTo: lt.howTo.map(same), lift, run: null };
+        return { day, kind: "lift", title: lt.title, durationMinutes: lift.minutes, line: same(lt.line), items: lt.items, howTo: lt.howTo, lift, run: null };
       }
       const rt = runText(spec!, paces, runOut!.distance, runCtxText);
       return { day, kind: "run", title: rt.title, durationMinutes: runOut!.minutes, line: same(rt.line), items: rt.items, howTo: rt.howTo, lift: null, run: runOut };
@@ -735,7 +770,12 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
 
   return {
     version: 1,
-    units: { weight: unit, runDefault: defaultDistanceUnit(unit), step, bar },
+    units: {
+      weightDefault: unit,
+      runDefault: defaultDistanceUnit(unit),
+      step: inBothUnits((u) => WEIGHT_UNITS[u].step),
+      bar: inBothUnits((u) => WEIGHT_UNITS[u].bar),
+    },
     template: {
       id: template,
       label: TEMPLATE_LABEL[template],
@@ -751,12 +791,12 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
       restDays: 7 - sessions,
       order,
     },
-    goal: goalBlock(input, step),
+    goal: goalBlock(input),
     paces: pacesOut ? { ...pacesOut, used: pacesUsed(weeks) } : null,
     guidance: guidanceText(paces !== null, missingLifts),
     weeks,
-    atAGlance: glance(weeks, specGrid, order, planLifts, liftCtx),
-    warmUps: warmUpsFor(weeks, planLifts, unit),
+    atAGlance: glance(weeks, specGrid, order, planLifts),
+    warmUps: warmUpsFor(weeks, planLifts),
     flags: {
       templateFallback,
       minimumDaysNote,
@@ -882,25 +922,26 @@ function glance(
   specs: (RunSpec | null)[][],
   order: SlotCode[],
   lifts: LiftId[],
-  ctx: LiftContext,
 ): TrainingPlan["atAGlance"] {
   const rows: GlanceRow[] = [];
   const num = (w: number) => (Number.isInteger(w) ? String(w) : w.toFixed(1));
+  const eachWeight = (fn: (u: WeightUnit) => string): WeightText => ({ kg: fn("kg"), lb: fn("lb") });
   for (const lift of lifts) {
     const perWeek = weeks.map((w) => w.days.flatMap((d) => d.lift?.sets.filter((s) => s.lift === lift) ?? []));
     if (perWeek.every((sets) => sets.length === 0)) continue;
     const firstWorking =
       perWeek[0].find((s) => s.load === "working" && s.role === "priority") ?? perWeek[0].find((s) => s.load === "working");
-    const sub = firstWorking ? `${firstWorking.sets} × ${firstWorking.reps} · ${ctx.unit}` : ctx.unit;
-    const cells = perWeek.map((sets) => {
+    const sub = eachWeight((u) => (firstWorking ? `${firstWorking.sets} × ${firstWorking.reps} · ${u}` : u));
+    // Lift cells name a weight, so every cell in the row is written per weight unit.
+    const cells = perWeek.map((sets): WeightText => {
       const working = sets.find((s) => s.load === "working");
-      if (working) return same(working.weight === null ? "Feel" : num(working.weight));
-      if (sets.some((s) => s.load === "test")) return same("Test");
+      if (working) return eachWeight((u) => (working.weight === null ? "Feel" : num(working.weight[u])));
+      if (sets.some((s) => s.load === "test")) return eachWeight(() => "Test");
       const light = sets.find((s) => s.load === "light" || s.load === "test_light");
-      if (light) return same(light.weight === null ? "Light" : `Light ${num(light.weight)}`);
-      return same("—");
+      if (light) return eachWeight((u) => (light.weight === null ? "Light" : `Light ${num(light.weight[u])}`));
+      return eachWeight(() => "—");
     });
-    rows.push({ key: lift, label: LIFT_NAME[lift], sub: same(sub), kind: "lift", cells });
+    rows.push({ key: lift, label: LIFT_NAME[lift], sub, kind: "lift", cells });
   }
   order.forEach((code, i) => {
     const first = specs[0][i];
@@ -945,7 +986,8 @@ function weekChange(
   if (!prevDays || !prevSpecs) return change;
   const working = (list: PlanDay[]) => {
     const m = new Map<LiftId, number>();
-    for (const d of list) for (const s of d.lift?.sets ?? []) if (s.load === "working" && s.weight !== null) m.set(s.lift, s.weight);
+    // Working weights rise by whole steps in both units together, so either unit gives the same answer.
+    for (const d of list) for (const s of d.lift?.sets ?? []) if (s.load === "working" && s.weight !== null) m.set(s.lift, s.weight.kg);
     return m;
   };
   const now = working(days);
@@ -972,14 +1014,14 @@ function pacesUsed(weeks: PlanWeek[]): PaceZone[] {
   return (["easy", "tempo", "interval", "test"] as const).filter((z) => used.has(z));
 }
 
-function warmUpsFor(weeks: PlanWeek[], lifts: LiftId[], unit: "kg" | "lb"): WarmUp[] {
+function warmUpsFor(weeks: PlanWeek[], lifts: LiftId[]): WarmUp[] {
   return lifts.flatMap((lift) => {
-    const weights = [
-      ...new Set(
-        weeks.flatMap((w) => w.days.flatMap((d) => d.lift?.sets.filter((s) => s.lift === lift && s.weight !== null).map((s) => s.weight!) ?? [])),
-      ),
-    ].sort((a, b) => a - b);
-    if (weights.length === 0) return [];
-    return [{ lift, byWeight: weights.map((weight) => ({ weight, sets: warmUpSets(weight, unit) })) }];
+    const sets = weeks.flatMap((w) => w.days.flatMap((d) => d.lift?.sets.filter((s) => s.lift === lift && s.weight !== null) ?? []));
+    if (sets.length === 0) return [];
+    const rows = (unit: WeightUnit) =>
+      [...new Set(sets.map((s) => s.weight![unit]))]
+        .sort((a, b) => a - b)
+        .map((weight) => ({ weight, sets: warmUpSets(weight, unit) }));
+    return [{ lift, byWeight: { kg: rows("kg"), lb: rows("lb") } }];
   });
 }

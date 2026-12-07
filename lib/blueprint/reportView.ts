@@ -7,11 +7,11 @@
 // day or lift it names filled in from this athlete's plan.
 
 import { PHASE_WEEKS } from "@/lib/athleteReview/types";
-import { DAY_LONG, LIFT_NAME, LIFT_SHORT, joinWords } from "./copy";
-import { formatWeight, roundToStep, warmUpSets } from "./loads";
+import { DAY_LONG, LIFT_NAME, LIFT_SHORT, joinWords, textIn } from "./copy";
+import { WEIGHT_UNITS, convertWeight, formatWeight, roundToStep, warmUpSets } from "./loads";
 import { formatClock } from "./paces";
 import type { BlueprintV2Result, RecoveryAnswers } from "./reportTypes";
-import type { DayName, LiftId, PaceRange, PaceZone, PlanDay, RunUnit, TrainingPlan } from "./types";
+import type { DayName, LiftId, PaceRange, PaceZone, PlanDay, ReportUnits, RunUnit, TrainingPlan, WeightUnit } from "./types";
 
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -36,6 +36,16 @@ const num = (w: number) => (Number.isInteger(w) ? String(w) : w.toFixed(1));
 /** Whether the athlete has any running numbers to switch between km and mi. */
 export function hasRunUnits(plan: TrainingPlan): boolean {
   return (plan.paces?.used.length ?? 0) > 0 || plan.weeks.some((w) => w.totals.runDistance !== null);
+}
+
+/** Whether the plan prescribes any weight to switch between kg and lb. */
+export function hasWeightUnits(plan: TrainingPlan): boolean {
+  return plan.weeks.some((w) => w.days.some((d) => d.lift?.sets.some((s) => s.weight !== null)));
+}
+
+/** The units the report opens on: the athlete's own. */
+export function defaultUnits(plan: TrainingPlan): ReportUnits {
+  return { weight: plan.units.weightDefault, run: plan.units.runDefault };
 }
 
 // ---- Header and summary -------------------------------------------------------------
@@ -79,9 +89,8 @@ export function summaryBars(result: BlueprintV2Result): SummaryBar[] {
 
 export type GoalView = { big: string; caption: string; rows: { label: string; value: string }[] };
 
-export function goalView(plan: TrainingPlan): GoalView | null {
-  const unit = plan.units.weight;
-  const w = (n: number) => formatWeight(n, unit);
+export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null {
+  const w = (n: Record<WeightUnit, number>) => formatWeight(n[unit], unit);
   const lifts = plan.goal.lifts;
   const run = plan.goal.run;
   const firstGlanceLift = plan.atAGlance.rows.find((r) => r.kind === "lift")?.key as LiftId | undefined;
@@ -144,30 +153,31 @@ export type StatTile = { value: string; label: string; run: boolean };
 
 export type WeekView = { range: string; title: string; note: string; tiles: StatTile[]; sessions: SessionView[] };
 
-function sessionView(d: PlanDay, unit: RunUnit): SessionView {
+function sessionView(d: PlanDay, units: ReportUnits): SessionView {
   const dot = d.kind === "rest" ? "rest" : d.kind === "run" ? "run" : "lift";
-  const how = d.howTo.map((h) => h[unit]);
+  const how = d.howTo.map((h) => textIn(h, units));
   return {
     day: d.day,
     dot,
     title: d.title,
     mins: d.durationMinutes !== null ? `${d.durationMinutes} min` : "",
-    line: d.line[unit],
-    items: d.items.map((i) => ({ name: i.name, spec: i.spec[unit] })),
+    line: d.line[units.run],
+    items: d.items.map((i) => ({ name: i.name, spec: textIn(i.spec, units) })),
     how: how.length > 1 ? how.map((t, i) => `${i + 1}. ${t}`) : how,
   };
 }
 
-/** The week panel for week `index` (0–7), with running shown in `unit`. */
-export function weekView(plan: TrainingPlan, index: number, unit: RunUnit): WeekView {
+/** The week panel for week `index` (0–7), in the chosen units. */
+export function weekView(plan: TrainingPlan, index: number, units: ReportUnits): WeekView {
+  const unit = units.run;
   const week = plan.weeks[index];
   const phaseIndex = PHASE_WEEKS.indexOf(week.phase.range);
   const tiles: StatTile[] = [];
 
   const liftRow = plan.atAGlance.rows.find((r) => r.kind === "lift");
   if (liftRow) {
-    const cell = liftRow.cells[index].km;
-    const value = cell === "Test" ? "Test" : cell === "Feel" ? "By feel" : /^\d/.test(cell) ? `${cell} ${plan.units.weight}` : cell;
+    const cell = textIn(liftRow.cells[index], units);
+    const value = cell === "Test" ? "Test" : cell === "Feel" ? "By feel" : /^\d/.test(cell) ? `${cell} ${units.weight}` : cell;
     tiles.push({ value, label: `${lower(LIFT_SHORT[liftRow.key as LiftId])} weight`, run: false });
   }
   if (week.totals.runMinutes > 0) {
@@ -182,7 +192,7 @@ export function weekView(plan: TrainingPlan, index: number, unit: RunUnit): Week
     title: `Week ${week.week} · ${week.phase.name}`,
     note: week.note,
     tiles,
-    sessions: week.days.map((d) => sessionView(d, unit)),
+    sessions: week.days.map((d) => sessionView(d, units)),
   };
 }
 
@@ -190,8 +200,14 @@ export function weekView(plan: TrainingPlan, index: number, unit: RunUnit): Week
 
 export type GlanceViewRow = { key: string; name: string; sub: string; kind: "lift" | "run" | "total"; cells: string[] };
 
-export function glanceView(plan: TrainingPlan, unit: RunUnit): GlanceViewRow[] {
-  return plan.atAGlance.rows.map((r) => ({ key: r.key, name: r.label, sub: r.sub[unit], kind: r.kind, cells: r.cells.map((c) => c[unit]) }));
+export function glanceView(plan: TrainingPlan, units: ReportUnits): GlanceViewRow[] {
+  return plan.atAGlance.rows.map((r) => ({
+    key: r.key,
+    name: r.label,
+    sub: textIn(r.sub, units),
+    kind: r.kind,
+    cells: r.cells.map((c) => textIn(c, units)),
+  }));
 }
 
 // ---- Paces ---------------------------------------------------------------------------
@@ -275,8 +291,7 @@ const CUES: Record<LiftId, string[]> = {
 
 export type LiftCard = { lift: LiftId; name: string; steps: { w: string; r: string }[]; cues: string[] };
 
-export function liftCards(plan: TrainingPlan): LiftCard[] {
-  const unit = plan.units.weight;
+export function liftCards(plan: TrainingPlan, unit: WeightUnit): LiftCard[] {
   const sets = plan.weeks[0].days.flatMap((d) => d.lift?.sets ?? []);
   return plan.atAGlance.rows
     .filter((r) => r.kind === "lift")
@@ -287,8 +302,8 @@ export function liftCards(plan: TrainingPlan): LiftCard[] {
         sets.find((s) => s.lift === lift && s.load === "working");
       const steps =
         working?.weight != null
-          ? warmUpSets(working.weight, unit).map((s) => ({
-              w: s.weight === plan.units.bar ? `${formatWeight(s.weight, unit)} bar` : formatWeight(s.weight, unit),
+          ? warmUpSets(working.weight[unit], unit).map((s) => ({
+              w: s.weight === plan.units.bar[unit] ? `${formatWeight(s.weight, unit)} bar` : formatWeight(s.weight, unit),
               r: `× ${s.reps}`,
             }))
           : [];
@@ -435,9 +450,26 @@ export function afterWeek8Cards(result: BlueprintV2Result): OutcomeCard[] {
 
 export type ScenarioRow = { id: string; label: string; from: number; to: number; isPlan: boolean };
 
-export function scenarioRows(result: BlueprintV2Result): { rows: ScenarioRow[]; note: string | null } {
-  const { diagnosis, scenarios, computed, plan } = result;
-  const unit = plan.units.weight;
+/**
+ * A scenario's lift target, rounded to `unit`'s step. In the athlete's own unit
+ * it is the diagnosis' target; in the other unit it comes from the scenario's
+ * projected kilograms, never from the rounded target converted.
+ */
+function scenarioLiftTarget(
+  result: BlueprintV2Result,
+  scenario: BlueprintV2Result["scenarios"][number],
+  lift: { lift: LiftId; target: number },
+  unit: WeightUnit,
+): number {
+  const native = result.plan.units.weightDefault;
+  const projectedKg = scenario.projected?.inputs[`${lift.lift}Kg`] ?? null;
+  const raw =
+    unit === native || projectedKg === null ? convertWeight(lift.target, native, unit) : convertWeight(projectedKg, "kg", unit);
+  return roundToStep(raw, WEIGHT_UNITS[unit].step);
+}
+
+export function scenarioRows(result: BlueprintV2Result, unit: WeightUnit): { rows: ScenarioRow[]; note: string | null } {
+  const { diagnosis, scenarios, computed } = result;
   const from = Math.round(computed.hq);
   const rows: ScenarioRow[] = [];
   for (const s of scenarios) {
@@ -446,7 +478,9 @@ export function scenarioRows(result: BlueprintV2Result): { rows: ScenarioRow[]; 
     if (!t) continue;
     const isPlan = diagnosis.bestFit?.id === s.id;
     const moved = t.lifts.filter((l) => l.target !== null);
-    const liftsText = joinWords(moved.map((l) => `${lower(l.label)} ${formatWeight(roundToStep(l.target!, plan.units.step), unit)}`));
+    const liftsText = joinWords(
+      moved.map((l) => `${lower(l.label)} ${formatWeight(scenarioLiftTarget(result, s, { lift: l.lift, target: l.target! }, unit), unit)}`),
+    );
     const pct = s.changes.benchPct || s.changes.squatPct || s.changes.deadliftPct;
     let label: string;
     if (s.id === "endurance_push") {

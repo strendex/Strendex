@@ -1,7 +1,8 @@
 // "Your training, week by week": the week picker, the selected week's panel
-// (with the km / mi switch) and the at-a-glance table.
+// (with the units control) and the at-a-glance table.
 
-import type { RunUnit } from "@/lib/blueprint/types";
+import type { ReactNode } from "react";
+
 import type { GlanceViewRow, SessionView, WeekView } from "@/lib/blueprint/reportView";
 import { C } from "./styles";
 
@@ -34,26 +35,6 @@ export function WeekPicker({ week, onPick }: { week: number; onPick: (w: number)
           </button>
         );
       })}
-    </div>
-  );
-}
-
-export function RunUnitSwitch({ unit, onChange }: { unit: RunUnit; onChange: (u: RunUnit) => void }) {
-  return (
-    <div className="inline-flex flex-none rounded-full bg-[var(--bp-inner)] p-[3px]" role="group" aria-label="Running units">
-      {(["km", "mi"] as const).map((u) => (
-        <button
-          key={u}
-          type="button"
-          aria-pressed={unit === u}
-          onClick={() => onChange(u)}
-          className={`cursor-pointer rounded-full border-0 px-[14px] py-[6px] font-[inherit] text-[13px] font-semibold ${
-            unit === u ? "bg-[var(--bp-ink)] text-[var(--bp-on-lime)]" : "bg-transparent text-[var(--bp-ink2)]"
-          }`}
-        >
-          {u}
-        </button>
-      ))}
     </div>
   );
 }
@@ -96,25 +77,15 @@ function SessionRow({ s }: { s: SessionView }) {
   );
 }
 
-export function WeekPanel({
-  view,
-  unit,
-  onUnit,
-  showUnitSwitch,
-}: {
-  view: WeekView;
-  unit: RunUnit;
-  onUnit: (u: RunUnit) => void;
-  showUnitSwitch: boolean;
-}) {
+export function WeekPanel({ view, unitsControl }: { view: WeekView; unitsControl: ReactNode }) {
   const cols = view.tiles.length;
   return (
     <div className={`${C.panel} px-6 pb-[10px] pt-6`}>
       <div className="flex flex-col gap-[6px] pb-[18px]">
-        {/* The km / mi switch shares the phase line, so the title and note keep the full width on phones. */}
+        {/* The units control shares the phase line, so the title and note keep the full width on phones. */}
         <div className="flex min-h-[34px] items-center justify-between gap-3">
           <div className={C.kicker13}>{view.range}</div>
-          {showUnitSwitch ? <RunUnitSwitch unit={unit} onChange={onUnit} /> : null}
+          {unitsControl}
         </div>
         <div className="text-[26px] font-semibold tracking-[-0.025em]">{view.title}</div>
         <div className="text-[15px] leading-[1.55] text-[var(--bp-ink2)]">{view.note}</div>

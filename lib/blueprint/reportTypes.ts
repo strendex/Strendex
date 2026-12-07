@@ -58,6 +58,8 @@ export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result 
     isRecord(value.plan) &&
     value.plan.version === 1 &&
     Array.isArray(value.plan.weeks) &&
+    isRecord(value.plan.units) &&
+    (value.plan.units.weightDefault === "kg" || value.plan.units.weightDefault === "lb") &&
     isRecord(value.aiText) &&
     isRecord(value.computed) &&
     isRecord(value.diagnosis) &&

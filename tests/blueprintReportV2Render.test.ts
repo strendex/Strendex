@@ -12,10 +12,12 @@ import BlueprintReport from "../app/athlete-review/components/blueprint-v2/Bluep
 import ReportView from "../app/athlete-review/components/ReportView";
 import { SAMPLE_IDS, sampleResult } from "../lib/blueprint/devSample";
 import { previewAllowed } from "../lib/blueprint/previewAccess";
+import type { ReportUnits } from "../lib/blueprint/types";
 import { fixtureResponse } from "./fixtures/blueprint";
 
-const render = (id: (typeof SAMPLE_IDS)[number], initialWeek = 0) =>
-  renderToStaticMarkup(createElement(BlueprintReport, { result: sampleResult(id), initialWeek }));
+type RenderOptions = { initialUnits?: ReportUnits; initialUnitsOpen?: boolean };
+const render = (id: (typeof SAMPLE_IDS)[number], initialWeek = 0, options: RenderOptions = {}) =>
+  renderToStaticMarkup(createElement(BlueprintReport, { result: sampleResult(id), initialWeek, ...options }));
 
 const SECTIONS = [
   "Your Performance Blueprint",
@@ -85,6 +87,39 @@ describe("Blueprint v2 report markup", () => {
     const html = renderToStaticMarkup(createElement(ReportView, { result: fixtureResponse(), onRetake: () => {} }));
     assert.ok(html.includes("Your Performance Blueprint"));
     assert.ok(!html.includes("All 8 weeks at a glance"));
+  });
+});
+
+describe("units control", () => {
+  it("replaces the km / mi switch with one closed pill showing the athlete's units", () => {
+    const html = render("a");
+    assert.ok(!html.includes('aria-label="Running units"'), "old km / mi switch is gone");
+    assert.match(html, /aria-expanded="false"[^>]*aria-label="Units: kg · km"|aria-label="Units: kg · km"[^>]*aria-expanded="false"/);
+    assert.ok(!html.includes('role="dialog"'));
+    assert.match(render("b"), /aria-label="Units: lb · mi"/);
+  });
+
+  it("opens a popover with Weight and Distance rows of real buttons", () => {
+    const html = render("a", 0, { initialUnitsOpen: true });
+    assert.match(html, /aria-expanded="true"/);
+    assert.match(html, /role="dialog" aria-label="Units"/);
+    assert.ok(html.includes(">Weight<") && html.includes(">Distance<"));
+    assert.equal((html.match(/<button[^>]*aria-pressed="true"[^>]*>(kg|km)<\/button>/g) ?? []).length, 2);
+    assert.equal((html.match(/<button[^>]*aria-pressed="false"[^>]*>(lb|mi)<\/button>/g) ?? []).length, 2);
+  });
+
+  it("applies the weight unit to the whole report", () => {
+    const html = render("a", 0, { initialUnits: { weight: "lb", run: "km" } });
+    for (const text of ["4 sets of 5–8 reps at 170 lb", "235 lb", "45 lb bar", "4 × 5–8 · lb", "This plan: bench 235 lb", "24 km"]) {
+      assert.ok(html.includes(text), text);
+    }
+    assert.doesNotMatch(html, /\d kg\b/, "no kg weight left anywhere on the page");
+  });
+
+  it("shows only the weight row when the plan has no running distances", () => {
+    const html = render("e", 0, { initialUnitsOpen: true });
+    assert.match(html, /aria-label="Units: kg"/);
+    assert.ok(html.includes(">Weight<") && !html.includes(">Distance<"));
   });
 });
 
