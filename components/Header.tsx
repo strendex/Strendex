@@ -23,22 +23,24 @@ export default function Header() {
         <div className="flex items-center gap-9">
           <Link href="/" className="flex items-center">
             <Image
-              src="/logo-wordmark.png"
+              src="/brand/strendex-logo-on-dark.svg"
               alt="Strendex"
-              width={2551}
-              height={404}
+              width={8619}
+              height={926}
               priority
+              unoptimized
               className="hidden md:block"
               style={{ height: "20px", width: "auto" }}
             />
             <Image
-              src="/logo-mark.png"
+              src="/brand/strendex-mark-lime.svg"
               alt="Strendex"
-              width={620}
-              height={583}
+              width={100}
+              height={100}
               priority
+              unoptimized
               className="block md:hidden"
-              style={{ height: "26px", width: "auto" }}
+              style={{ height: "24px", width: "auto" }}
             />
           </Link>
 

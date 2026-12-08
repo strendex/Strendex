@@ -1,5 +1,6 @@
 // components/Footer.tsx
 import Link from "next/link";
+import Image from "next/image";
 
 export default function Footer() {
   return (
@@ -7,7 +8,14 @@ export default function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-10">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="text-sm text-white/70">
-            <div className="font-semibold text-white">STRENDEX</div>
+            <Image
+              src="/brand/strendex-wordmark-mono-white.svg"
+              alt="Strendex"
+              width={8619}
+              height={926}
+              unoptimized
+              style={{ height: "16px", width: "auto" }}
+            />
             <div className="mt-1">
               Strength and endurance, benchmarked together.
             </div>

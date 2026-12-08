@@ -20,9 +20,14 @@ const inter = Inter({
 export const metadata = {
   title: "STRENDEX",
   description: "Hybrid athlete benchmarking and scoring.",
-  icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+  metadataBase: new URL("https://www.strendex.fit"),
+  manifest: "/manifest.json",
+  openGraph: {
+    siteName: "Strendex",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
   },
 };
 
