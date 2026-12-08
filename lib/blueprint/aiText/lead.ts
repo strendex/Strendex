@@ -57,7 +57,10 @@ export type LeadKey = { leading: "strength" | "endurance" | "balanced"; leadBand
 export function leadFor(key: LeadKey): string {
   const { leading, leadBand, otherBand } = key;
   if (leading === "balanced") return balancedLead(leadBand, otherBand);
-  const noun = leading === "strength" ? "lifter" : "runner";
+  const [noun, otherNoun] = leading === "strength" ? ["lifter", "runner"] : ["runner", "lifter"];
+  // Both sides developing: no band word at all.
+  if (leadBand === "developing") return `A ${noun} who is newer to ${otherNoun === "runner" ? "running" : "lifting"}.`;
+  if (leadBand === "solid" && otherBand === "solid") return `A solid ${noun} and a solid ${otherNoun}.`;
   const clause = (leading === "strength" ? RUN_CLAUSE : LIFT_CLAUSE)[otherBand];
   return `${article(leadBand)} ${leadBand} ${noun} ${clause}.`;
 }

@@ -1,4 +1,4 @@
-// The request for a v2 report's two short texts (prompt version bp-v2.3).
+// The request for a v2 report's two short texts (prompt version bp-v2.4).
 // Pure module, no I/O.
 //
 // The model writes `summary` and `why`, and nothing else: the summary's bold
@@ -9,7 +9,7 @@
 import { modelFacts, type AiTextFacts } from "./facts";
 import { AI_TEXT_WORDS, BANNED_PHRASES } from "./validate";
 
-export const AI_TEXT_PROMPT_VERSION = "bp-v2.3";
+export const AI_TEXT_PROMPT_VERSION = "bp-v2.4";
 
 const W = AI_TEXT_WORDS;
 
@@ -75,6 +75,12 @@ The storyline insights:
 - score_lever: the plan follows their goal or their profile, but this side would raise the Hybrid Score most. Say it plainly once, as something worth knowing for a later block, never as a criticism of their goal.
 - running_volume: their weekly running starts below or above what they do now.
 - structure: they trained without a consistent plan before.
+- goal_matches_lead: the plan follows a goal on the side that already leads. Say it in the spirit of "your running is both your strength and your goal, so this block sharpens it further".
+
+For score_lever, vary the wording; do not reuse one stock sentence. For example:
+- "running is what would lift your Hybrid Score most, so a later block could lean that way"
+- "if you want your score to jump later, running is the lever"
+- "running has the most room, which is worth a future block"
 
 Style references follow. Do not copy them: they show the voice, not the content. Write from this athlete's FACTS.
 

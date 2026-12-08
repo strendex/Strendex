@@ -1,8 +1,9 @@
-// Dev-only: runs the REAL model on the v2 text request (bp-v2.3) for ten
+// Dev-only: runs the REAL model on the v2 text request (bp-v2.4) for ten
 // fictional athletes and prints what it wrote, for a person to review. Not
 // imported by the app. Each call is a paid OpenAI request.
 //
-//   node --import tsx scripts/aiTextEval.ts
+//   node --import tsx scripts/aiTextEval.ts          all ten athletes
+//   node --import tsx scripts/aiTextEval.ts c f      only these
 //
 // It reads BLUEPRINT_OPENAI_API_KEY (and OPENAI_REVIEW_MODEL, if set) from
 // .env.local in the current directory, and never prints the key. Athletes are
@@ -137,10 +138,15 @@ async function main() {
   const settings = aiTextModelSettings(env.OPENAI_REVIEW_MODEL);
   console.log(`Prompt ${AI_TEXT_PROMPT_VERSION} · model ${settings.model} · effort ${settings.reasoning?.effort ?? "none"} · max_output_tokens ${settings.maxOutputTokens}\n`);
 
+  const only = process.argv.slice(2);
   const athletes = [
-    ...SAMPLE_IDS.map((id) => ({ id, ...SAMPLE_ATHLETES[id] })),
+    ...SAMPLE_IDS.map((id) => ({ id: id as string, ...SAMPLE_ATHLETES[id] })),
     ...Object.entries(EXTRA).map(([id, a]) => ({ id, ...a })),
-  ];
+  ].filter((a) => only.length === 0 || only.includes(a.id));
+  if (athletes.length === 0) {
+    console.error(`No athlete matches ${only.join(" ")}.`);
+    process.exit(1);
+  }
   let totalIn = 0;
   let totalOut = 0;
 

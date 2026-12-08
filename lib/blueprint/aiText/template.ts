@@ -47,7 +47,7 @@ function focusSentence(f: AiTextFacts): string {
     case "close_profile":
       return f.insights.gap === "balanced"
         ? "Your lifting and running are close, so both build together."
-        : "Neither side is far enough behind to need all the work, so both build together.";
+        : "The gap between your lifting and running is small enough to build both together.";
   }
   if (p.builds === "both") return "Lifting and running both move forward in this block.";
   return `${cap(p.builds)} comes first in this block.`;
@@ -98,6 +98,8 @@ function storySentence(item: StoryItem, f: AiTextFacts): string {
         : "Your weekly running builds a little above what you do now, one small step at a time.";
     case "structure":
       return "You were training without a consistent plan, so planned steps from week to week are the main change.";
+    case "goal_matches_lead":
+      return `Your ${item.side} is both your strength and your goal, so this block sharpens it further.`;
   }
 }
 

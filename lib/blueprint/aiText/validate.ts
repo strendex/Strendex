@@ -84,6 +84,9 @@ export const BANNED_PHRASES: readonly string[] = [
   "hybrid training",
   "maintaining endurance",
   "foundation",
+  "held steady",
+  "neither side",
+  "worth considering for a later block",
 ];
 
 /** The metric's only name is "Hybrid Score". */

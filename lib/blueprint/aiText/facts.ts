@@ -119,7 +119,9 @@ export type StoryItem =
   | { kind: "session_change"; lifting: Sessions | null; running: Sessions | null }
   | { kind: "score_lever"; planFollows: AiTextFacts["plan"]["chosenBecause"]; lever: ScoreLever }
   | { kind: "running_volume"; vsNow: "less_than_now" | "more_than_now" }
-  | { kind: "structure"; now: "no_consistent_plan" };
+  | { kind: "structure"; now: "no_consistent_plan" }
+  /** Only when nothing else was picked: the plan follows a goal on the side that already leads. */
+  | { kind: "goal_matches_lead"; side: "lifting" | "running" };
 
 export const MAX_STORYLINE = 2;
 
@@ -194,19 +196,16 @@ function numbersIn(value: unknown, out: Set<number>) {
   else if (value && typeof value === "object") for (const v of Object.values(value)) numbersIn(v, out);
 }
 
-/**
- * A session count that changes enough to be the point: by two or more, or by
- * one when the plan has three or fewer of that kind.
- */
-export function isBigChange(s: Sessions): boolean {
-  const d = Math.abs(s.plan - s.now);
-  return d >= 2 || (d >= 1 && s.plan <= 3);
+/** Any change in a weekly session count is worth explaining. */
+export function hasSessionChange(s: Sessions): boolean {
+  return s.plan !== s.now;
 }
 
 /**
- * At most MAX_STORYLINE insights, in this order: safety; a big change in
+ * At most MAX_STORYLINE insights, in this order: safety; a change in
  * sessions; the biggest score lever when the plan follows something else;
- * running volume against now; no consistent plan before.
+ * running volume against now; no consistent plan before; and, only when none
+ * of those applies, a goal on the side that already leads.
  */
 export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): StoryItem[] {
   const out: StoryItem[] = [];
@@ -215,14 +214,18 @@ export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">
     out.push({ kind: "safety", injury: f.athlete.injury, recoveryLimited, runWalk: f.plan.runWalk });
   }
   const { lifting, running } = f.insights.sessionChange;
-  const liftChange = isBigChange(lifting) ? { now: lifting.now, plan: lifting.plan } : null;
-  const runChange = isBigChange(running) ? { now: running.now, plan: running.plan } : null;
+  const liftChange = hasSessionChange(lifting) ? { now: lifting.now, plan: lifting.plan } : null;
+  const runChange = hasSessionChange(running) ? { now: running.now, plan: running.plan } : null;
   if (liftChange || runChange) out.push({ kind: "session_change", lifting: liftChange, running: runChange });
   const g = f.insights.goalVsScore;
   if (g) out.push({ kind: "score_lever", planFollows: g.planFollows, lever: g.biggestScoreLever });
   const start = f.plan.runningAtStart;
   if (start === "less_than_now" || start === "more_than_now") out.push({ kind: "running_volume", vsNow: start });
   if (f.insights.structure === "no_consistent_plan") out.push({ kind: "structure", now: "no_consistent_plan" });
+  const leadSide = f.scores.leadingSide === "strength" ? "lifting" : f.scores.leadingSide === "endurance" ? "running" : null;
+  if (out.length === 0 && f.plan.chosenBecause === "goal" && leadSide !== null && f.plan.builds === leadSide) {
+    out.push({ kind: "goal_matches_lead", side: leadSide });
+  }
   return out.slice(0, MAX_STORYLINE);
 }
 
