@@ -21,6 +21,7 @@ export const metadata = {
   title: "STRENDEX",
   description: "Hybrid athlete benchmarking and scoring.",
   metadataBase: new URL("https://www.strendex.fit"),
+  manifest: "/manifest.json",
   openGraph: {
     siteName: "Strendex",
     type: "website",

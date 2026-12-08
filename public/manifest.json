@@ -1,7 +1,7 @@
 {
     "name": "STRENDEX",
     "short_name": "Strendex",
-    "description": "Elite Athlete Rankings",
+    "description": "Hybrid athlete benchmarking and scoring.",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#0E1014",
