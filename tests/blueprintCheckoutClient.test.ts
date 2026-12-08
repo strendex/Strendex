@@ -339,6 +339,15 @@ describe("the payment action in every state", () => {
     assert.doesNotMatch(render(problem("none")), /<button|<a /);
   });
 
+  it("shows the purchase terms only under a button that starts a payment", () => {
+    for (const state of [{ status: "checking" }, { status: "ready" }, { status: "starting" }, { status: "unavailable" }, problem("retry"), problem("restart")] as PaymentState[]) {
+      assert.match(render(state), /One-time US\$5\.00/, JSON.stringify(state));
+    }
+    for (const state of [problem("none"), problem("open"), problem("answers"), problem("recalculate")]) {
+      assert.doesNotMatch(render(state), /One-time US\$5\.00/, JSON.stringify(state));
+    }
+  });
+
   it("announces progress and problems", () => {
     assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*>Opening checkout…/);
     assert.match(render(problem("retry")), /role="alert"[^>]*>What happened\./);

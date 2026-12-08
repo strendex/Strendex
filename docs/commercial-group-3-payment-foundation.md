@@ -72,7 +72,7 @@ The Supabase project decides the Stripe mode, and `VERCEL_ENV` and the key prefi
 
 ## Browser binding
 
-- **The token:** the server issues a random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie named `__Host-strendex_bp`, which keeps it host-only. It lasts 30 days and is renewed on each checkout request. On `http://localhost` only, the cookie is `strendex_bp_local` without `Secure`.
+- **The token:** the server issues a random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie named `__Host-strendex_bp`, which keeps it host-only. It lasts 400 days (the browser maximum) and is renewed on each checkout request and each time the buyer opens their Blueprint. On `http://localhost` only, the cookie is `strendex_bp_local` without `Secure`.
 - **Stored data:** only the token's SHA-256 is stored, on the order.
 - **Scoping:** idempotency keys, the one-open-order rule and the already-purchased check all belong to that hash. An order ID, Checkout Session ID, success URL or copied idempotency key never reaches another browser's order.
 - **Forged or missing cookies:** a forged or malformed cookie is treated as a new browser.

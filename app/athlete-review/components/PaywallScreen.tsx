@@ -118,9 +118,13 @@ export function PaymentAction({
     );
   }
 
+  // The purchase terms go under a button that starts a payment, and only there.
+  const buying = state.status !== "problem" || state.problem.action === "retry" || state.problem.action === "restart";
+
   return (
     <>
       {action}
+      {buying ? <PurchaseTerms /> : null}
       <p
         id="checkout-status"
         role={state.status === "problem" ? "alert" : "status"}
@@ -129,6 +133,28 @@ export function PaymentAction({
         {message}
       </p>
     </>
+  );
+}
+
+const SMALL_LINK = "rounded underline underline-offset-2 hover:text-white/80";
+
+/** The purchase terms, under the buy button. */
+function PurchaseTerms() {
+  return (
+    <p className="mt-3 text-xs leading-relaxed text-white/45">
+      One-time {BLUEPRINT_PRICE} ·{" "}
+      <Link href="/refunds" className={SMALL_LINK}>
+        14-day refund
+      </Link>{" "}
+      · By continuing you agree to the{" "}
+      <Link href="/terms" className={SMALL_LINK}>
+        Terms
+      </Link>{" "}
+      and{" "}
+      <Link href="/privacy" className={SMALL_LINK}>
+        Privacy Policy
+      </Link>
+    </p>
   );
 }
 
@@ -309,8 +335,9 @@ export default function PaywallScreen({
       </button>
 
       <p className="mt-5 text-xs leading-relaxed text-white/45">
-        Scores are calculated by Strendex. The plan is written by AI from your
-        results and answers. Training guidance, not medical advice.
+        Scores and the plan are calculated by Strendex. Two short passages are
+        written by AI from your results and answers. Training guidance, not
+        medical advice.
       </p>
     </div>
   );

@@ -554,7 +554,8 @@ describe("POST /api/blueprint/checkout: browser binding", () => {
     assert.equal(res.status, 200);
     const cookie = res.headers.get("set-cookie") ?? "";
     assert.match(cookie, new RegExp(`^${SECURE_COOKIE_NAME}=[A-Za-z0-9_-]{43}; `));
-    for (const attribute of ["Path=/", "HttpOnly", "Secure", "SameSite=Lax", "Max-Age=2592000"]) assert.ok(cookie.includes(attribute), attribute);
+    // 400 days: the browser maximum, so access outlasts the eight-week plan.
+    for (const attribute of ["Path=/", "HttpOnly", "Secure", "SameSite=Lax", "Max-Age=34560000"]) assert.ok(cookie.includes(attribute), attribute);
     assert.doesNotMatch(cookie, /Domain=/i);
     const token = tokenFrom(res)!;
     assert.equal(orders.opened[0].browserTokenHash, hashBrowserToken(token));

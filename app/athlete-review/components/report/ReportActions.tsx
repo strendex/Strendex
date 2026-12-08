@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import type { AthleteReviewReport } from "@/lib/athleteReview/types";
+import { ORDER_COOKIE_DAYS } from "@/lib/site";
 import { FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../primitives";
 
 export default function ReportActions({
@@ -31,8 +32,8 @@ export default function ReportActions({
 
       <div data-print-hide>
         <p className="mt-6 text-[13px] leading-relaxed text-white/55">
-          This Blueprint opens only in this browser. Clearing your browser data, or 30 days without opening it, removes
-          access. Print it or save it as a PDF to keep a copy.
+          This Blueprint opens only in this browser. Clearing your browser data, or {ORDER_COOKIE_DAYS} days without opening
+          it, removes access. Print it or save it as a PDF to keep a copy.
         </p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={() => window.print()} className={`${PRIMARY_BUTTON} sm:flex-1`}>

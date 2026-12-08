@@ -120,7 +120,7 @@ function ownerOf(req: Request, config: DeliveryConfig): { owner: Owner; token: s
   return token ? { token, owner: { browserTokenHash: hashBrowserToken(token), livemode: config.livemode } } : null;
 }
 
-/** Only once the order is known to be this browser's: it keeps its 30 days. */
+/** Only once the order is known to be this browser's: it keeps its 400 days. */
 function renewCookie(res: NextResponse, token: string, config: DeliveryConfig) {
   res.headers.append("Set-Cookie", browserCookieHeader(token, config.siteOrigin));
   return res;

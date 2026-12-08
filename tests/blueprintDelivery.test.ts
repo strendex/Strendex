@@ -210,7 +210,10 @@ describe("GET /api/blueprint/report", () => {
     h.reports.add({ browserTokenHash: OWNER.browserTokenHash, paymentStatus: "expired", entitlement: null });
     const res = await handleReportGet(getRequest(), h.deps);
     assert.deepEqual(await res.json(), { state: "ready", orderId: h.order.id, retryAfterSeconds: null });
-    assert.match(res.headers.get("set-cookie") ?? "", new RegExp(`^${SECURE_COOKIE_NAME}=${TOKEN}; .*HttpOnly.*Secure`), "keeps its 30 days");
+    const renewed = res.headers.get("set-cookie") ?? "";
+    assert.match(renewed, new RegExp(`^${SECURE_COOKIE_NAME}=${TOKEN}; `), "the same token, renewed");
+    for (const attribute of ["Path=/", "Max-Age=34560000", "HttpOnly", "SameSite=Lax", "Secure"]) assert.ok(renewed.includes(attribute), attribute);
+    assert.doesNotMatch(renewed, /Domain=/i);
   });
 
   it("starts nothing, whatever the state", async () => {

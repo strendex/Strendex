@@ -1,52 +1,179 @@
+// /privacy — from docs/legal/strendex-legal-drafts.md, with every [VERIFY]
+// claim checked against the code and configuration. Change the email or the
+// date in lib/site.ts, not here.
+
+import { ContactEmail, ExternalLink, LEGAL_LIST, LegalLink, LegalPage, LegalSection, LegalSubhead } from "@/components/LegalPage";
+import { ORDER_COOKIE_DAYS } from "@/lib/site";
+
+export const metadata = {
+  title: "Privacy Policy | STRENDEX",
+  description: "What Strendex collects, why, who processes it, and how to ask for it to be removed.",
+};
+
 export default function PrivacyPage() {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-14">
-        <h1 className="text-3xl font-semibold tracking-tight text-white">Privacy Policy</h1>
-        <p className="mt-4 text-white/70 leading-relaxed">
-          This Privacy Policy explains what information Strendex collects and how it is used.
+  return (
+    <LegalPage title="Privacy Policy">
+      <LegalSection title="Who we are">
+        <p>
+          Strendex (strendex.fit) is operated by Ryan Woods, an individual based in Ontario, Canada. Questions or
+          requests: <ContactEmail />.
         </p>
-  
-        <div className="mt-10 space-y-8 text-white/70 leading-relaxed">
-          <section>
-            <h2 className="text-xl font-semibold text-white">Information you provide</h2>
-            <p className="mt-2">
-              When you use the tool, you may submit performance metrics such as bodyweight, lifts, and 5K time,
-              along with a display name. Submissions may be used to generate rankings and percentiles.
-            </p>
-          </section>
-  
-          <section>
-            <h2 className="text-xl font-semibold text-white">How we use information</h2>
-            <ul className="mt-2 list-disc pl-5 space-y-2">
-              <li>To calculate your results and display them in the app</li>
-              <li>To generate leaderboard rankings and percentile estimates</li>
-              <li>To improve the product and benchmarking accuracy</li>
-            </ul>
-          </section>
-  
-          <section>
-            <h2 className="text-xl font-semibold text-white">Cookies & analytics</h2>
-            <p className="mt-2">
-              Strendex may use basic analytics and local storage to improve the experience
-              (for example, remembering your display name on your device).
-            </p>
-          </section>
-  
-          <section>
-            <h2 className="text-xl font-semibold text-white">Data retention</h2>
-            <p className="mt-2">
-              Submissions may be stored to power the dataset and rankings. If you would like a submission removed,
-              contact us and include the display name and approximate submission time.
-            </p>
-          </section>
-  
-          <section>
-            <h2 className="text-xl font-semibold text-white">Contact</h2>
-            <p className="mt-2">
-              For privacy questions or removal requests, contact us via the Contact page.
-            </p>
-          </section>
-        </div>
-      </main>
-    );
-  }
+      </LegalSection>
+
+      <LegalSection title="What we collect">
+        <LegalSubhead>When you use the calculator</LegalSubhead>
+        <ul className={LEGAL_LIST}>
+          <li>
+            Your bodyweight, lifts (bench, squat, deadlift), run distance and time, and the units you use, together with
+            the scores we calculate from them.
+          </li>
+          <li>
+            An optional display name, saved with your result. It appears on the leaderboard only if you choose to publish
+            your result. Published results and display names are public.
+          </li>
+        </ul>
+        <p>We use this to calculate your Hybrid Score and percentiles.</p>
+
+        <LegalSubhead>When you buy a Performance Blueprint</LegalSubhead>
+        <ul className={LEGAL_LIST}>
+          <li>
+            Your questionnaire answers: age range, training history, goals, schedule, sleep, stress, recovery, and any
+            notes you type (for example, an injury or limitation).
+          </li>
+          <li>
+            A frozen copy of your results and answers at the moment you paid, so your Blueprint is built from exactly
+            what you entered.
+          </li>
+          <li>Your Blueprint itself, once it has been generated.</li>
+          <li>Order details: payment status, amount, and any refund or dispute status.</li>
+          <li>
+            A secure cookie holding a random code that links your browser to your order. We store only a scrambled
+            (hashed) version of that code, never the code itself.
+          </li>
+        </ul>
+        <p>
+          <strong className="text-white">Your order records don’t include your name, email address or card details.</strong>
+        </p>
+        <p>
+          <strong className="text-white">Payments</strong> are handled by Stripe (via Link), which acts as the merchant of
+          record for your purchase. Stripe collects your email address and payment details under its own privacy policy.
+          We never see your card number.
+        </p>
+
+        <LegalSubhead>Analytics</LegalSubhead>
+        <p>
+          We use PostHog to understand how people use the site, for example which pages are visited, which buttons are
+          clicked and which steps are completed. PostHog records the text of buttons you click, which can include the
+          answer options you pick, but not what you type into text boxes. Before anything is sent, we remove the end of
+          web addresses (such as the numbers in a shared calculator link). PostHog sets its own cookie and uses your
+          browser’s local storage to recognise return visits. It receives your IP address, keeps it with the events it
+          records, and may use it to estimate your approximate location. We don’t record your screen: session recording
+          is off.
+        </p>
+
+        <LegalSubhead>Technical data</LegalSubhead>
+        <p>
+          Our host (Vercel) keeps standard request logs, such as IP address and browser type, for security and
+          reliability. To stop abuse, our database also keeps a count of recent requests from each IP address (for
+          example, how many scores were calculated from it today).
+        </p>
+
+        <LegalSubhead>Cookies and storage on your device</LegalSubhead>
+        <p>
+          Our own cookie is the order cookie described above. It’s set when you start a checkout, lasts{" "}
+          {ORDER_COOKIE_DAYS} days, and is renewed each time you come back to your Blueprint. Your browser also keeps
+          your questionnaire answers for the current tab, and your preferred units for the Blueprint, on your device.
+          PostHog sets its own analytics cookie.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How we use AI">
+        <p>
+          Two short passages in your Blueprint, the summary sentence and the paragraph under “Why the plan is built this
+          way”, are written by an AI model from OpenAI. The bold line that opens your summary, and every number in your
+          Blueprint (weights, paces, distances, scores), are written and calculated by Strendex, not by the AI. If the AI
+          can’t produce suitable text, Strendex writes those passages itself.
+        </p>
+        <p>
+          To write that text, we send OpenAI a summary of your plan in general terms: your goal, the plan’s focus, which
+          side of your training is ahead, how many lifting and running sessions the plan has and how that compares with
+          now, which side would raise your Hybrid Score most, and whether the plan starts carefully.{" "}
+          <strong className="text-white">
+            We never send your name, email, payment details, your scores or percentiles, or anything you typed in
+            free-text answers. If you reported an injury, we send only “yes”.
+          </strong>
+        </p>
+        <p>OpenAI does not use data sent through its API to train its models by default.</p>
+      </LegalSection>
+
+      <LegalSection title="Who processes your data">
+        <ul className={LEGAL_LIST}>
+          <li>
+            <strong className="text-white">Supabase:</strong> database (servers in Canada)
+          </li>
+          <li>
+            <strong className="text-white">Vercel:</strong> website hosting (USA and global)
+          </li>
+          <li>
+            <strong className="text-white">Stripe / Link:</strong> payments and merchant of record
+          </li>
+          <li>
+            <strong className="text-white">OpenAI:</strong> writing the AI text in your Blueprint (USA)
+          </li>
+          <li>
+            <strong className="text-white">PostHog:</strong> analytics (USA)
+          </li>
+        </ul>
+        <p>Some of these providers process data outside Canada.</p>
+      </LegalSection>
+
+      <LegalSection title="How long we keep it">
+        <ul className={LEGAL_LIST}>
+          <li>
+            <strong className="text-white">Calculator results</strong> are kept until you ask us to remove them. They
+            appear on the leaderboard only if you publish, and may help build future versions of the reference dataset.
+          </li>
+          <li>
+            <strong className="text-white">Blueprints and orders</strong> are kept so you can come back to your plan.
+            Payment records are kept as long as tax and accounting rules require (up to 7 years).
+          </li>
+          <li>
+            <strong className="text-white">Checkouts that were started but never paid:</strong> the answers you entered
+            are deleted automatically, usually within two days. A minimal record of the unpaid checkout, with no answers,
+            name or email, is kept.
+          </li>
+          <li>
+            <strong className="text-white">Request counts by IP address</strong> are kept until we clear them. You can
+            ask us to delete yours.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Your choices and rights">
+        <p>
+          You can ask to see, correct or delete your information by emailing <ContactEmail />. We’ll reply within 30
+          days. To help us find your data, tell us roughly when you used Strendex and, for a purchase, the email address
+          you paid with.
+        </p>
+        <p>
+          If you’re not satisfied with our answer, you can contact the{" "}
+          <ExternalLink href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</ExternalLink>.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Age">
+        <p>
+          Strendex is for people aged 16 and over. Purchases require you to be 18 or over, or to have a parent or
+          guardian’s permission.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Changes">
+        <p>
+          If we change this policy, we’ll update the date at the top. See also our <LegalLink href="/terms">Terms</LegalLink>{" "}
+          and <LegalLink href="/refunds">Refund Policy</LegalLink>.
+        </p>
+      </LegalSection>
+    </LegalPage>
+  );
+}

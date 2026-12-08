@@ -9,11 +9,17 @@
 
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
+import { ORDER_COOKIE_DAYS } from "@/lib/site";
+
 /** `__Host-` forces Secure, Path=/ and no Domain: host-only and HTTPS-only. */
 export const SECURE_COOKIE_NAME = "__Host-strendex_bp";
 /** Plain http://localhost only, where browsers refuse Secure cookies' prefix rules. */
 export const LOCAL_COOKIE_NAME = "strendex_bp_local";
-export const BROWSER_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+/**
+ * The browser maximum (400 days, ORDER_COOKIE_DAYS), renewed on every visit, so
+ * a buyer keeps their Blueprint long after its eight weeks.
+ */
+export const BROWSER_COOKIE_MAX_AGE_SECONDS = ORDER_COOKIE_DAYS * 24 * 60 * 60;
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -51,7 +57,7 @@ export function readBrowserToken(req: Request, siteOrigin: string): string | nul
   return TOKEN_SHAPE.test(values[0]) ? values[0] : null;
 }
 
-/** Re-sent on every response, so a returning browser keeps its 30 days. */
+/** Re-sent on every response, so a returning browser keeps its 400 days. */
 export function browserCookieHeader(token: string, siteOrigin: string): string {
   const attributes = [
     `${cookieNameFor(siteOrigin)}=${token}`,

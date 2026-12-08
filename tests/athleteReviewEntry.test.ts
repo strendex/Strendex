@@ -375,13 +375,23 @@ describe("the paywall", () => {
   const page = text(html);
   const source = flat("../app/athlete-review/components/PaywallScreen.tsx");
 
-  it("discloses the full price and terms, once", () => {
+  it("discloses the full price and terms: the price, then the purchase terms under the button", () => {
     assert.match(page, /Unlock your Performance Blueprint\./);
     assert.equal(BLUEPRINT_PRICE, "US$5.00");
-    assert.equal(page.match(/US\$5\.00/g)?.length, 1);
+    assert.equal(page.match(/US\$5\.00/g)?.length, 2, "the price, and the one-line purchase terms");
     assert.equal(BLUEPRINT_PRICE_TERMS, "One-time payment · tax included · no subscription");
     assert.ok(page.includes(BLUEPRINT_PRICE_TERMS));
     assert.ok(page.indexOf("US$5.00") < page.indexOf("Continue to payment"), "price before the payment action");
+  });
+
+  it("puts one line of purchase terms under the buy button, linking the refund policy, terms and privacy policy", () => {
+    assert.ok(page.includes("One-time US$5.00 · 14-day refund · By continuing you agree to the Terms and Privacy Policy"));
+    const line = html.match(/<p class="mt-3 text-xs[^"]*">One-time[\s\S]*?<\/p>/)?.[0] ?? "";
+    assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
+    assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
+    assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
+    assert.ok(html.indexOf("Continue to payment") < html.indexOf("One-time US$5.00"), "under the button");
+    assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages are written by AI/);
   });
 
   it("starts with payment disabled, until the server says it is available", () => {
@@ -450,9 +460,9 @@ describe("one screen can ask for a paid Blueprint, and only the paywall can sell
     assert.doesNotMatch(screen, /sessionStorage|localStorage|loadAnswers|readSnapshot|searchParams/);
   });
 
-  it("the price is shown by the paywall and nowhere else", () => {
+  it("the price is shown by the paywall and the legal pages that state it, and nowhere else", () => {
     const users = files.filter((f) => /athleteReview\/pricing"/.test(read(f)) || (!f.startsWith("../lib/") && /US\$\s?5|\$5\b/.test(read(f))));
-    assert.deepEqual(users, ["../app/athlete-review/components/PaywallScreen.tsx"]);
+    assert.deepEqual(users.sort(), ["../app/athlete-review/components/PaywallScreen.tsx", "../app/refunds/page.tsx", "../app/terms/page.tsx"]);
   });
 });
 
