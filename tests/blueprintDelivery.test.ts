@@ -23,6 +23,7 @@ import {
   type DeliveryState,
 } from "../lib/athleteReview/deliveryClient";
 import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
+import { summaryLeadFor } from "../lib/blueprint/aiText/lead";
 import { AI_TEXT_PROMPT_VERSION } from "../lib/blueprint/aiText/prompt";
 import { isBlueprintV2Result, type BlueprintV2Result } from "../lib/blueprint/reportTypes";
 import { SCORE_VERSION } from "../lib/scoring/core";
@@ -243,7 +244,7 @@ describe("GET /api/blueprint/report", () => {
     assert.ok(isBlueprintV2Result(body.result));
     assert.equal(interpretDelivery(body).result, body.result);
     const html = renderToStaticMarkup(createElement(BlueprintReport, { result: body.result }));
-    assert.ok(html.includes("All 8 weeks at a glance") && html.includes(MODEL_TEXT.summaryLead));
+    assert.ok(html.includes("All 8 weeks at a glance") && html.includes(MODEL_TEXT.summary));
   });
 
   it("an original (ar-v11) report already stored is still returned, and renders in the existing report view", async () => {
@@ -419,7 +420,8 @@ describe("an attempt uses the order's own snapshot and nothing else", () => {
       [1, "gpt-6-astra", AI_TEXT_PROMPT_VERSION, DATASET, SCORE_VERSION, 8000, 5000],
     );
     const report = storedV2(h);
-    assert.deepEqual(report.aiText, MODEL_TEXT);
+    assert.deepEqual({ summary: report.aiText.summary, why: report.aiText.why }, MODEL_TEXT);
+    assert.equal(report.aiText.summaryLead, summaryLeadFor(report.diagnosis), "the lead is written in code");
     assert.deepEqual(report.meta, {
       model: "gpt-6-astra", promptVersion: AI_TEXT_PROMPT_VERSION, datasetVersionId: DATASET, scoreVersion: SCORE_VERSION, aiTextSource: "model",
     });
@@ -559,7 +561,7 @@ describe("at most two model calls per order, and the customer always gets a repo
     ["incomplete", "incomplete", true],
     ["refusal", "empty_or_refused", true],
     ["not_json", "invalid_json", true],
-    ["bad_report", "text_invalid/length_lead", true],
+    ["bad_report", "text_invalid/length_summary", true],
   ];
   for (const [mode, code, tokens] of repeated) {
     it(`${mode}: exactly two calls, then the template text, with what both cost`, async () => {
@@ -584,7 +586,7 @@ describe("at most two model calls per order, and the customer always gets a repo
       try { await runOnce(h); } finally { b.restore(); }
       assert.deepEqual([b.state.openaiCalls, b.state.capHits], [2, 2]);
       const report = storedV2(h);
-      assert.deepEqual([report.meta.aiTextSource, report.aiText], ["model", MODEL_TEXT]);
+      assert.deepEqual([report.meta.aiTextSource, report.aiText.summary, report.aiText.why], ["model", MODEL_TEXT.summary, MODEL_TEXT.why]);
     });
   }
 
@@ -642,7 +644,7 @@ describe("at most two model calls per order, and the customer always gets a repo
         assert.ok(!lines.join("\n").includes(secret), `${mode}: ${secret}`);
       }
     }
-    assert.ok(lines.some((l) => l.includes("text_invalid/length_lead")));
+    assert.ok(lines.some((l) => l.includes("text_invalid/length_summary")));
     assert.ok(lines.some((l) => l.includes('"source":"model"')) && lines.some((l) => l.includes('"source":"template"')));
   });
 });

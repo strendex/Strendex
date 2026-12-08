@@ -1,23 +1,18 @@
-// The three short texts, written in code from the facts block. Used when the
-// model gives no usable text (both calls refused by the validator, a timeout, a
-// refusal, the daily cap) and for every later claim on an order, so a customer
-// always gets their Blueprint. Pure and deterministic: the same facts always
-// give the same text, and it passes validateAiText like model text must.
+// The summary and why, written in code from the same storyline the model is
+// sent, and the code-written lead. Used when the model gives no usable text
+// (both calls refused by the validator, a timeout, a refusal, the daily cap) and
+// for every later claim on an order, so a customer always gets their Blueprint.
+// Pure and deterministic: the same facts always give the same text, and it
+// passes validateAiText like model text must.
 
 import type { BlueprintAiText } from "../reportTypes";
-import type { AiTextFacts } from "./facts";
-import { AI_TEXT_WORDS } from "./validate";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import type { AiTextFacts, StoryItem } from "./facts";
+import { summaryLeadFor } from "./lead";
+import { AI_TEXT_SENTENCES, AI_TEXT_WORDS } from "./validate";
 
 const sideWord = (side: "strength" | "endurance") => (side === "strength" ? "lifting" : "running");
-
-function lead(f: AiTextFacts): string {
-  const { leadingSide, trailingSide } = f.scores;
-  const gap = f.insights.gap;
-  if (leadingSide === "balanced" || trailingSide === null || gap === "balanced") return "Your lifting and running are evenly matched.";
-  return `Your ${sideWord(leadingSide)} is ${gap} ahead of your ${sideWord(trailingSide)}.`;
-}
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 function summary(f: AiTextFacts): string {
   const p = f.plan;
@@ -33,7 +28,8 @@ function summary(f: AiTextFacts): string {
   return "This plan builds your lifting and your running together, in small steps each week.";
 }
 
-function goalSentence(f: AiTextFacts): string {
+/** Why the plan has this focus: the goal, or which side trails. */
+function focusSentence(f: AiTextFacts): string {
   const p = f.plan;
   const { leadingSide, trailingSide } = f.scores;
   switch (p.chosenBecause) {
@@ -53,103 +49,76 @@ function goalSentence(f: AiTextFacts): string {
         ? "Your lifting and running are close, so both build together."
         : "Neither side is far enough behind to need all the work, so both build together.";
   }
-  if (p.builds === "both") return "The plan builds your lifting and running together.";
-  return `The plan builds your ${p.builds} first.`;
+  if (p.builds === "both") return "Lifting and running both move forward in this block.";
+  return `${cap(p.builds)} comes first in this block.`;
 }
 
-function constraintSentence(f: AiTextFacts): string | null {
-  const by = f.plan.limitedBy;
-  if (f.athlete.injury) {
-    return "You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist.";
-  }
-  if (by.includes("time")) return "Each session is sized to the time you said you have.";
-  if (by.includes("recovery")) return "The week keeps hard efforts few because your answers point to limited recovery.";
-  if (by.includes("experience")) return "The sessions start simple, so you can learn the routine before the work grows.";
-  return null;
+/** What holding the other side steady does: used when the storyline is short. */
+function holdSentence(f: AiTextFacts): string {
+  if (f.plan.holdsSteady === "running") return "Your running holds steady, so the heavier lifting has time to recover.";
+  if (f.plan.holdsSteady === "lifting") return "Lifting stays light and steady so it supports your running instead of competing with it.";
+  return "Both sides grow in small steps, so neither one crowds out the other.";
 }
 
-/** A session count that moves by this much is worth explaining. */
-const BIG_SESSION_CHANGE = 2;
+const INJURY =
+  "You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist.";
 
-/**
- * What changes from how they train now. The page already shows the week, so
- * the schedule is only restated when the change is the point.
- */
-function changeSentence(f: AiTextFacts): string | null {
-  const p = f.plan;
-  const { lifting, running } = f.insights.sessionChange;
-  if (p.combinedSessions > 0 && p.combinedSessions === p.sessionsPerWeek) {
-    return p.daysAvailable === 1
-      ? "With one training day a week, each session combines lifting and running."
-      : `Your week holds ${plural(p.combinedSessions, "session", "sessions")} that combine lifting and running.`;
-  }
-  if (f.insights.structure === "no_consistent_plan") {
-    return "You were training without a consistent plan, so planned steps from week to week are the main change.";
-  }
-  if (Math.abs(lifting.plan - lifting.now) >= BIG_SESSION_CHANGE && lifting.plan > 0) {
-    return lifting.change === "fewer"
-      ? `You lift ${plural(lifting.now, "time", "times")} a week now; the plan uses ${lifting.plan} focused sessions, so each one has a clear job.`
-      : `You lift ${plural(lifting.now, "time", "times")} a week now; the plan builds to ${lifting.plan} sessions, each with a clear job.`;
-  }
-  if (Math.abs(running.plan - running.now) >= BIG_SESSION_CHANGE && running.plan > 0) {
-    return running.change === "fewer"
-      ? `You run ${plural(running.now, "time", "times")} a week now; the plan keeps ${running.plan} runs, which leaves room to recover.`
-      : `You run ${plural(running.now, "time", "times")} a week now; the plan has ${running.plan} runs, added a little at a time.`;
-  }
-  return null;
-}
-
-const LEVER_WORDS = { running: "running", lifting: "lifting", both: "building both sides together" } as const;
-
-function scoreLeverSentence(f: AiTextFacts): string | null {
-  const g = f.insights.goalVsScore;
-  if (!g) return null;
-  return `One thing worth knowing: ${LEVER_WORDS[g.biggestScoreLever]} is what would raise your Hybrid Score most, so a later block could lean that way.`;
-}
-
-function runningSentence(f: AiTextFacts): string | null {
-  const p = f.plan;
-  if (p.runningAtStart === "no_running") return null;
-  if (p.runWalk) return "Your runs start as run/walk sessions and lengthen a little at a time.";
-  switch (p.runningAtStart) {
-    case "new_to_running":
-      return "Running starts gently, because you are not running regularly now.";
-    case "less_than_now":
-      return p.builds === "lifting"
-        ? "Your running starts below what you do now, which leaves room to recover from the heavier lifting."
-        : "Your running starts below what you do now and builds gradually.";
-    case "about_the_same":
-      return "Your running starts close to what you do now and grows a little at a time.";
-    case "more_than_now":
-      return "Your running builds gradually from a little above what you do now.";
-    case "set_by_time":
-      return "Your runs are set by time and effort and grow a little at a time.";
+function storySentence(item: StoryItem, f: AiTextFacts): string {
+  switch (item.kind) {
+    case "safety": {
+      if (item.injury) return item.runWalk ? `Runs start as run/walk. ${INJURY}` : INJURY;
+      if (item.runWalk && item.recoveryLimited) {
+        return "Runs start as run/walk and hard efforts stay few, because your answers point to limited recovery.";
+      }
+      if (item.runWalk) return "Runs start as run/walk, which builds the habit safely; pace can come later.";
+      return "Your answers point to limited recovery, so hard efforts stay few and rest days sit between them.";
+    }
+    case "session_change": {
+      const { lifting, running } = item;
+      if (lifting && running) {
+        return `Lifting moves from ${lifting.now} sessions a week to ${lifting.plan} and running from ${running.now} to ${running.plan}, so the week leans toward your focus.`;
+      }
+      if (lifting) {
+        return lifting.plan < lifting.now
+          ? `You lift ${lifting.now} times a week now; ${lifting.plan} focused sessions give each one more weight.`
+          : `Lifting grows from ${lifting.now} sessions a week to ${lifting.plan}, added gently.`;
+      }
+      if (running) {
+        return running.plan < running.now
+          ? `You run ${running.now} times a week now; ${running.plan} runs, each with its own job, leave room to recover.`
+          : `Running grows from ${running.now} times a week to ${running.plan}, added gently.`;
+      }
+      return holdSentence(f);
+    }
+    case "score_lever":
+      return `${cap(item.lever === "both" ? "building both sides together" : item.lever)} is what would raise your Hybrid Score most, so a later block could lean that way.`;
+    case "running_volume":
+      return item.vsNow === "less_than_now"
+        ? "Your weekly running starts below what you do now, which frees up recovery."
+        : "Your weekly running builds a little above what you do now, one small step at a time.";
+    case "structure":
+      return "You were training without a consistent plan, so planned steps from week to week are the main change.";
   }
 }
-
-const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 function why(f: AiTextFacts): string {
-  // In reading order, each with its importance: the least important go first
-  // if the paragraph runs long.
-  const parts = [
-    { text: goalSentence(f), rank: 1 },
-    { text: constraintSentence(f), rank: 2 },
-    { text: changeSentence(f), rank: 4 },
-    { text: runningSentence(f), rank: 5 },
-    { text: scoreLeverSentence(f), rank: 3 },
-  ].filter((p): p is { text: string; rank: number } => p.text !== null);
-  while (parts.length > 2 && words(parts.map((p) => p.text).join(" ")) > AI_TEXT_WORDS.why.max) {
-    const least = parts.reduce((a, b) => (b.rank > a.rank ? b : a));
-    parts.splice(parts.indexOf(least), 1);
+  const [, maxSentences] = AI_TEXT_SENTENCES.why;
+  const story = f.storyline.map((item) => storySentence(item, f));
+  // A run/walk start with an injury is two sentences: the injury one must stay.
+  const parts = [focusSentence(f), ...story.flatMap((s) => s.split(/(?<=\.)\s+/))];
+  if (parts.length < 3) parts.push(holdSentence(f));
+  // Too long: drop the last sentence that is neither the focus nor the injury one.
+  while (parts.length > 2 && (parts.length > maxSentences || words(parts.join(" ")) > AI_TEXT_WORDS.why.max)) {
+    const i = parts.map((p, k) => (p === INJURY || k === 0 ? -1 : k)).filter((k) => k >= 0).pop();
+    if (i === undefined) break;
+    parts.splice(i, 1);
   }
-  const sentences = parts.map((p) => p.text);
-  if (words(sentences.join(" ")) < AI_TEXT_WORDS.why.min && sentences.length < 5) {
-    sentences.push(`Week ${f.plan.weeks} is lighter, and ends with a test of what you have built.`);
+  if (words(parts.join(" ")) < AI_TEXT_WORDS.why.min && parts.length < maxSentences) {
+    parts.push("The last week is lighter, and ends with a test of what you have built.");
   }
-  return sentences.join(" ");
+  return parts.join(" ");
 }
 
 export function writeTemplateText(f: AiTextFacts): BlueprintAiText {
-  return { summaryLead: lead(f), summary: summary(f), why: why(f) };
+  return { summaryLead: summaryLeadFor(f.scores), summary: summary(f), why: why(f) };
 }

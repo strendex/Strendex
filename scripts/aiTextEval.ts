@@ -1,4 +1,4 @@
-// Dev-only: runs the REAL model on the v2 text request (bp-v2.2) for ten
+// Dev-only: runs the REAL model on the v2 text request (bp-v2.3) for ten
 // fictional athletes and prints what it wrote, for a person to review. Not
 // imported by the app. Each call is a paid OpenAI request.
 //
@@ -150,8 +150,8 @@ async function main() {
     console.log(`=== ${athlete.id}: ${athlete.title}`);
     console.log(`focus: ${f.plan.focus} (chosen because ${f.plan.chosenBecause}) · priority lift: ${f.plan.priorityLift ?? "none"}`);
     console.log(`scores: ${f.scores.leadingSide} leads (gap ${f.insights.gap}) · strength ${f.scores.strengthPercentile} / endurance ${f.scores.endurancePercentile}`);
-    console.log(`insights: ${JSON.stringify(f.insights)}`);
-    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest · running at start ${f.plan.runningAtStart}, at peak ${f.plan.runningAtPeak} · runs: ${f.plan.runKinds.join(", ") || "none"} · run/walk ${f.plan.runWalk} · limited by: ${f.plan.limitedBy.join(", ") || "nothing"} · injury ${f.athlete.injury}`);
+    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest · injury ${f.athlete.injury}`);
+    console.log(`storyline: ${f.storyline.length ? f.storyline.map((s) => JSON.stringify(s)).join(" then ") : "(none: goal and focus only)"}`);
 
     let text: BlueprintAiText | null = null;
     let inTokens = 0;
@@ -173,9 +173,9 @@ async function main() {
     }
     const source = text ? "model" : "template";
     const final = text ?? writeTemplateText(f);
-    const check = validateAiText(final, f);
+    const check = validateAiText({ summary: final.summary, why: final.why }, f);
     console.log(`source: ${source} · validator: ${check.ok ? "pass" : `FAIL ${check.error}`}`);
-    console.log(`summaryLead: ${final.summaryLead}`);
+    console.log(`summaryLead (code): ${final.summaryLead}`);
     console.log(`summary: ${final.summary}`);
     console.log(`why (${final.why?.split(/\s+/).length} words): ${final.why}`);
     console.log(`tokens: in ${inTokens} / out ${outTokens} · cost ${usd(inTokens * INPUT_USD_PER_TOKEN + outTokens * OUTPUT_USD_PER_TOKEN)}\n`);

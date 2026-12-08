@@ -1,12 +1,14 @@
-// What the model is told about one athlete's plan: the facts it writes its
-// three short texts from. Pure module, no I/O.
+// Facts about one athlete's plan, and the much smaller part of them the model
+// is sent (modelFacts): the goal, the focus, which side leads, and a storyline
+// of at most two insights, chosen here in a fixed order of priority. Pure
+// module, no I/O.
 //
-// It holds no weight, distance, pace, time or Hybrid Score: the report switches
-// between kg / lb and km / mi, and text stored once cannot follow that switch.
-// It holds no free text the athlete typed: an injury is a yes / no, never the
-// athlete's note, and "what's holding you back" is never read.
+// Nothing here is a weight, distance, pace, time or Hybrid Score: the report
+// switches between kg / lb and km / mi, and text stored once cannot follow that
+// switch. Nothing here is free text the athlete typed: an injury is a yes / no,
+// never the athlete's note, and "what's holding you back" is never read.
 //
-// The template fallback (template.ts) is written from these same facts.
+// The template fallback (template.ts) is written from the same storyline.
 
 import { planLimits } from "@/lib/athleteReview/planLimits";
 import { QUESTIONS, optionLabel } from "@/lib/athleteReview/questions";
@@ -78,6 +80,8 @@ export type AiTextFacts = {
     hardRunsAllowed: boolean;
     liftsNotEntered: string[];
     limitedBy: PlanLimitReason[];
+    /** planLimits allowed fewer sessions than the days available. */
+    sessionsCapped: boolean;
     /** The kinds of run in weeks 1–7, in words. */
     runKinds: string[];
   };
@@ -101,8 +105,42 @@ export type AiTextFacts = {
     injury: boolean;
   };
   insights: AiTextInsights;
-  /** Every number in `plan`, `athlete` and `insights`: the only numbers the text may contain. */
+  /** At most two insights, in priority order: the only ones the model is told about. */
+  storyline: StoryItem[];
+  /** Every number in what the model is sent: the only numbers the text may contain. */
   citableNumbers: number[];
+};
+
+export type Sessions = { now: number; plan: number };
+
+/** One insight the text is built around. */
+export type StoryItem =
+  | { kind: "safety"; injury: boolean; recoveryLimited: boolean; runWalk: boolean }
+  | { kind: "session_change"; lifting: Sessions | null; running: Sessions | null }
+  | { kind: "score_lever"; planFollows: AiTextFacts["plan"]["chosenBecause"]; lever: ScoreLever }
+  | { kind: "running_volume"; vsNow: "less_than_now" | "more_than_now" }
+  | { kind: "structure"; now: "no_consistent_plan" };
+
+export const MAX_STORYLINE = 2;
+
+/** What the model is sent: nothing it could only restate back to the athlete. */
+export type ModelFacts = {
+  goal: string;
+  focus: {
+    plan: string;
+    chosenBecause: AiTextFacts["plan"]["chosenBecause"];
+    builds: AiTextFacts["plan"]["builds"];
+    holdsSteady: AiTextFacts["plan"]["holdsSteady"];
+    priorityLift: string | null;
+    daysAvailable: number;
+    liftSessions: number;
+    runSessions: number;
+    /** Only when time is their main constraint and it cut the sessions. */
+    timeLimited?: true;
+  };
+  scores: { leadingSide: AiTextFacts["scores"]["leadingSide"]; trailingSide: AiTextFacts["scores"]["trailingSide"]; gap: AiTextInsights["gap"] };
+  injury: boolean;
+  storyline: StoryItem[];
 };
 
 export const LIFT_LABEL: Record<LiftId, string> = { bench: "bench press", squat: "squat", deadlift: "deadlift" };
@@ -156,13 +194,70 @@ function numbersIn(value: unknown, out: Set<number>) {
   else if (value && typeof value === "object") for (const v of Object.values(value)) numbersIn(v, out);
 }
 
-/** Every number in the plan, athlete and insight facts: the scores' percentiles are not among them. */
-export function citableNumbers(facts: Pick<AiTextFacts, "plan" | "athlete" | "insights">): number[] {
+/**
+ * A session count that changes enough to be the point: by two or more, or by
+ * one when the plan has three or fewer of that kind.
+ */
+export function isBigChange(s: Sessions): boolean {
+  const d = Math.abs(s.plan - s.now);
+  return d >= 2 || (d >= 1 && s.plan <= 3);
+}
+
+/**
+ * At most MAX_STORYLINE insights, in this order: safety; a big change in
+ * sessions; the biggest score lever when the plan follows something else;
+ * running volume against now; no consistent plan before.
+ */
+export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): StoryItem[] {
+  const out: StoryItem[] = [];
+  const recoveryLimited = f.plan.limitedBy.includes("recovery");
+  if (f.athlete.injury || recoveryLimited || f.plan.runWalk) {
+    out.push({ kind: "safety", injury: f.athlete.injury, recoveryLimited, runWalk: f.plan.runWalk });
+  }
+  const { lifting, running } = f.insights.sessionChange;
+  const liftChange = isBigChange(lifting) ? { now: lifting.now, plan: lifting.plan } : null;
+  const runChange = isBigChange(running) ? { now: running.now, plan: running.plan } : null;
+  if (liftChange || runChange) out.push({ kind: "session_change", lifting: liftChange, running: runChange });
+  const g = f.insights.goalVsScore;
+  if (g) out.push({ kind: "score_lever", planFollows: g.planFollows, lever: g.biggestScoreLever });
+  const start = f.plan.runningAtStart;
+  if (start === "less_than_now" || start === "more_than_now") out.push({ kind: "running_volume", vsNow: start });
+  if (f.insights.structure === "no_consistent_plan") out.push({ kind: "structure", now: "no_consistent_plan" });
+  return out.slice(0, MAX_STORYLINE);
+}
+
+export function modelFacts(f: Omit<AiTextFacts, "citableNumbers">): ModelFacts {
+  const timeLimited = f.plan.limitedBy.includes("time") && f.plan.sessionsCapped;
+  return {
+    goal: f.athlete.goal,
+    focus: {
+      plan: f.plan.focus,
+      chosenBecause: f.plan.chosenBecause,
+      builds: f.plan.builds,
+      holdsSteady: f.plan.holdsSteady,
+      priorityLift: f.plan.priorityLift,
+      daysAvailable: f.plan.daysAvailable,
+      liftSessions: f.plan.liftSessions,
+      runSessions: f.plan.runSessions,
+      ...(timeLimited ? { timeLimited: true as const } : {}),
+    },
+    scores: { leadingSide: f.scores.leadingSide, trailingSide: f.scores.trailingSide, gap: f.insights.gap },
+    injury: f.athlete.injury,
+    storyline: f.storyline,
+  };
+}
+
+/** Every number in what the model is sent. */
+export function citableNumbers(f: Omit<AiTextFacts, "citableNumbers">): number[] {
   const out = new Set<number>();
-  numbersIn(facts.plan, out);
-  numbersIn(facts.athlete, out);
-  numbersIn(facts.insights, out);
+  numbersIn(modelFacts(f), out);
   return [...out].sort((a, b) => a - b);
+}
+
+/** Adds the storyline and the citable numbers: used here and to build test variants. */
+export function finishFacts(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): AiTextFacts {
+  const withStory = { ...f, storyline: storylineOf(f) };
+  return { ...withStory, citableNumbers: citableNumbers(withStory) };
 }
 
 const change = (now: number, plan: number): SessionChange => (plan < now ? "fewer" : plan > now ? "more" : "same");
@@ -221,6 +316,7 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     hardRunsAllowed: plan.flags.hardRunsAllowed,
     liftsNotEntered: plan.flags.missingLifts.map((l) => LIFT_LABEL[l]),
     limitedBy,
+    sessionsCapped: plan.flags.cappedByLimits,
     runKinds: [],
   };
   for (const w of plan.weeks.slice(0, 7)) {
@@ -243,7 +339,6 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     injury: limits.injury,
   };
 
-
   const largest = diagnosis.largestModelled;
   const insights: AiTextInsights = {
     goalVsScore:
@@ -259,7 +354,7 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     experience: EXPERIENCE_WORDS[answers.trainingYears],
   };
 
-  return {
+  return finishFacts({
     plan: factsPlan,
     scores: {
       leadingSide: diagnosis.leadingSide,
@@ -269,6 +364,5 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     },
     athlete,
     insights,
-    citableNumbers: citableNumbers({ plan: factsPlan, athlete, insights }),
-  };
+  });
 }

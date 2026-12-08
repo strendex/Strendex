@@ -22,6 +22,7 @@ import { computeScenarios } from "@/lib/athleteReview/scenarios";
 import type { AthleteReviewComputed, AthleteReviewDiagnosis, Scenario } from "@/lib/athleteReview/types";
 import { aiTextFacts, type AiTextFacts } from "@/lib/blueprint/aiText/facts";
 import { AI_TEXT_JSON_SCHEMA, AI_TEXT_PROMPT_VERSION, buildAiTextInput } from "@/lib/blueprint/aiText/prompt";
+import { summaryLeadFor } from "@/lib/blueprint/aiText/lead";
 import { validateAiText } from "@/lib/blueprint/aiText/validate";
 import {
   BLUEPRINT_V2_FORMAT,
@@ -261,7 +262,7 @@ export async function writeAiText(
   // `error` is a fixed code (AI_TEXT_ERROR_CODES), never the model's text.
   const result = validateAiText(parsed, prepared.facts);
   if (!result.ok) return unusable("text_invalid", result.error);
-  return { ok: true, aiText: result.text, usage };
+  return { ok: true, aiText: { summaryLead: summaryLeadFor(prepared.facts.scores), ...result.text }, usage };
 }
 
 /** The stored v2 report: the engine's plan and facts, and the three texts. */

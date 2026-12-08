@@ -1,6 +1,7 @@
-// Blueprint v2 text (prompt bp-v2.2): the facts the model is sent, the prompt,
-// the validator's refusals, the template fallback, and a v2 report built and
-// stored for every sample athlete with a mocked model. No network, no paid call.
+// Blueprint v2 text (prompt bp-v2.3): the code-written lead, the storyline,
+// what the model is sent, the prompt, the validator's refusals, the template
+// fallback, and a v2 report built and stored for every sample athlete with a
+// mocked model. No network, no paid call.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
@@ -11,8 +12,18 @@ import { createClient } from "@supabase/supabase-js";
 import BlueprintReport from "../app/athlete-review/components/blueprint-v2/BlueprintReport";
 import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
 import type { AssessmentAnswers } from "../lib/athleteReview/types";
-import { aiTextFacts, citableNumbers, type AiTextFacts, type RunningVsNow } from "../lib/blueprint/aiText/facts";
 import {
+  aiTextFacts,
+  finishFacts,
+  isBigChange,
+  modelFacts,
+  type AiTextFacts,
+  type RunningVsNow,
+  type StoryItem,
+} from "../lib/blueprint/aiText/facts";
+import { BANDS, bandOf, summaryLeadFor, summaryLeadTable } from "../lib/blueprint/aiText/lead";
+import {
+  AI_TEXT_DONT_EXAMPLE,
   AI_TEXT_JSON_SCHEMA,
   AI_TEXT_PROMPT_VERSION,
   AI_TEXT_STYLE_EXAMPLES,
@@ -20,7 +31,15 @@ import {
   buildAiTextInput,
 } from "../lib/blueprint/aiText/prompt";
 import { writeTemplateText } from "../lib/blueprint/aiText/template";
-import { AI_TEXT_ERROR_CODES, AI_TEXT_WORDS, BANNED_PHRASES, validateAiText, type AiTextErrorCode } from "../lib/blueprint/aiText/validate";
+import {
+  AI_TEXT_ERROR_CODES,
+  AI_TEXT_WORDS,
+  BANNED_PHRASES,
+  agreesWithScores,
+  sharesRun,
+  validateAiText,
+  type AiTextErrorCode,
+} from "../lib/blueprint/aiText/validate";
 import { SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, sampleResult, type SampleId } from "../lib/blueprint/devSample";
 import { isBlueprintV2Result } from "../lib/blueprint/reportTypes";
 import { MAX_REPORT_BYTES, runGeneration } from "../lib/server/blueprint/delivery";
@@ -35,104 +54,159 @@ function factsFor(id: SampleId): AiTextFacts {
   return aiTextFacts(sampleResult(id).plan, input.diagnosis, input.snapshot.answers);
 }
 
-/** A copy of `f` with changes, its citable numbers recomputed. */
-function variant(f: AiTextFacts, plan: Partial<AiTextFacts["plan"]> = {}, rest: Partial<Omit<AiTextFacts, "plan">> = {}): AiTextFacts {
-  const next: AiTextFacts = { ...f, ...rest, plan: { ...f.plan, ...plan } };
-  return { ...next, citableNumbers: citableNumbers(next) };
+type Base = Omit<AiTextFacts, "storyline" | "citableNumbers">;
+
+/** A copy of `f` with changes, its storyline and citable numbers recomputed. */
+function variant(f: AiTextFacts, plan: Partial<AiTextFacts["plan"]> = {}, rest: Partial<Omit<Base, "plan">> = {}): AiTextFacts {
+  const { storyline: _s, citableNumbers: _c, ...base } = f;
+  void _s;
+  void _c;
+  return finishFacts({ ...base, ...rest, plan: { ...base.plan, ...plan } });
 }
+
+/** Exactly this storyline, with its numbers citable. */
+function withStory(f: AiTextFacts, storyline: StoryItem[], rest: Partial<Omit<Base, "plan">> = {}, plan: Partial<AiTextFacts["plan"]> = {}): AiTextFacts {
+  const v = variant(f, plan, rest);
+  const next = { ...v, storyline };
+  const nums = new Set<number>();
+  const walk = (x: unknown) => {
+    if (typeof x === "number") nums.add(x);
+    else if (x && typeof x === "object") Object.values(x).forEach(walk);
+  };
+  walk(modelFacts(next));
+  return { ...next, citableNumbers: [...nums].sort((a, b) => a - b) };
+}
+
+const textOf = (t: { summary: string | null; why: string | null }) => ({ summary: t.summary!, why: t.why! });
 
 const FREE_TEXT = { injuryNote: "Zanzibar knee ache quokka stairs.", holdingBack: "Marmalade schedule pelican commute." };
 const FREE_WORDS = ["Zanzibar", "quokka", "Marmalade", "pelican"];
 
-// ---- The facts --------------------------------------------------------------------
+// ---- The lead ---------------------------------------------------------------------
 
-describe("the facts the model is sent", () => {
-  it("say what each sample's plan and scores say", () => {
-    for (const id of SAMPLE_IDS) {
-      const r = sampleResult(id);
-      const f = factsFor(id);
-      assert.equal(f.plan.focus, r.plan.template.label, id);
-      assert.equal(f.plan.chosenBecause, r.plan.template.selectedFor ?? "no_scenario", id);
-      assert.deepEqual(
-        [f.plan.daysAvailable, f.plan.sessionsPerWeek, f.plan.liftSessions, f.plan.runSessions, f.plan.restDays],
-        [r.plan.schedule.daysAvailable, r.plan.schedule.sessionsPerWeek, r.plan.schedule.liftSessions, r.plan.schedule.runSessions, r.plan.schedule.restDays],
-        id,
-      );
-      assert.deepEqual([f.plan.weeks, f.plan.phaseCount], [8, 3], id);
-      assert.deepEqual(f.plan.phases, ["Weeks 1–2: Find your footing", "Weeks 3–6: Build", "Weeks 7–8: Peak and test"], id);
-      assert.deepEqual([f.scores.leadingSide, f.scores.trailingSide], [r.diagnosis.leadingSide, r.diagnosis.trailingSide], id);
-      assert.equal(f.plan.runWalk, r.plan.flags.runWalk, id);
+describe("the summary's lead, written in code", () => {
+  it("bands each side by percentile: ≥95 elite, ≥80 strong, ≥50 solid, under 50 developing", () => {
+    const cases: Array<[number, string]> = [[100, "elite"], [95, "elite"], [94.9, "strong"], [80, "strong"], [79.9, "solid"], [50, "solid"], [49.9, "developing"], [0, "developing"]];
+    for (const [p, band] of cases) assert.equal(bandOf(p), band, String(p));
+  });
+
+  it("covers every combination, in at most eight words, never unkind, and never contradicting which side leads", () => {
+    const table = summaryLeadTable();
+    assert.equal(table.length, 30);
+    const pct = { elite: 97, strong: 85, solid: 60, developing: 30 } as const;
+    for (const row of table) {
+      assert.ok(row.lead.split(/\s+/).length <= 8, row.lead);
+      assert.match(row.lead, /^(?:A|An) [^.]+\.$/, row.lead);
+      assert.doesNotMatch(row.lead, /\b(?:weak|poor|bad|behind|trails?|lags?)\b/i, row.lead);
+      const [leadP, otherP] = [pct[row.leadBand], pct[row.otherBand]];
+      const scores: AiTextFacts["scores"] =
+        row.leading === "endurance"
+          ? { leadingSide: "endurance", trailingSide: "strength", strengthPercentile: otherP, endurancePercentile: leadP }
+          : row.leading === "strength"
+            ? { leadingSide: "strength", trailingSide: "endurance", strengthPercentile: leadP, endurancePercentile: otherP }
+            : { leadingSide: "balanced", trailingSide: null, strengthPercentile: leadP, endurancePercentile: otherP };
+      assert.ok(agreesWithScores(row.lead, { scores, insights: factsFor("a").insights }), row.lead);
+      assert.equal(summaryLeadFor(scores), row.lead);
     }
   });
 
-  it("compare the plan's running with what each athlete runs now, in words", () => {
-    const expected: Record<SampleId, [RunningVsNow, RunningVsNow]> = {
-      a: ["less_than_now", "less_than_now"],
-      b: ["less_than_now", "less_than_now"],
-      c: ["about_the_same", "about_the_same"],
-      d: ["less_than_now", "less_than_now"],
-      e: ["new_to_running", "new_to_running"],
-      f: ["less_than_now", "less_than_now"],
-    };
+  it("matches the phrases agreed for it", () => {
+    const lead = (leading: "strength" | "endurance" | "balanced", leadBand: string, otherBand: string) =>
+      summaryLeadTable().find((r) => r.leading === leading && r.leadBand === leadBand && r.otherBand === otherBand)!.lead;
+    assert.equal(lead("strength", "strong", "strong"), "A strong lifter who runs well.");
+    assert.equal(lead("endurance", "elite", "strong"), "An elite runner who lifts well.");
+    assert.equal(lead("strength", "solid", "developing"), "A solid lifter who is newer to running.");
+    assert.equal(lead("balanced", "solid", "solid"), "A well-matched all-rounder.");
+    assert.equal(lead("balanced", "elite", "elite"), "An elite all-rounder.");
+    assert.deepEqual([...BANDS], ["elite", "strong", "solid", "developing"]);
+  });
+
+  it("is what every stored report and the preview show", () => {
+    for (const id of SAMPLE_IDS) assert.equal(sampleResult(id).aiText.summaryLead, summaryLeadFor(factsFor(id).scores), id);
+    assert.equal(sampleResult("a").aiText.summaryLead, "A near-elite all-rounder.");
+    assert.equal(sampleResult("e").aiText.summaryLead, "A developing lifter who is newer to running.");
+  });
+});
+
+// ---- The storyline ----------------------------------------------------------------
+
+describe("the storyline", () => {
+  it("counts a change in sessions as big at two or more, or at one when the plan has three or fewer", () => {
+    assert.equal(isBigChange({ now: 6, plan: 3 }), true);
+    assert.equal(isBigChange({ now: 4, plan: 3 }), true);
+    assert.equal(isBigChange({ now: 5, plan: 4 }), false);
+    assert.equal(isBigChange({ now: 2, plan: 4 }), true);
+    assert.equal(isBigChange({ now: 3, plan: 3 }), false);
+  });
+
+  it("picks at most two insights, in the agreed order, for every sample", () => {
+    const kinds = (id: SampleId) => factsFor(id).storyline.map((s) => s.kind);
+    assert.deepEqual(kinds("a"), ["score_lever", "running_volume"]);
+    assert.deepEqual(kinds("b"), ["session_change", "score_lever"]);
+    assert.deepEqual(kinds("c"), []);
+    assert.deepEqual(kinds("d"), ["running_volume"]);
+    assert.deepEqual(kinds("e"), ["safety", "session_change"]);
+    assert.deepEqual(kinds("f"), ["running_volume"]);
+    assert.deepEqual(factsFor("e").storyline[0], { kind: "safety", injury: true, recoveryLimited: false, runWalk: true });
+    assert.deepEqual(factsFor("b").storyline[0], { kind: "session_change", lifting: { now: 4, plan: 2 }, running: null });
+  });
+
+  it("puts safety first, then a big session change, then the score lever, then volume, then structure", () => {
+    const base = factsFor("a");
+    const all = variant(
+      base,
+      { runWalk: true, runningAtStart: "more_than_now" },
+      {
+        athlete: { ...base.athlete, injury: true },
+        insights: {
+          ...base.insights,
+          structure: "no_consistent_plan",
+          sessionChange: { lifting: { now: 6, plan: 3, change: "fewer" }, running: { now: 3, plan: 3, change: "same" } },
+        },
+      },
+    );
+    assert.deepEqual(all.storyline.map((s) => s.kind), ["safety", "session_change"]);
+    const noSafety = variant(all, { runWalk: false }, { athlete: { ...base.athlete, injury: false } });
+    assert.deepEqual(noSafety.storyline.map((s) => s.kind), ["session_change", "score_lever"]);
+    const late = variant(noSafety, {}, { insights: { ...noSafety.insights, goalVsScore: null, sessionChange: base.insights.sessionChange } });
+    assert.deepEqual(late.storyline.map((s) => s.kind), ["running_volume", "structure"]);
+    assert.deepEqual(variant(late, { runningAtStart: "about_the_same" }).storyline.map((s) => s.kind), ["structure"]);
+  });
+});
+
+// ---- What the model is sent -------------------------------------------------------
+
+describe("what the model is sent", () => {
+  it("is the goal, the focus, which side leads, the storyline and the citable numbers: nothing else", () => {
     for (const id of SAMPLE_IDS) {
       const f = factsFor(id);
-      assert.deepEqual([f.plan.runningAtStart, f.plan.runningAtPeak], expected[id], id);
-    }
-  });
-
-  it("hold what the plan builds and holds steady, from its template", () => {
-    assert.deepEqual([factsFor("a").plan.builds, factsFor("a").plan.holdsSteady, factsFor("a").plan.priorityLift], ["lifting", "running", "bench press"]);
-    assert.deepEqual([factsFor("c").plan.builds, factsFor("c").plan.holdsSteady], ["running", "lifting"]);
-    assert.deepEqual([factsFor("d").plan.builds, factsFor("d").plan.holdsSteady], ["both", "nothing"]);
-  });
-
-  it("read the athlete's numbers into words: score lever, session change, structure, gap, experience", () => {
-    const b = factsFor("b");
-    assert.deepEqual(b.insights, {
-      goalVsScore: { planFollows: "goal", biggestScoreLever: "running" },
-      sessionChange: { lifting: { now: 4, plan: 2, change: "fewer" }, running: { now: 2, plan: 2, change: "same" } },
-      structure: "has_a_plan",
-      gap: "clearly",
-      experience: "several years of training",
-    });
-    const e = factsFor("e");
-    assert.deepEqual([e.insights.structure, e.insights.experience, e.insights.sessionChange.running], ["no_consistent_plan", "new to training", { now: 0, plan: 2, change: "more" }]);
-    assert.equal(e.insights.goalVsScore, null, "the plan follows the largest modelled change");
-    assert.deepEqual([factsFor("a").insights.gap, factsFor("c").insights.gap], ["balanced", "far"]);
-    for (const id of SAMPLE_IDS) {
-      const d = sampleResult(id).diagnosis;
-      const f = factsFor(id);
-      assert.equal(f.insights.goalVsScore === null, d.largestModelled === null || d.largestModelled === d.bestFit?.id, id);
-      const expected = d.leadingSide === "balanced" ? "balanced" : d.percentileGap < 10 ? "slightly" : d.percentileGap > 25 ? "far" : "clearly";
-      assert.equal(f.insights.gap, expected, id);
-    }
-  });
-
-  it("list the kinds of run in the plan, in words", () => {
-    assert.deepEqual(factsFor("a").plan.runKinds, ["easy run", "tempo run", "long run"]);
-    assert.deepEqual(factsFor("e").plan.runKinds, ["run/walk session"]);
-  });
-
-  it("carry no weight, distance, pace, time or score, so the text cannot either", () => {
-    for (const id of SAMPLE_IDS) {
-      const json = JSON.stringify(factsFor(id));
+      const sent = JSON.parse(buildAiTextInput(f).user.replace(/^FACTS:\n/, ""));
+      assert.deepEqual(Object.keys(sent).sort(), ["citableNumbers", "focus", "goal", "injury", "scores", "storyline"], id);
+      assert.deepEqual(Object.keys(sent.scores).sort(), ["gap", "leadingSide", "trailingSide"], id);
+      assert.deepEqual(sent.storyline, f.storyline, id);
+      const json = JSON.stringify(sent);
+      for (const gone of ["experience", "programming", "mainConstraint", "background", "trainingYears", "timeline", "phases", "runKinds", "Percentile", "years", "Weeks 1"]) {
+        assert.ok(!json.includes(gone), `${id}: ${gone}`);
+      }
       assert.doesNotMatch(json, /\b(?:kg|lb|lbs|km|mi|miles?)\b|\d:\d\d|hybridScore|"hq"|Index|tier|archetype/i, id);
     }
   });
 
-  it("list every number in the plan and athlete facts as citable, and never the percentiles", () => {
-    const f = factsFor("b");
-    assert.deepEqual(f.citableNumbers, [0, 1, 2, 3, 4, 5, 6, 7, 8, 12]);
-    assert.ok(!f.citableNumbers.includes(f.scores.strengthPercentile));
-    assert.ok(!f.citableNumbers.includes(f.scores.endurancePercentile));
+  it("says time limited the plan only when time is the constraint and it cut the sessions", () => {
+    const base = factsFor("a");
+    assert.equal("timeLimited" in modelFacts(base).focus, false);
+    assert.equal("timeLimited" in modelFacts(variant(base, { limitedBy: ["time"] })).focus, false);
+    assert.equal(modelFacts(variant(base, { limitedBy: ["time"], sessionsCapped: true })).focus.timeLimited, true);
   });
 
-  it("say only yes or no about an injury: the athlete's note and other free text never reach the facts or the request", async () => {
+  it("lists as citable exactly the numbers it sends", () => {
+    assert.deepEqual(factsFor("b").citableNumbers, [2, 4]);
+    assert.deepEqual(factsFor("e").citableNumbers, [0, 1, 2, 3]);
+  });
+
+  it("says only yes or no about an injury: the athlete's note and other free text never reach the facts or the request", async () => {
     const e = factsFor("e");
-    assert.equal(e.athlete.injury, true);
-    assert.deepEqual(Object.keys(e.athlete).sort(), [
-      "background", "currentLiftSessions", "currentRunSessions", "goal", "injury", "mainConstraint", "programming", "secondaryGoal", "timeline", "trainingYears",
-    ]);
+    assert.equal(modelFacts(e).injury, true);
     const note = SAMPLE_ATHLETES.e.spec.answers!.injuryNote!;
     const { system, user } = buildAiTextInput(e);
     for (const word of ["knee", "stairs", "walks", note]) assert.ok(!`${system}\n${user}`.includes(word), word);
@@ -160,81 +234,94 @@ describe("the facts the model is sent", () => {
       b.restore();
     }
   });
+
+  it("reads running against now in words", () => {
+    const expected: Record<SampleId, RunningVsNow> = {
+      a: "less_than_now", b: "less_than_now", c: "about_the_same", d: "less_than_now", e: "new_to_running", f: "less_than_now",
+    };
+    for (const id of SAMPLE_IDS) assert.equal(factsFor(id).plan.runningAtStart, expected[id], id);
+  });
 });
 
 // ---- The prompt -------------------------------------------------------------------
 
 describe("the prompt", () => {
-  it("is version bp-v2.2, asks for three fields only, and prints the validator's own limits and banned list", () => {
-    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v2.2");
-    assert.deepEqual(AI_TEXT_JSON_SCHEMA.required, ["summaryLead", "summary", "why"]);
+  it("is version bp-v2.3 and asks for the summary and why only", () => {
+    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v2.3");
+    assert.deepEqual(AI_TEXT_JSON_SCHEMA.required, ["summary", "why"]);
     assert.equal(AI_TEXT_JSON_SCHEMA.additionalProperties, false);
     assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`Never use these words or phrases: ${BANNED_PHRASES.join(", ")}.`));
-    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`at most ${AI_TEXT_WORDS.summaryLead.max} words`));
-    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`at most ${AI_TEXT_WORDS.summary.max} words`));
-    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`${AI_TEXT_WORDS.why.min} to ${AI_TEXT_WORDS.why.max} words`));
+    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`one sentence, ${AI_TEXT_WORDS.summary.min} to ${AI_TEXT_WORDS.summary.max} words`));
+    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`two or three sentences, ${AI_TEXT_WORDS.why.min} to ${AI_TEXT_WORDS.why.max} words`));
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /One sentence for each storyline insight/);
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /No sentence may restate the summary/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /do not name a body part or guess/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /two to five sentences, 25 to 90 words/);
+    assert.doesNotMatch(AI_TEXT_SYSTEM_PROMPT, /summaryLead/);
   });
 
-  it("has the voice section and both style examples, marked as references not to copy", () => {
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Write like an elite coach who has studied this athlete's numbers: specific, calm, confident\./);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Every sentence should say something only someone who saw their data could say\./);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /unless the change itself is the point, for example six lift days down to three/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Do not copy them/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Mention a kind of run only if it is in FACTS\.plan\.runKinds\./);
+  it("shows the four style examples and the one not to follow", () => {
+    assert.equal(AI_TEXT_STYLE_EXAMPLES.length, 4);
     for (const e of AI_TEXT_STYLE_EXAMPLES) {
-      for (const t of [e.text.summaryLead, e.text.summary, e.text.why]) assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(t), t);
+      for (const t of [e.text.summary, e.text.why]) assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(t), t);
     }
-  });
-
-  it("sends the facts as JSON after the FACTS: label", () => {
-    const f = factsFor("a");
-    assert.deepEqual(JSON.parse(buildAiTextInput(f).user.replace(/^FACTS:\n/, "")), f);
+    assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`Do not write like this: ${AI_TEXT_DONT_EXAMPLE}`));
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /Example A\. .*\n.*\n.*\n\nExample B\./);
   });
 });
 
 // ---- The validator ----------------------------------------------------------------
 
 describe("the validator", () => {
-  const b = factsFor("b"); // strength leads, no injury
-  const a = factsFor("a"); // balanced
+  const b = factsFor("b"); // strength leads, lifting 4 → 2, running is the lever
+  const a = factsFor("a"); // balanced, both is the lever
   const e = factsFor("e"); // injury
   const GOOD = {
-    summaryLead: "A strong lifter who runs well.",
-    summary: "This plan builds your squat first and keeps your running steady at a level you can recover from.",
-    why: "Your main goal is strength, so your squat comes first in each of your 2 lifting sessions. Your 2 runs stay easy and a little shorter than now, which leaves room to recover from heavier lifting across the 8 weeks.",
+    summary: "Your squat comes first twice a week, and your running holds where it is.",
+    why: "You were lifting four days a week; two focused squat days with planned jumps should move it further than more volume. Running is what would raise your Hybrid Score most, so a later block could lean that way.",
   };
 
   it("accepts a good text and every sample's template text", () => {
     assert.deepEqual(validateAiText(GOOD, b), { ok: true, text: GOOD });
     assert.ok(validateAiText(MODEL_TEXT, b).ok);
     assert.ok(validateAiText(MODEL_TEXT_INJURY, e).ok);
-    for (const id of SAMPLE_IDS) assert.deepEqual(validateAiText(sampleResult(id).aiText, factsFor(id)).ok, true, id);
+    for (const id of SAMPLE_IDS) assert.deepEqual(validateAiText(textOf(sampleResult(id).aiText), factsFor(id)).ok, true, id);
   });
 
-  it("accepts both style examples in the prompt, for facts matching their situations", () => {
-    // Example 1: bench priority, strength far ahead, was lifting six days without a set plan,
-    // three lifts and three runs, running a little less than now, running is the biggest lever.
-    const one = variant(
+  it("accepts all four style examples, for facts matching their situations", () => {
+    const [A, B, C, D] = AI_TEXT_STYLE_EXAMPLES;
+    // A: bench priority, strength far ahead, lifting 6 → 3, running is the lever.
+    const factsA = withStory(
       factsFor("a"),
-      { runKinds: ["easy run", "tempo run", "long run"] },
+      [
+        { kind: "session_change", lifting: { now: 6, plan: 3 }, running: null },
+        { kind: "score_lever", planFollows: "goal", lever: "running" },
+      ],
       {
-        scores: { leadingSide: "strength", trailingSide: "endurance", strengthPercentile: 95, endurancePercentile: 60 },
-        athlete: { ...factsFor("a").athlete, currentLiftSessions: 6, programming: "Training without a consistent plan" },
-        insights: {
-          goalVsScore: { planFollows: "goal", biggestScoreLever: "running" },
-          sessionChange: { lifting: { now: 6, plan: 3, change: "fewer" }, running: { now: 3, plan: 3, change: "same" } },
-          structure: "no_consistent_plan",
-          gap: "far",
-          experience: "several years of training",
-        },
+        scores: { leadingSide: "strength", trailingSide: "endurance", strengthPercentile: 97, endurancePercentile: 60 },
+        insights: { ...factsFor("a").insights, gap: "far", goalVsScore: { planFollows: "goal", biggestScoreLever: "running" } },
       },
     );
-    const [ex1, ex2] = AI_TEXT_STYLE_EXAMPLES;
-    assert.deepEqual(validateAiText(ex1.text, one), { ok: true, text: ex1.text });
-    // Example 2: sample e is that athlete: lower-side endurance focus, beginner, run/walk, injury, three days.
-    assert.deepEqual(validateAiText(ex2.text, factsFor("e")), { ok: true, text: ex2.text });
+    // B: endurance far ahead, runs 5 → 4 at about the same volume, two lifts.
+    const factsB = withStory(factsFor("c"), [{ kind: "session_change", lifting: null, running: { now: 5, plan: 4 } }]);
+    // C: balanced, raise the score, four days, lifting 3 → 2, running is the lever.
+    const factsC = withStory(
+      factsFor("a"),
+      [
+        { kind: "session_change", lifting: { now: 3, plan: 2 }, running: null },
+        { kind: "score_lever", planFollows: "close_profile", lever: "running" },
+      ],
+      { insights: { ...factsFor("a").insights, goalVsScore: { planFollows: "close_profile", biggestScoreLever: "running" } } },
+      { daysAvailable: 4, liftSessions: 2, runSessions: 2, chosenBecause: "close_profile", builds: "both", holdsSteady: "nothing", priorityLift: null },
+    );
+    // D: sample e is that athlete.
+    for (const [example, facts] of [[A, factsA], [B, factsB], [C, factsC], [D, e]] as const) {
+      assert.deepEqual(validateAiText(example.text, facts), { ok: true, text: example.text }, example.situation);
+    }
+  });
+
+  it("refuses the example of what not to write", () => {
+    const why = `${AI_TEXT_DONT_EXAMPLE} Running is what would raise your Hybrid Score most, so a later block could lean that way.`;
+    assert.deepEqual(validateAiText({ ...GOOD, why }, b), { ok: false, error: "banned_phrase" });
   });
 
   it("trims what it keeps", () => {
@@ -243,60 +330,62 @@ describe("the validator", () => {
   });
 
   const why = (extra: string) => `${GOOD.why} ${extra}`;
+  const SHORT_WHY = "You were lifting four days a week; two focused squat days should move it further. Running would raise your Hybrid Score most.";
   const cases: Array<[string, unknown, AiTextErrorCode, AiTextFacts?]> = [
     ["not an object", null, "shape"],
     ["an array", [GOOD], "shape"],
-    ["an extra field", { ...GOOD, headline: "x" }, "shape"],
-    ["a missing field", { summaryLead: GOOD.summaryLead, summary: GOOD.summary }, "shape"],
+    ["a lead from the model", { ...GOOD, summaryLead: "A strong lifter." }, "shape"],
+    ["a missing field", { summary: GOOD.summary }, "shape"],
     ["a non-string field", { ...GOOD, why: 5 }, "shape"],
     ["an empty field", { ...GOOD, summary: "   " }, "shape"],
-    ["markdown", { ...GOOD, summaryLead: "A **strong** lifter." }, "formatting"],
-    ["a list", { ...GOOD, summary: "- This plan builds your squat first and keeps your running steady." }, "formatting"],
-    ["a line break", { ...GOOD, why: GOOD.why.replace(". Your", ".\nYour") }, "formatting"],
-    ["an emoji", { ...GOOD, summaryLead: "A strong lifter who runs well 💪." }, "formatting"],
-    ["quotation marks", { ...GOOD, summary: 'This plan builds your "squat" first and keeps your running steady.' }, "formatting"],
-    ["a question", { ...GOOD, summaryLead: "Ready to get stronger?" }, "question_or_exclamation"],
-    ["an exclamation", { ...GOOD, summary: "This plan builds your squat first and keeps your running steady!" }, "question_or_exclamation"],
-    ["a lead of 9 words", { ...GOOD, summaryLead: "A strong and steady lifter who also runs well." }, "length_lead"],
-    ["a summary of 26 words", { ...GOOD, summary: "This plan builds your squat first and keeps your running steady at a level you can recover from, week after week and month after month ahead." }, "length_summary"],
-    ["a why of 24 words", { ...GOOD, why: "Your main goal is strength, so your squat comes first. Your runs stay easy, which leaves room to recover from heavier lifting." }, "length_why"],
-    ["a why of 91 words", { ...GOOD, why: why("You will follow the plan week by week and keep the sessions in the same order, and you can recover well between them, and you finish ready to test it all, with every lifting day and every easy run done at the effort the plan asks for, never any harder at all.") }, "length_why"],
-    ["a lead without a full stop", { ...GOOD, summaryLead: "A strong lifter who runs well" }, "sentences"],
-    ["a two-sentence summary", { ...GOOD, summary: "This plan builds your squat first. It keeps your running steady." }, "sentences"],
-    ["a one-sentence why", { ...GOOD, why: "Your main goal is strength, so your squat comes first in each of your 2 lifting sessions while your 2 runs stay easy and a little shorter than now across the 8 weeks of the plan." }, "sentences"],
-    ["a six-sentence why", { ...GOOD, why: "Strength comes first. Your squat leads. Runs stay easy. Recovery matters for the heavier lifting in every week of the plan. You test in week 8. Then you see what you have built." }, "sentences"],
-    ["the old name", { ...GOOD, summary: "This plan builds your squat first and raises your HQ Score steadily." }, "banned_phrase"],
-    ["the other old name", { ...GOOD, summary: "This plan builds your squat first and raises your Hybrid Quotient steadily." }, "banned_phrase"],
-    ["a template id", { ...GOOD, why: why("It follows strength_focus.") }, "internal_terms"],
-    ["an internal index", { ...GOOD, why: why("Your endurance index decides it.") }, "internal_terms"],
+    ["markdown", { ...GOOD, summary: "Your **squat** comes first twice a week, and your running holds steady." }, "formatting"],
+    ["a list", { ...GOOD, summary: "- Your squat comes first twice a week, and your running holds steady." }, "formatting"],
+    ["a line break", { ...GOOD, why: GOOD.why.replace(". Running", ".\nRunning") }, "formatting"],
+    ["an emoji", { ...GOOD, summary: "Your squat comes first twice a week, and your running holds steady 💪." }, "formatting"],
+    ["quotation marks", { ...GOOD, summary: 'Your "squat" comes first twice a week, and your running holds steady.' }, "formatting"],
+    ["a question", { ...GOOD, summary: "Ready for your squat to come first twice a week this block?" }, "question_or_exclamation"],
+    ["an exclamation", { ...GOOD, summary: "Your squat comes first twice a week, and your running holds steady!" }, "question_or_exclamation"],
+    ["a summary of 7 words", { ...GOOD, summary: "Your squat comes first, running holds steady." }, "length_summary"],
+    ["a summary of 21 words", { ...GOOD, summary: "Your squat comes first twice a week, and your running holds right where it is for the whole of this block." }, "length_summary"],
+    ["a why of 24 words", { ...GOOD, why: SHORT_WHY }, "length_why"],
+    ["a why of 56 words", { ...GOOD, why: why("Lifting four days a week left little time to recover between the heavy squat days, so the extra sessions cost more than they gave.") }, "length_why"],
+    ["a summary without a full stop", { ...GOOD, summary: "Your squat comes first twice a week, and your running holds where it is" }, "sentences"],
+    ["a two-sentence summary", { ...GOOD, summary: "Your squat comes first twice a week. Your running holds where it is." }, "sentences"],
+    ["a one-sentence why", { ...GOOD, why: "You were lifting four days a week, and two focused squat days with planned jumps should move it further than more volume while running holds steady." }, "sentences"],
+    ["a four-sentence why", { ...GOOD, why: "Your squat comes first in every lifting session. You were lifting four days a week before. Two focused days should move it further than more. Running would raise your Hybrid Score most." }, "sentences"],
+    ["restated answers", { ...GOOD, why: why("You already follow a plan.") }, "banned_phrase"],
+    ["the old name", { ...GOOD, summary: "Your squat comes first twice a week and your HQ Score rises steadily." }, "banned_phrase"],
+    ["a template id", { ...GOOD, why: why("It is strength_focus.") }, "internal_terms"],
+    ["an internal index", { ...GOOD, why: why("It uses an endurance index.") }, "internal_terms"],
     ["a reference to the facts", { ...GOOD, why: why("The FACTS say so.") }, "internal_terms"],
-    ["a diagnosis", { ...GOOD, why: why("We cannot diagnose anything.") }, "medical_claim"],
+    ["a diagnosis", { ...GOOD, why: why("We cannot diagnose it.") }, "medical_claim"],
     ["a named condition", { ...GOOD, why: why("Mind any tendinitis.") }, "medical_claim"],
-    ["healing", { ...GOOD, why: why("Easy runs help you heal.") }, "medical_claim"],
-    ["treatment", { ...GOOD, why: why("It is not a treatment.") }, "medical_claim"],
+    ["healing", { ...GOOD, why: why("Rest helps you heal.") }, "medical_claim"],
+    ["treatment", { ...GOOD, why: why("It is no treatment.") }, "medical_claim"],
     ["injury prevention", { ...GOOD, why: why("It prevents injury.") }, "medical_claim"],
-    ["injury-proofing", { ...GOOD, why: why("It keeps you injury-proof.") }, "medical_claim"],
+    ["injury-proofing", { ...GOOD, why: why("It is injury-proof.") }, "medical_claim"],
     ["risk reduction", { ...GOOD, why: why("It will reduce the risk of injury.") }, "medical_claim"],
     ["an injury nobody reported", { ...GOOD, why: why("It respects your injury.") }, "invented_injury"],
     ["an injury without a referral", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. Go gently and keep every session easy enough that you finish it feeling fresh." }, "missing_referral", e],
     ["an injury referral without when", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. A doctor or physiotherapist can tell you more about it before you start the plan." }, "missing_referral", e],
     ["a distance", { ...GOOD, why: why("Run 24 km.") }, "units_or_paces"],
-    ["a citable number as a distance", { ...GOOD, why: why("Run 8 km.") }, "units_or_paces"],
-    ["a weight", { ...GOOD, summary: "This plan builds your squat to 140 kg and keeps your running steady." }, "units_or_paces"],
+    ["a citable number as a distance", { ...GOOD, why: why("Run 4 km.") }, "units_or_paces"],
+    ["a weight", { ...GOOD, summary: "Your squat comes first twice a week, aimed at 140 kg, with running steady." }, "units_or_paces"],
     ["a pace", { ...GOOD, why: why("Run at 5:30.") }, "units_or_paces"],
-    ["a percentage", { ...GOOD, why: why("Lift 8% more.") }, "units_or_paces"],
-    ["a percentile", { ...GOOD, why: why("You sit at the 90th percentile.") }, "units_or_paces"],
-    ["minutes", { ...GOOD, why: why("Run 3 minutes.") }, "units_or_paces"],
+    ["a percentage", { ...GOOD, why: why("Lift 4% more.") }, "units_or_paces"],
+    ["a percentile", { ...GOOD, why: why("You sit near the 90th percentile.") }, "units_or_paces"],
+    ["minutes", { ...GOOD, why: why("Run 2 minutes.") }, "units_or_paces"],
     ["an invented count", { ...GOOD, why: why("Add 9 sessions.") }, "invented_number"],
     ["an invented count in words", { ...GOOD, why: why("Add nine sessions.") }, "invented_number"],
-    ["a score", { ...GOOD, why: why("Your score is 67.") }, "invented_number"],
-    ["the leading side called behind", { ...GOOD, why: why("Your lifting has the most room to grow.") }, "score_mismatch"],
-    ["the leading side called weaker", { ...GOOD, why: why("Your lifting is weaker than you think.") }, "score_mismatch"],
-    ["most room in the leading side", { ...GOOD, why: why("The most room to grow is in your lifting.") }, "score_mismatch"],
-    ["the trailing side called ahead", { ...GOOD, summaryLead: "Your running is ahead of your lifting." }, "score_mismatch"],
+    ["a number no longer sent", { ...GOOD, why: why("Train for 8 weeks.") }, "invented_number"],
+    ["the leading side called behind", { ...GOOD, why: why("Your lifting is behind.") }, "score_mismatch"],
+    ["the leading side called weaker", { ...GOOD, why: why("Your lifting is weaker.") }, "score_mismatch"],
+    ["most room in the leading side", { ...GOOD, why: why("Lifting has the most room.") }, "score_mismatch"],
+    ["the trailing side called ahead", { ...GOOD, summary: "Your running is ahead of your lifting, and your squat comes first twice a week." }, "score_mismatch"],
     ["a side called weak", { ...GOOD, why: why("Running is your weak side.") }, "score_mismatch"],
-    ["a lead when balanced", { ...GOOD, summaryLead: "Your lifting leads your running.", summary: "This plan builds your bench press first and keeps your running steady." }, "score_mismatch", a],
-    ["a trailing side when balanced", { ...GOOD, summaryLead: "Your running trails your lifting.", summary: "This plan builds your bench press first and keeps your running steady." }, "score_mismatch", a],
+    ["a lead when balanced", { summary: "Your lifting leads your running, and your bench comes first each week.", why: "You are close to even, so the quickest way up is to build both instead of chasing one. Building both is what would raise your Hybrid Score most, so a later block could lean that way." }, "score_mismatch", a],
+    ["most room in a side that is not the lever", { summary: "Lifting and running build together, in small steps each week.", why: "You are close to even, so both build together. Running has the most room, so it could lead a later block once this one is done." }, "score_mismatch", variant(a, {}, { insights: { ...a.insights, goalVsScore: { planFollows: "goal", biggestScoreLever: "lifting" } } })],
+    ["a why that repeats the summary", { ...GOOD, why: why("Your running holds where it is.") }, "repeats_summary"],
   ];
   for (const [label, value, code, facts] of cases) {
     it(`refuses ${label}: ${code}`, () => {
@@ -306,16 +395,21 @@ describe("the validator", () => {
 
   it("refuses every banned phrase, and its longer forms", () => {
     for (const phrase of BANNED_PHRASES) {
-      assert.deepEqual(validateAiText({ ...GOOD, why: why(`It is not about ${phrase}.`) }, b), { ok: false, error: "banned_phrase" }, phrase);
+      assert.deepEqual(validateAiText({ ...GOOD, why: why(`Not ${phrase}.`) }, b), { ok: false, error: "banned_phrase" }, phrase);
     }
-    for (const form of ["unlocks", "guaranteed", "transformation", "journeys", "Game changer"]) {
-      assert.deepEqual(validateAiText({ ...GOOD, why: why(`It is not a ${form}.`) }, b), { ok: false, error: "banned_phrase" }, form);
+    for (const form of ["unlocks", "guaranteed", "transformation", "journeys", "Game changer", "profiles", "foundations"]) {
+      assert.deepEqual(validateAiText({ ...GOOD, why: why(`Not a ${form}.`) }, b), { ok: false, error: "banned_phrase" }, form);
     }
   });
 
-  it("refuses with fixed, content-free codes only", () => {
+  it("finds a shared run of five words, ignoring case and punctuation, and nothing shorter", () => {
+    assert.equal(sharesRun("Your running holds where it is.", "and YOUR running, holds where it is"), true);
+    assert.equal(sharesRun("Your running holds where it is.", "Your running holds steady here."), false);
+  });
+
+  it("refuses with fixed, content-free codes only, and every code has a case above", () => {
     for (const code of AI_TEXT_ERROR_CODES) assert.match(code, /^[a-z_]+$/);
-    assert.deepEqual(new Set(cases.map(([, , code]) => code)), new Set(AI_TEXT_ERROR_CODES), "every code has a case above");
+    assert.deepEqual(new Set(cases.map(([, , code]) => code)), new Set(AI_TEXT_ERROR_CODES));
   });
 });
 
@@ -324,21 +418,21 @@ describe("the validator", () => {
 describe("the template text", () => {
   it("is what the preview shows for samples a and e", () => {
     assert.deepEqual(sampleResult("a").aiText, {
-      summaryLead: "Your lifting and running are evenly matched.",
+      summaryLead: "A near-elite all-rounder.",
       summary: "This plan builds your bench press first and keeps your running steady at a level you can recover from.",
-      why: "Your main goal is strength, so lifting gets the most work, starting with your bench press. Your running starts below what you do now, which leaves room to recover from the heavier lifting. One thing worth knowing: building both sides together is what would raise your Hybrid Score most, so a later block could lean that way.",
+      why: "Your main goal is strength, so lifting gets the most work, starting with your bench press. Building both sides together is what would raise your Hybrid Score most, so a later block could lean that way. Your weekly running starts below what you do now, which frees up recovery.",
     });
     assert.deepEqual(sampleResult("e").aiText, {
-      summaryLead: "Your lifting is clearly ahead of your running.",
+      summaryLead: "A developing lifter who is newer to running.",
       summary: "This plan builds your running with run/walk sessions first and keeps your lifting steady alongside it.",
-      why: "Your running trails your lifting, so the plan gives it the most work. You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist. You were training without a consistent plan, so planned steps from week to week are the main change. Your runs start as run/walk sessions and lengthen a little at a time.",
+      why: "Your running trails your lifting, so the plan gives it the most work. Runs start as run/walk. You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist.",
     });
   });
 
-  it("explains a big change in sessions, and does not restate an unchanged schedule", () => {
-    const b = factsFor("b"); // lifting 4 a week now, 2 in the plan
-    assert.match(writeTemplateText(b).why!, /You lift 4 times a week now; the plan uses 2 focused sessions/);
-    assert.doesNotMatch(writeTemplateText(factsFor("d")).why!, /\d (?:lifting sessions|runs|rest days)/);
+  it("gives one sentence to each storyline insight after the focus", () => {
+    assert.match(sampleResult("b").aiText.why!, /You lift 4 times a week now; 2 focused sessions/);
+    assert.match(sampleResult("b").aiText.why!, /Running is what would raise your Hybrid Score most/);
+    assert.equal(sampleResult("c").aiText.why!.split(/(?<=\.)\s+/).length, 2, "no storyline: the focus and what holds steady");
   });
 
   it("passes the validator for every combination of facts it can be given, and is deterministic", () => {
@@ -350,28 +444,29 @@ describe("the template text", () => {
           for (const builds of ["lifting", "running", "both"] as const) {
             for (const runningAtStart of ["less_than_now", "about_the_same", "more_than_now", "new_to_running", "no_running", "set_by_time"] as const) {
               for (const injury of [false, true]) {
-                for (const limitedBy of [[], ["time"], ["recovery"], ["experience"]] as AiTextFacts["plan"]["limitedBy"][]) {
+                for (const limitedBy of [[], ["recovery"], ["time"]] as AiTextFacts["plan"]["limitedBy"][]) {
                   for (const priorityLift of [null, "deadlift"]) {
                     for (const [runWalk, extra] of [[false, 0], [true, 1], [false, 2]] as const) {
                       const gap = leadingSide === "balanced" ? "balanced" : (["slightly", "clearly", "far"] as const)[extra];
+                      const holdsSteady = builds === "lifting" ? "running" : builds === "running" ? "lifting" : "nothing";
                       const insights: AiTextFacts["insights"] = {
                         ...base.insights,
                         gap,
                         structure: extra === 1 ? "no_consistent_plan" : "has_a_plan",
                         goalVsScore: extra === 2 ? { planFollows: chosenBecause, biggestScoreLever: (["running", "lifting", "both"] as const)[injury ? 0 : 2] } : null,
                         sessionChange: {
-                          lifting: { now: 6, plan: 3, change: "fewer" },
-                          running: extra === 0 ? { now: 1, plan: 4, change: "more" } : { now: 5, plan: 2, change: "fewer" },
+                          lifting: extra === 1 ? { now: 6, plan: 3, change: "fewer" } : { now: 3, plan: 3, change: "same" },
+                          running: extra === 0 ? { now: 1, plan: 4, change: "more" } : extra === 2 ? { now: 5, plan: 2, change: "fewer" } : { now: 2, plan: 2, change: "same" },
                         },
                       };
                       const f = variant(
                         base,
-                        { chosenBecause, builds, runningAtStart, limitedBy, priorityLift, runWalk },
+                        { chosenBecause, builds, holdsSteady, runningAtStart, limitedBy, priorityLift, runWalk },
                         { scores: { ...base.scores, leadingSide, trailingSide }, athlete: { ...base.athlete, injury }, insights },
                       );
                       const text = writeTemplateText(f);
-                      const r = validateAiText(text, f);
-                      assert.ok(r.ok, `${JSON.stringify(r)} ${JSON.stringify(text)}`);
+                      const r = validateAiText(textOf(text), f);
+                      assert.ok(r.ok, `${JSON.stringify(r)} ${JSON.stringify(text)} ${JSON.stringify(f.storyline)}`);
                       assert.deepEqual(writeTemplateText(f), text);
                       checked += 1;
                     }
@@ -383,18 +478,17 @@ describe("the template text", () => {
         }
       }
     }
-    assert.ok(checked > 30_000);
+    assert.equal(checked, 29_160);
   });
 
-  it("handles any schedule: every day, combined sessions, no rest day", () => {
+  it("handles a week of combined sessions and a week with no running", () => {
     const base = factsFor("a");
     for (const plan of [
-      { daysAvailable: 7, sessionsPerWeek: 7, liftSessions: 4, runSessions: 3, restDays: 0 },
       { daysAvailable: 2, sessionsPerWeek: 2, liftSessions: 2, runSessions: 2, combinedSessions: 2, restDays: 5 },
       { daysAvailable: 1, sessionsPerWeek: 1, liftSessions: 1, runSessions: 0, restDays: 6, runningAtStart: "no_running" as const },
     ]) {
       const f = variant(base, plan);
-      const r = validateAiText(writeTemplateText(f), f);
+      const r = validateAiText(textOf(writeTemplateText(f)), f);
       assert.ok(r.ok, JSON.stringify([r, writeTemplateText(f)]));
     }
   });
@@ -430,20 +524,22 @@ describe("a v2 report is built and stored for every sample athlete", () => {
   }
 
   for (const id of SAMPLE_IDS) {
-    it(`${id}: the engine's plan and scores, the model's text, nothing typed by the athlete`, async () => {
+    it(`${id}: the engine's plan and scores, the code's lead, the model's text, nothing typed by the athlete`, async () => {
       const { report, calls, order } = await generate(id, "ok");
       const sample = sampleResult(id);
       assert.equal(calls, 1);
       assert.deepEqual(report.plan, sample.plan, "every number is the engine's");
       assert.deepEqual([report.computed, report.diagnosis, report.scenarios], [sample.computed, sample.diagnosis, sample.scenarios]);
       assert.deepEqual(report.recoveryAnswers, sample.recoveryAnswers);
-      assert.deepEqual(report.aiText, id === "e" ? MODEL_TEXT_INJURY : MODEL_TEXT);
+      assert.equal(report.aiText.summaryLead, sample.aiText.summaryLead);
+      assert.deepEqual(textOf(report.aiText), id === "e" ? MODEL_TEXT_INJURY : MODEL_TEXT);
       assert.deepEqual([report.meta.aiTextSource, report.meta.promptVersion, order.report?.attempts], ["model", AI_TEXT_PROMPT_VERSION, 1]);
       const json = JSON.stringify(report);
       assert.ok(!json.includes("injuryNote") && !json.includes("holdingBack"));
       if (id === "e") assert.ok(!json.includes(SAMPLE_ATHLETES.e.spec.answers!.injuryNote!));
       assert.ok(Buffer.byteLength(json) < MAX_REPORT_BYTES, `${Buffer.byteLength(json)} bytes`);
-      assert.ok(renderToStaticMarkup(createElement(BlueprintReport, { result: report })).includes(report.aiText.summaryLead!));
+      const html = renderToStaticMarkup(createElement(BlueprintReport, { result: report }));
+      assert.ok(html.includes(report.aiText.summaryLead!) && html.includes(report.aiText.summary!));
     });
 
     it(`${id}: when the model gives nothing usable, the stored text is exactly the preview's template text`, async () => {

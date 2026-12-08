@@ -244,12 +244,9 @@ describe("a Blueprint is scored against the saved dataset", () => {
     const sent = state.openaiBody as { input: { role: string; content: string }[] };
     const userMessage = sent.input.find((m) => m.role === "user")!.content;
     const facts = JSON.parse(userMessage.replace(/^FACTS:\n/, ""));
-    assert.deepEqual(facts.scores, {
-      leadingSide: body.diagnosis.leadingSide,
-      trailingSide: body.diagnosis.trailingSide,
-      strengthPercentile: onA.strengthPercentile,
-      endurancePercentile: onA.endurancePercentile,
-    });
+    assert.deepEqual([facts.scores.leadingSide, facts.scores.trailingSide], [body.diagnosis.leadingSide, body.diagnosis.trailingSide]);
+    assert.deepEqual([body.facts.scores.strengthPercentile, body.facts.scores.endurancePercentile], [onA.strengthPercentile, onA.endurancePercentile]);
+    assert.equal("strengthPercentile" in facts.scores, false, "the model is never sent a percentile");
     assert.doesNotMatch(userMessage, /HalfMarathonEquivalent|canonical|enduranceIndex|strengthIndex|hybridScore/i);
   });
 

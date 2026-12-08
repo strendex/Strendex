@@ -69,7 +69,6 @@ export function frozenSnapshot(
  * names no number and no side, so it suits any athlete without an injury.
  */
 export const MODEL_TEXT = {
-  summaryLead: "A hybrid athlete with a solid base.",
   summary: "This plan gives you a clear week to follow and builds steadily toward a test at the end.",
   why: "The week follows your goal and the time you have. Each session has a clear job, and the plan keeps the rest of your training steady so you can recover between hard days and finish the block ready to test.",
 };
@@ -155,8 +154,8 @@ export function fakeBackend(
           return json({ id: "r", object: "response", status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 8000, output_tokens: 16500 }, output: [] });
         case "refusal": return json({ id: "r", object: "response", status: "completed", usage: { input_tokens: 8000, output_tokens: 20 }, output: [] });
         case "not_json": return completed("not json at all SECRET-MODEL-TEXT");
-        // Valid JSON the validator refuses: a lead well over eight words.
-        case "bad_report": return completed(JSON.stringify({ ...MODEL_TEXT, summaryLead: "A hybrid athlete with a very solid base for SECRET-MODEL-TEXT growth." }));
+        // Valid JSON the validator refuses: a summary over twenty words.
+        case "bad_report": return completed(JSON.stringify({ ...MODEL_TEXT, summary: "A hybrid athlete with a very solid base for SECRET-MODEL-TEXT growth and nothing else to say about it at all today." }));
         default: return completed(JSON.stringify(opts.modelText ?? MODEL_TEXT));
       }
     }

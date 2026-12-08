@@ -1,4 +1,5 @@
-// Checks the model's three short texts before they are stored. Pure module.
+// Checks the model's two short texts (summary and why) before they are stored.
+// The summary's bold lead is written in code (lead.ts). Pure module.
 //
 // A reply that breaks any rule is refused whole, never trimmed or edited: the
 // caller asks once more or uses the template (template.ts), which must pass
@@ -7,14 +8,12 @@
 
 import { INTERNAL_TERMS } from "@/lib/athleteReview/reportSchema";
 
-import type { BlueprintAiText } from "../reportTypes";
 import type { AiTextFacts } from "./facts";
 
 export const AI_TEXT_ERROR_CODES = [
   "shape",
   "formatting",
   "question_or_exclamation",
-  "length_lead",
   "length_summary",
   "length_why",
   "sentences",
@@ -26,18 +25,22 @@ export const AI_TEXT_ERROR_CODES = [
   "units_or_paces",
   "invented_number",
   "score_mismatch",
+  "repeats_summary",
 ] as const;
 export type AiTextErrorCode = (typeof AI_TEXT_ERROR_CODES)[number];
 
 /** Word limits per field, inclusive. */
 export const AI_TEXT_WORDS = {
-  summaryLead: { min: 2, max: 8 },
-  summary: { min: 5, max: 25 },
-  why: { min: 25, max: 90 },
+  summary: { min: 8, max: 20 },
+  why: { min: 25, max: 55 },
 } as const;
 
 /** Sentences per field, inclusive. */
-const SENTENCES = { summaryLead: [1, 1], summary: [1, 1], why: [2, 5] } as const;
+export const AI_TEXT_SENTENCES = { summary: [1, 1], why: [2, 3] } as const;
+const SENTENCES = AI_TEXT_SENTENCES;
+
+/** `why` may not share a run of this many words with `summary`. */
+export const SHARED_RUN_WORDS = 5;
 
 /**
  * Words and phrases the text may never use. The prompt prints this list, so the
@@ -67,12 +70,26 @@ export const BANNED_PHRASES: readonly string[] = [
   "embark",
   "beast",
   "no excuses",
+  // Restating the athlete's answers instead of coaching them.
+  "already follow",
+  "structured program",
+  "several years",
+  "many years",
+  "programming knowledge",
+  "main constraint",
+  "profile",
+  "clear progression",
+  "clear steps",
+  "within your available days",
+  "hybrid training",
+  "maintaining endurance",
+  "foundation",
 ];
 
 /** The metric's only name is "Hybrid Score". */
 const RETIRED_NAMES = [/\bHQ\s+Score\b/i, /\bHybrid\s+Quotient\b/i];
 
-const FIELDS = ["summaryLead", "summary", "why"] as const;
+const FIELDS = ["summary", "why"] as const;
 
 class Reject extends Error {
   constructor(readonly code: AiTextErrorCode) {
@@ -137,26 +154,57 @@ type Side = keyof typeof SIDE;
 const AHEAD_AFTER =
   "(?:leads?|leading|(?:is|are)\\s+(?:further\\s+)?ahead|ahead\\s+of|(?:is|are)\\s+(?:your\\s+|the\\s+)?stronger|stronger\\s+than|(?:is|are)\\s+higher|higher\\s+than|outpaces?)";
 const BEHIND_AFTER =
-  "(?:trails?|trailing|lags?|lagging|(?:is|are)\\s+(?:further\\s+)?behind|behind\\s+your|(?:is|are)\\s+lower|lower\\s+than|(?:is|are)\\s+(?:your\\s+|the\\s+)?weaker|weaker\\s+than|has\\s+(?:the\\s+)?(?:most|more)\\s+room|needs\\s+the\\s+most\\s+work|is\\s+holding\\s+(?:you|your\\s+score)\\s+(?:back|down))";
+  "(?:trails?|trailing|lags?|lagging|(?:is|are)\\s+(?:further\\s+)?behind|behind\\s+your|(?:is|are)\\s+lower|lower\\s+than|(?:is|are)\\s+(?:your\\s+|the\\s+)?weaker|weaker\\s+than|needs\\s+the\\s+most\\s+work|is\\s+holding\\s+(?:you|your\\s+score)\\s+(?:back|down))";
 const BEHIND_BEFORE =
-  "(?:(?:most|more)\\s+room\\s+(?:to\\s+(?:grow|improve|build)\\s+)?(?:is\\s+)?in(?:\\s+your)?|catch\\s+up\\s+(?:your|on\\s+your)|bring\\s+up\\s+your|(?:weaker|lower|trailing)\\s+side,?\\s+(?:is\\s+)?(?:your\\s+)?)";
+  "(?:catch\\s+up\\s+(?:your|on\\s+your)|bring\\s+up\\s+your|(?:weaker|lower|trailing)\\s+side,?\\s+(?:is\\s+)?(?:your\\s+)?)";
+/** "Most room" is a claim about where the score can grow: true of the biggest score lever. */
+const ROOM_AFTER = "(?:has\\s+(?:the\\s+)?(?:most|more)\\s+room|is\\s+the\\s+side\\s+with\\s+the\\s+(?:most|more)\\s+room)";
+const ROOM_BEFORE = "(?:(?:most|more)\\s+room\\s+(?:to\\s+(?:grow|improve|build)\\s+)?(?:is\\s+)?in(?:\\s+your)?)";
 const AHEAD_BEFORE = "(?:(?:stronger|leading|higher)\\s+side,?\\s+(?:is\\s+)?(?:your\\s+)?)";
 
 const claimsAhead = (side: Side) =>
   new RegExp(`\\b${SIDE[side]}\\b[^.,;]{0,25}?\\b${AHEAD_AFTER}\\b|\\b${AHEAD_BEFORE}${SIDE[side]}\\b`, "i");
 const claimsBehind = (side: Side) =>
   new RegExp(`\\b${SIDE[side]}\\b[^.,;]{0,25}?\\b${BEHIND_AFTER}\\b|\\b${BEHIND_BEFORE}\\s*${SIDE[side]}\\b`, "i");
+const claimsRoom = (side: Side) =>
+  new RegExp(`\\b${SIDE[side]}\\b[^.,;]{0,25}?\\b${ROOM_AFTER}\\b|\\b${ROOM_BEFORE}\\s*${SIDE[side]}\\b`, "i");
 const BAD_SIDE = new RegExp(
   `\\b(?:bad|weak|poor)\\s+(?:side|${SIDE.strength}|${SIDE.endurance})\\b|\\b(?:side|${SIDE.strength}|${SIDE.endurance})\\s+(?:is|are)\\s+(?:bad|weak|poor)\\b`,
   "i",
 );
 
-function agreesWithScores(text: string, scores: AiTextFacts["scores"]): boolean {
+/**
+ * Whether `text` agrees with which side leads. A side may be called the one
+ * with the most room when it is the trailing side, or the biggest score lever.
+ */
+export function agreesWithScores(text: string, facts: Pick<AiTextFacts, "scores" | "insights">): boolean {
+  const { scores } = facts;
   if (BAD_SIDE.test(text)) return false;
+  const lever = facts.insights.goalVsScore?.biggestScoreLever;
+  const roomOk = (s: Side) =>
+    lever === "both" || (lever === "running" && s === "endurance") || (lever === "lifting" && s === "strength");
+  const sides = ["strength", "endurance"] as const;
   if (scores.leadingSide === "balanced" || scores.trailingSide === null) {
-    return !(["strength", "endurance"] as const).some((s) => claimsAhead(s).test(text) || claimsBehind(s).test(text));
+    return !sides.some((s) => claimsAhead(s).test(text) || claimsBehind(s).test(text) || (!roomOk(s) && claimsRoom(s).test(text)));
   }
-  return !claimsBehind(scores.leadingSide).test(text) && !claimsAhead(scores.trailingSide).test(text);
+  const leading = scores.leadingSide;
+  return (
+    !claimsBehind(leading).test(text) &&
+    !(claimsRoom(leading).test(text) && !roomOk(leading)) &&
+    !claimsAhead(scores.trailingSide).test(text)
+  );
+}
+
+const wordsOf = (t: string) => t.toLowerCase().replace(/[^a-z0-9'’/\s-]/g, " ").split(/\s+/).filter(Boolean);
+
+/** Whether `b` repeats a run of SHARED_RUN_WORDS words from `a`. */
+export function sharesRun(a: string, b: string, n = SHARED_RUN_WORDS): boolean {
+  const aw = wordsOf(a);
+  const runs = new Set<string>();
+  for (let i = 0; i + n <= aw.length; i += 1) runs.add(aw.slice(i, i + n).join(" "));
+  const bw = wordsOf(b);
+  for (let i = 0; i + n <= bw.length; i += 1) if (runs.has(bw.slice(i, i + n).join(" "))) return true;
+  return false;
 }
 
 // ---- The check ----
@@ -165,7 +213,10 @@ function sentences(t: string): string[] {
   return t.split(/(?<=\.)\s+/).filter(Boolean);
 }
 
-function check(value: unknown, facts: AiTextFacts): { summaryLead: string; summary: string; why: string } {
+/** What the model writes: the summary's lead comes from code. */
+export type ModelText = { summary: string; why: string };
+
+function check(value: unknown, facts: AiTextFacts): ModelText {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Reject("shape");
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record).sort();
@@ -186,7 +237,7 @@ function check(value: unknown, facts: AiTextFacts): { summaryLead: string; summa
     if (/[?!]/.test(t)) throw new Reject("question_or_exclamation");
   }
 
-  const lengthCode = { summaryLead: "length_lead", summary: "length_summary", why: "length_why" } as const;
+  const lengthCode = { summary: "length_summary", why: "length_why" } as const;
   for (const f of FIELDS) {
     const n = words(text[f]);
     if (n < AI_TEXT_WORDS[f].min || n > AI_TEXT_WORDS[f].max) throw new Reject(lengthCode[f]);
@@ -214,12 +265,13 @@ function check(value: unknown, facts: AiTextFacts): { summaryLead: string; summa
   const citable = new Set(facts.citableNumbers);
   if (numbersWritten(all).some((n) => !citable.has(n))) throw new Reject("invented_number");
 
-  if (!agreesWithScores(all, facts.scores)) throw new Reject("score_mismatch");
+  if (!agreesWithScores(all, facts)) throw new Reject("score_mismatch");
+  if (sharesRun(text.summary, text.why)) throw new Reject("repeats_summary");
 
   return text;
 }
 
-export type AiTextValidation = { ok: true; text: BlueprintAiText } | { ok: false; error: AiTextErrorCode };
+export type AiTextValidation = { ok: true; text: ModelText } | { ok: false; error: AiTextErrorCode };
 
 export function validateAiText(value: unknown, facts: AiTextFacts): AiTextValidation {
   try {
