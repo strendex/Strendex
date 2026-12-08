@@ -63,3 +63,30 @@ export async function enforceRateLimit(
 
   return { ok: true };
 }
+
+// ---- Retention ------------------------------------------------------------------
+
+/**
+ * A rate-limit row (an IP address, a bucket and a count) is deleted once it has
+ * gone this long without a request. The daily cleanup job does it
+ * (lib/server/payments/cleanup.ts); the Privacy Policy states it.
+ */
+export const RATE_LIMIT_RETENTION_DAYS = 30;
+
+export type RateLimitStore = {
+  /** Deletes every row last used before `cutoffIso`; returns how many. */
+  deleteUnusedSince(cutoffIso: string): Promise<number>;
+};
+
+export function createSupabaseRateLimitStore(supabase: SupabaseClient): RateLimitStore {
+  return {
+    async deleteUnusedSince(cutoffIso) {
+      const { error, count } = await supabase
+        .from("ai_rate_limits")
+        .delete({ count: "exact" })
+        .lt("updated_at", cutoffIso);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  };
+}

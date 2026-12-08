@@ -46,12 +46,15 @@ describe("the legal pages", () => {
       "Supabase: database (servers in Canada)",
       "PostHog: analytics (USA)",
       "session recording is off",
+      "our analytics settings discard it: IP addresses are not stored by our analytics",
+      "These counts are deleted automatically after 30 days.",
+      "Request counts by IP address are deleted automatically after 30 days.",
       "deleted automatically, usually within two days",
       `lasts ${ORDER_COOKIE_DAYS} days`,
     ]) {
       assert.ok(page.includes(claim), claim);
     }
-    assert.doesNotMatch(page, /age range and sex|Three short paragraphs|Leaderboard data currently includes simulated/i);
+    assert.doesNotMatch(page, /age range and sex|Three short paragraphs|Leaderboard data currently includes simulated|keeps it with the events|until we clear them/i);
   });
 
   it("the terms describe the reference dataset, not the leaderboard, as including simulated data", () => {

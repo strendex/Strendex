@@ -3,6 +3,7 @@
 // date in lib/site.ts, not here.
 
 import { ContactEmail, ExternalLink, LEGAL_LIST, LegalLink, LegalPage, LegalSection, LegalSubhead } from "@/components/LegalPage";
+import { RATE_LIMIT_RETENTION_DAYS } from "@/lib/server/rateLimit";
 import { ORDER_COOKIE_DAYS } from "@/lib/site";
 
 export const metadata = {
@@ -66,16 +67,18 @@ export default function PrivacyPage() {
           clicked and which steps are completed. PostHog records the text of buttons you click, which can include the
           answer options you pick, but not what you type into text boxes. Before anything is sent, we remove the end of
           web addresses (such as the numbers in a shared calculator link). PostHog sets its own cookie and uses your
-          browser’s local storage to recognise return visits. It receives your IP address, keeps it with the events it
-          records, and may use it to estimate your approximate location. We don’t record your screen: session recording
-          is off.
+          browser’s local storage to recognise return visits. PostHog receives your IP address when an event is sent and
+          may use it to estimate your approximate location (such as country and city), but our analytics settings
+          discard it: IP addresses are not stored by our analytics. We don’t record your screen: session recording is
+          off.
         </p>
 
         <LegalSubhead>Technical data</LegalSubhead>
         <p>
           Our host (Vercel) keeps standard request logs, such as IP address and browser type, for security and
           reliability. To stop abuse, our database also keeps a count of recent requests from each IP address (for
-          example, how many scores were calculated from it today).
+          example, how many scores were calculated from it today). These counts are deleted automatically after{" "}
+          {RATE_LIMIT_RETENTION_DAYS} days.
         </p>
 
         <LegalSubhead>Cookies and storage on your device</LegalSubhead>
@@ -143,8 +146,8 @@ export default function PrivacyPage() {
             name or email, is kept.
           </li>
           <li>
-            <strong className="text-white">Request counts by IP address</strong> are kept until we clear them. You can
-            ask us to delete yours.
+            <strong className="text-white">Request counts by IP address</strong> are deleted automatically after{" "}
+            {RATE_LIMIT_RETENTION_DAYS} days.
           </li>
         </ul>
       </LegalSection>

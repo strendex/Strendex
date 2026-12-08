@@ -8,6 +8,7 @@ import { resolvePaymentEnvironment } from "@/lib/server/payments/config";
 import { createSupabaseOrderRepository } from "@/lib/server/payments/orderRepository";
 import { createStripeReader } from "@/lib/server/payments/stripeClient";
 import { logError } from "@/lib/server/logging";
+import { createSupabaseRateLimitStore } from "@/lib/server/rateLimit";
 import { ServerConfigError, getSupabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -32,11 +33,13 @@ export async function GET(req: Request) {
   }
 
   try {
+    const supabase = getSupabaseAdmin();
     return await handleCleanup(req, {
       cronSecret,
       environment: environment.value,
-      orders: createSupabaseOrderRepository(getSupabaseAdmin()),
+      orders: createSupabaseOrderRepository(supabase),
       stripe: createStripeReader(environment.value.secretKey),
+      rateLimits: createSupabaseRateLimitStore(supabase),
     });
   } catch (error: unknown) {
     if (error instanceof ServerConfigError) {

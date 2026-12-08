@@ -33,6 +33,7 @@ import {
   type CreateSession,
 } from "../lib/server/payments/checkout";
 import { handleCleanup } from "../lib/server/payments/cleanup";
+import { RATE_LIMIT_RETENTION_DAYS, createSupabaseRateLimitStore } from "../lib/server/rateLimit";
 import {
   loadCheckoutConfig,
   loadWebhookConfig,
@@ -870,11 +871,23 @@ describe("POST /api/blueprint/checkout: requests and the snapshot", () => {
 
 // --- cleanup job -----------------------------------------------------------------
 
-function cleanupDeps(stripe = new FakeStripe(), orders = new FakeOrders()) {
+class FakeRateLimits {
+  cutoffs: string[] = [];
+  deleted = 7;
+  error: Error | null = null;
+  async deleteUnusedSince(cutoffIso: string) {
+    this.cutoffs.push(cutoffIso);
+    if (this.error) throw this.error;
+    return this.deleted;
+  }
+}
+
+function cleanupDeps(stripe = new FakeStripe(), orders = new FakeOrders(), rateLimits = new FakeRateLimits()) {
   return {
     stripe,
     orders,
-    deps: { cronSecret: CRON_SECRET, environment: { supabaseRef: STAGING as typeof STAGING, livemode: false, secretKey: TEST_KEY }, orders, stripe, now: () => NOW },
+    rateLimits,
+    deps: { cronSecret: CRON_SECRET, environment: { supabaseRef: STAGING as typeof STAGING, livemode: false, secretKey: TEST_KEY }, orders, stripe, rateLimits, now: () => NOW },
   };
 }
 
@@ -1113,9 +1126,10 @@ describe("the paywall's checkout client against the real handler", () => {
 describe("GET /api/cron/blueprint-cleanup", () => {
   it("runs only with the exact cron secret", async () => {
     for (const header of [undefined, "", CRON_SECRET, `Bearer ${CRON_SECRET}x`, `Bearer ${CRON_SECRET.slice(1)}`, `bearer ${CRON_SECRET}`]) {
-      const { deps, orders } = cleanupDeps();
+      const { deps, orders, rateLimits } = cleanupDeps();
       assert.equal((await handleCleanup(cronRequest(header), deps)).status, 401);
       assert.equal(orders.cleanupCalls, 0);
+      assert.equal(rateLimits.cutoffs.length, 0, "deletes nothing");
     }
   });
 
@@ -1126,7 +1140,7 @@ describe("GET /api/cron/blueprint-cleanup", () => {
     orders.cleanupResult = { expired_unattached: 1, snapshots_deleted: 3 };
     const res = await handleCleanup(cronRequest(`Bearer ${CRON_SECRET}`), deps);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { reconciled: 1, failures: 0, expired_unattached: 1, snapshots_deleted: 3 });
+    assert.deepEqual(await res.json(), { reconciled: 1, failures: 0, expired_unattached: 1, snapshots_deleted: 3, rate_limits_deleted: 7 });
     assert.equal(stripe.sessionReads, 1);
     assert.equal(orders.facts[0].kind, "checkout_expired");
     assert.equal(orders.facts[0].eventId, `reconcile:${SESSION_ID}:checkout_expired`);
@@ -1162,6 +1176,65 @@ describe("GET /api/cron/blueprint-cleanup", () => {
     orders.candidates = [{ id: ORDER_ID, sessionId: SESSION_ID }];
     assert.equal((await handleCleanup(cronRequest(`Bearer ${CRON_SECRET}`), deps)).status, 200);
     assert.equal(orders.facts.length, 0);
+  });
+
+  it("deletes rate-limit counts not used for 30 days, every run", async () => {
+    const lines = captureLogs();
+    const { deps, rateLimits } = cleanupDeps();
+    const res = await handleCleanup(cronRequest(`Bearer ${CRON_SECRET}`), deps);
+    assert.equal(res.status, 200);
+    assert.equal(RATE_LIMIT_RETENTION_DAYS, 30);
+    assert.deepEqual(rateLimits.cutoffs, [new Date(NOW - 30 * 24 * 60 * 60 * 1000).toISOString()]);
+    assert.equal((await res.json()).rate_limits_deleted, 7);
+    assert.match(lines.join("\n"), /rate_limits_deleted=7/);
+  });
+
+  it("still deletes old rate-limit counts when reconciliation had failures", async () => {
+    captureLogs();
+    const { deps, orders, rateLimits } = cleanupDeps(new FakeStripe(new Error("Stripe 500")));
+    orders.candidates = [{ id: ORDER_ID, sessionId: SESSION_ID }];
+    const res = await handleCleanup(cronRequest(`Bearer ${CRON_SECRET}`), deps);
+    assert.equal(res.status, 500);
+    assert.equal(rateLimits.cutoffs.length, 1);
+    assert.equal((await res.json()).rate_limits_deleted, 7);
+  });
+
+  it("a failed rate-limit deletion is reported, and the rest of the cleanup still ran", async () => {
+    const lines = captureLogs();
+    const { deps, orders, rateLimits } = cleanupDeps();
+    rateLimits.error = new Error("permission denied");
+    const res = await handleCleanup(cronRequest(`Bearer ${CRON_SECRET}`), deps);
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.deepEqual([body.failures, body.rate_limits_deleted], [1, 0]);
+    assert.equal(orders.cleanupCalls, 1);
+    assert.match(lines.join("\n"), /"level":"error".*cleanup incomplete/);
+    assert.doesNotMatch(lines.join("\n"), /permission denied/, "no driver text in the log");
+  });
+
+  it("the Supabase store deletes from ai_rate_limits by last use, and fails loudly", async () => {
+    const calls: unknown[][] = [];
+    const client = (result: { error: Error | null; count: number | null }) => ({
+      from: (table: string) => {
+        calls.push(["from", table]);
+        return {
+          delete: (options: unknown) => {
+            calls.push(["delete", options]);
+            return { lt: async (column: string, value: string) => (calls.push(["lt", column, value]), result) };
+          },
+        };
+      },
+    });
+    const cutoff = "2026-11-07T04:00:00.000Z";
+    assert.equal(await createSupabaseRateLimitStore(client({ error: null, count: 12 }) as never).deleteUnusedSince(cutoff), 12);
+    assert.deepEqual(calls, [["from", "ai_rate_limits"], ["delete", { count: "exact" }], ["lt", "updated_at", cutoff]]);
+    assert.equal(await createSupabaseRateLimitStore(client({ error: null, count: null }) as never).deleteUnusedSince(cutoff), 0);
+    await assert.rejects(createSupabaseRateLimitStore(client({ error: new Error("down"), count: null }) as never).deleteUnusedSince(cutoff));
+  });
+
+  it("the cron route wires the rate-limit store to the same admin client", () => {
+    const src = readFileSync(new URL("../app/api/cron/blueprint-cleanup/route.ts", import.meta.url), "utf8");
+    assert.match(src, /rateLimits: createSupabaseRateLimitStore\(supabase\)/);
   });
 
   it("is scheduled daily by vercel.json", () => {

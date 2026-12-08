@@ -5,6 +5,8 @@
 //      payment whose webhook never arrived.
 //   2. Delete the questionnaire snapshots of abandoned orders. The database
 //      decides what is abandoned and refuses anything else.
+//   3. Delete rate-limit counts (IP address, bucket, count) not used for
+//      RATE_LIMIT_RETENTION_DAYS. It runs even if the steps above had failures.
 //
 // Vercel Cron is best effort and can run a job twice or skip it, so every step
 // is idempotent: synthetic event ids make reconciliation replay-safe, and the
@@ -15,6 +17,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { logError, logInfo } from "@/lib/server/logging";
+import { RATE_LIMIT_RETENTION_DAYS, type RateLimitStore } from "@/lib/server/rateLimit";
 
 import type { PaymentEnvironment } from "./config";
 import type { OrderRepository } from "./orderRepository";
@@ -32,8 +35,11 @@ export type CleanupDeps = {
   environment: PaymentEnvironment;
   orders: OrderRepository;
   stripe: StripeReader;
+  rateLimits: RateLimitStore;
   now?: () => number;
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function authorised(header: string | null, secret: string) {
   const expected = Buffer.from(`Bearer ${secret}`);
@@ -84,10 +90,20 @@ export async function handleCleanup(req: Request, deps: CleanupDeps) {
     }
 
     const cleaned = await deps.orders.cleanupAbandoned(CLEANUP_LIMIT);
+
+    let rateLimitsDeleted = 0;
+    try {
+      rateLimitsDeleted = await deps.rateLimits.deleteUnusedSince(
+        new Date(now() - RATE_LIMIT_RETENTION_DAYS * DAY_MS).toISOString(),
+      );
+    } catch {
+      failures += 1;
+    }
+
     const fields = {
       route: ROUTE,
       event: "cleanup",
-      reason: `reconciled=${reconciled} failed=${failures} expired=${cleaned.expired_unattached} deleted=${cleaned.snapshots_deleted}`,
+      reason: `reconciled=${reconciled} failed=${failures} expired=${cleaned.expired_unattached} deleted=${cleaned.snapshots_deleted} rate_limits_deleted=${rateLimitsDeleted}`,
     };
     // A failed invocation is what shows up in Vercel's cron log.
     if (failures > 0) {
@@ -96,7 +112,7 @@ export async function handleCleanup(req: Request, deps: CleanupDeps) {
       logInfo("cleanup done", fields);
     }
     return NextResponse.json(
-      { reconciled, failures, ...cleaned },
+      { reconciled, failures, ...cleaned, rate_limits_deleted: rateLimitsDeleted },
       { status: failures > 0 ? 500 : 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch {
