@@ -10,10 +10,10 @@
 
 import { planLimits } from "@/lib/athleteReview/planLimits";
 import { QUESTIONS, optionLabel } from "@/lib/athleteReview/questions";
-import type { AssessmentAnswers, AthleteReviewDiagnosis } from "@/lib/athleteReview/types";
+import type { AssessmentAnswers, AthleteReviewDiagnosis, ScenarioId } from "@/lib/athleteReview/types";
 
 import { WEEKLY_RUN_MIDPOINT_KM } from "../trainingPlan";
-import type { LiftId, TrainingPlan } from "../types";
+import type { LiftId, RunKind, TrainingPlan } from "../types";
 
 /** How the plan's weekly running compares with what the athlete says they run now. */
 export type RunningVsNow =
@@ -28,6 +28,32 @@ export type RunningVsNow =
   | "set_by_time";
 
 export type PlanLimitReason = "injury" | "time" | "recovery" | "experience";
+
+export type SessionChange = "fewer" | "same" | "more";
+export type ScoreLever = "running" | "lifting" | "both";
+
+/**
+ * Code-computed readings of the athlete's numbers, in words. They give the
+ * model something specific to say without handing it a weight, distance, pace
+ * or percentile.
+ */
+export type AiTextInsights = {
+  /**
+   * Only when the scenario with the largest modelled score change is not the
+   * one the plan follows: what the plan follows, and which side would raise the
+   * Hybrid Score most.
+   */
+  goalVsScore: { planFollows: AiTextFacts["plan"]["chosenBecause"]; biggestScoreLever: ScoreLever } | null;
+  /** Sessions a week now (as they reported) against the plan. */
+  sessionChange: {
+    lifting: { now: number; plan: number; change: SessionChange };
+    running: { now: number; plan: number; change: SessionChange };
+  };
+  structure: "no_consistent_plan" | "has_a_plan";
+  /** How far the leading side is ahead. */
+  gap: "slightly" | "clearly" | "far" | "balanced";
+  experience: string;
+};
 
 export type AiTextFacts = {
   plan: {
@@ -52,6 +78,8 @@ export type AiTextFacts = {
     hardRunsAllowed: boolean;
     liftsNotEntered: string[];
     limitedBy: PlanLimitReason[];
+    /** The kinds of run in weeks 1–7, in words. */
+    runKinds: string[];
   };
   scores: {
     leadingSide: AthleteReviewDiagnosis["leadingSide"];
@@ -72,11 +100,38 @@ export type AiTextFacts = {
     mainConstraint: string;
     injury: boolean;
   };
-  /** Every number in `plan` and `athlete`: the only numbers the text may contain. */
+  insights: AiTextInsights;
+  /** Every number in `plan`, `athlete` and `insights`: the only numbers the text may contain. */
   citableNumbers: number[];
 };
 
 export const LIFT_LABEL: Record<LiftId, string> = { bench: "bench press", squat: "squat", deadlift: "deadlift" };
+
+const RUN_KIND_WORDS: Record<RunKind, string | null> = {
+  easy: "easy run",
+  easy_strides: "easy run with strides",
+  tempo: "tempo run",
+  intervals: "interval session",
+  long: "long run",
+  long_tempo_finish: "long run with a tempo finish",
+  run_walk: "run/walk session",
+  time_trial: null,
+  effort_check: null,
+};
+
+const LEVER: Record<ScenarioId, ScoreLever> = { endurance_push: "running", strength_push: "lifting", balanced: "both" };
+
+const EXPERIENCE_WORDS: Record<AssessmentAnswers["trainingYears"], string> = {
+  u1: "new to training",
+  "1_2": "a year or two of training",
+  "3_5": "several years of training",
+  "6_9": "many years of training",
+  "10p": "over a decade of training",
+};
+
+/** Percentile points between the sides: under 10 is slight, over 25 is far. */
+export const GAP_SLIGHT_BELOW = 10;
+export const GAP_FAR_ABOVE = 25;
 
 /** Within 15% either way counts as about the same. */
 const SAME_BAND = 0.15;
@@ -101,12 +156,21 @@ function numbersIn(value: unknown, out: Set<number>) {
   else if (value && typeof value === "object") for (const v of Object.values(value)) numbersIn(v, out);
 }
 
-/** Every number in the plan and athlete facts: the scores' percentiles are not among them. */
-export function citableNumbers(plan: AiTextFacts["plan"], athlete: AiTextFacts["athlete"]): number[] {
+/** Every number in the plan, athlete and insight facts: the scores' percentiles are not among them. */
+export function citableNumbers(facts: Pick<AiTextFacts, "plan" | "athlete" | "insights">): number[] {
   const out = new Set<number>();
-  numbersIn(plan, out);
-  numbersIn(athlete, out);
+  numbersIn(facts.plan, out);
+  numbersIn(facts.athlete, out);
+  numbersIn(facts.insights, out);
   return [...out].sort((a, b) => a - b);
+}
+
+const change = (now: number, plan: number): SessionChange => (plan < now ? "fewer" : plan > now ? "more" : "same");
+
+function gapOf(d: AthleteReviewDiagnosis): AiTextInsights["gap"] {
+  if (d.leadingSide === "balanced" || d.trailingSide === null) return "balanced";
+  if (d.percentileGap < GAP_SLIGHT_BELOW) return "slightly";
+  return d.percentileGap > GAP_FAR_ABOVE ? "far" : "clearly";
 }
 
 export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosis, answers: AssessmentAnswers): AiTextFacts {
@@ -157,7 +221,14 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     hardRunsAllowed: plan.flags.hardRunsAllowed,
     liftsNotEntered: plan.flags.missingLifts.map((l) => LIFT_LABEL[l]),
     limitedBy,
+    runKinds: [],
   };
+  for (const w of plan.weeks.slice(0, 7)) {
+    for (const d of w.days) {
+      const word = d.run ? RUN_KIND_WORDS[d.run.kind] : null;
+      if (word && !factsPlan.runKinds.includes(word)) factsPlan.runKinds.push(word);
+    }
+  }
 
   const athlete: AiTextFacts["athlete"] = {
     goal: label("primaryGoal", answers.primaryGoal),
@@ -173,6 +244,21 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
   };
 
 
+  const largest = diagnosis.largestModelled;
+  const insights: AiTextInsights = {
+    goalVsScore:
+      largest !== null && largest !== diagnosis.bestFit?.id
+        ? { planFollows: factsPlan.chosenBecause, biggestScoreLever: LEVER[largest] }
+        : null,
+    sessionChange: {
+      lifting: { now: answers.strengthSessions, plan: factsPlan.liftSessions, change: change(answers.strengthSessions, factsPlan.liftSessions) },
+      running: { now: answers.enduranceSessions, plan: factsPlan.runSessions, change: change(answers.enduranceSessions, factsPlan.runSessions) },
+    },
+    structure: answers.programming === "no_plan" ? "no_consistent_plan" : "has_a_plan",
+    gap: gapOf(diagnosis),
+    experience: EXPERIENCE_WORDS[answers.trainingYears],
+  };
+
   return {
     plan: factsPlan,
     scores: {
@@ -182,6 +268,7 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
       endurancePercentile: diagnosis.endurancePercentile,
     },
     athlete,
-    citableNumbers: citableNumbers(factsPlan, athlete),
+    insights,
+    citableNumbers: citableNumbers({ plan: factsPlan, athlete, insights }),
   };
 }

@@ -195,12 +195,12 @@ describe("paid generation: global cap, and at most two calls per order", () => {
     assert.deepEqual([sourceOf(order), b.state.openaiCalls, b.state.capHits], ["template", 1, 2]);
   });
 
-  it("sends gpt-6-astra at low effort, a bounded output limit, strict schema and no sampling parameters", async () => {
+  it("sends gpt-6-astra at medium effort, a bounded output limit, strict schema and no sampling parameters", async () => {
     b = fakeBackend();
     const { reports } = await attempt(10);
     const sent = b.state.openaiBody!;
     assert.equal(sent.model, "gpt-6-astra");
-    assert.deepEqual(sent.reasoning, { effort: "low" });
+    assert.deepEqual(sent.reasoning, { effort: "medium" });
     assert.equal(sent.max_output_tokens, AI_TEXT_MAX_TOKENS + AI_TEXT_REASONING_ALLOWANCE);
     assert.equal(sent.store, false);
     const format = (sent.text as { format: { strict: boolean; name: string } }).format;
@@ -241,11 +241,11 @@ describe("Blueprint model settings", () => {
     assert.equal(REPORT_MAX_TOKENS, 4500);
   });
 
-  it("the v2 text: gpt-6-astra at low effort, a small output limit, and two calls that fit the model deadline", () => {
+  it("the v2 text: gpt-6-astra at medium effort, a small output limit, and two calls that fit the model deadline", () => {
     const s = aiTextModelSettings(undefined);
     assert.deepEqual(s, {
       model: "gpt-6-astra",
-      reasoning: { effort: "low" },
+      reasoning: { effort: "medium" },
       maxOutputTokens: AI_TEXT_MAX_TOKENS + AI_TEXT_REASONING_ALLOWANCE,
       timeoutMs: 90_000,
     });

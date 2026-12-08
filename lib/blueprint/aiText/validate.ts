@@ -33,11 +33,11 @@ export type AiTextErrorCode = (typeof AI_TEXT_ERROR_CODES)[number];
 export const AI_TEXT_WORDS = {
   summaryLead: { min: 2, max: 8 },
   summary: { min: 5, max: 25 },
-  why: { min: 25, max: 70 },
+  why: { min: 25, max: 90 },
 } as const;
 
 /** Sentences per field, inclusive. */
-const SENTENCES = { summaryLead: [1, 1], summary: [1, 1], why: [2, 4] } as const;
+const SENTENCES = { summaryLead: [1, 1], summary: [1, 1], why: [2, 5] } as const;
 
 /**
  * Words and phrases the text may never use. The prompt prints this list, so the

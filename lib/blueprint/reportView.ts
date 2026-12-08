@@ -43,9 +43,13 @@ export function hasWeightUnits(plan: TrainingPlan): boolean {
   return plan.weeks.some((w) => w.days.some((d) => d.lift?.sets.some((s) => s.weight !== null)));
 }
 
-/** The units the report opens on: the athlete's own. */
-export function defaultUnits(plan: TrainingPlan): ReportUnits {
-  return { weight: plan.units.weightDefault, run: plan.units.runDefault };
+/**
+ * The units the report opens on: the athlete's own weight unit, and the
+ * distance unit of the viewer's browser region when it is known (`browserRun`),
+ * else the plan's.
+ */
+export function defaultUnits(plan: TrainingPlan, browserRun: RunUnit | null = null): ReportUnits {
+  return { weight: plan.units.weightDefault, run: browserRun ?? plan.units.runDefault };
 }
 
 // ---- Header and summary -------------------------------------------------------------

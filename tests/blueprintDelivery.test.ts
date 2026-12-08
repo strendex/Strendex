@@ -421,7 +421,7 @@ describe("an attempt uses the order's own snapshot and nothing else", () => {
     const report = storedV2(h);
     assert.deepEqual(report.aiText, MODEL_TEXT);
     assert.deepEqual(report.meta, {
-      model: "gpt-6-astra", promptVersion: "bp-v2.1", datasetVersionId: DATASET, scoreVersion: SCORE_VERSION, aiTextSource: "model",
+      model: "gpt-6-astra", promptVersion: AI_TEXT_PROMPT_VERSION, datasetVersionId: DATASET, scoreVersion: SCORE_VERSION, aiTextSource: "model",
     });
     assert.ok(Buffer.byteLength(JSON.stringify(stored.report)) < 131072);
   });

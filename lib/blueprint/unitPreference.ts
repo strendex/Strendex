@@ -1,9 +1,9 @@
 // The athlete's chosen report units (kg / lb and km / mi), remembered in the
-// browser. Storage can be missing, full or blocked (private browsing, embedded
+// browser, and the distance unit the report opens on from the browser's region. Storage can be missing, full or blocked (private browsing, embedded
 // views), so every read and write is guarded and falls back to the plan's own
 // defaults. Nothing here is sent anywhere.
 
-import type { ReportUnits } from "./types";
+import type { ReportUnits, RunUnit } from "./types";
 
 export const UNITS_STORAGE_KEY = "strendex.blueprint.units";
 
@@ -61,4 +61,53 @@ export function browserStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+// ---- The viewer's region: the distance unit the report opens on ---------------
+
+/** Regions that measure road distance in miles. */
+export const MILE_REGIONS: readonly string[] = ["US", "LR", "MM"];
+
+/**
+ * The region of a BCP 47 language tag ("en-US" → "US", "zh-Hant-TW" → "TW",
+ * "es-419" → "419"), or null when the tag names none ("en") or is not a tag.
+ */
+export function regionOf(tag: string | null | undefined): string | null {
+  if (typeof tag !== "string" || tag.trim() === "") return null;
+  const clean = tag.trim().replace(/_/g, "-");
+  try {
+    const region = new Intl.Locale(clean).region;
+    if (region) return region.toUpperCase();
+  } catch {
+    // Not a well-formed tag: read the subtags directly.
+  }
+  // Language, then optional script (4 letters), then region (2 letters or 3 digits).
+  const parts = clean.split("-");
+  for (const part of parts.slice(1)) {
+    if (/^[a-z]{2}$/i.test(part) || /^\d{3}$/.test(part)) return part.toUpperCase();
+    if (!/^[a-z]{4}$/i.test(part)) return null;
+  }
+  return null;
+}
+
+/** "mi" for a US, Liberian or Myanmar browser; otherwise "km". */
+export function runUnitForLanguage(tag: string | null | undefined): RunUnit {
+  const region = regionOf(tag);
+  return region !== null && MILE_REGIONS.includes(region) ? "mi" : "km";
+}
+
+/** The browser's distance unit, or null where there is no browser (the server render). */
+export function browserRunUnit(): RunUnit | null {
+  try {
+    return typeof navigator === "undefined" ? null : runUnitForLanguage(navigator.language);
+  } catch {
+    return null;
+  }
+}
+
+/** Calls `onChange` when the browser's language changes. */
+export function subscribeToLanguage(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("languagechange", onChange);
+  return () => window.removeEventListener("languagechange", onChange);
 }

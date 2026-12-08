@@ -1,0 +1,193 @@
+// Dev-only: runs the REAL model on the v2 text request (bp-v2.2) for ten
+// fictional athletes and prints what it wrote, for a person to review. Not
+// imported by the app. Each call is a paid OpenAI request.
+//
+//   node --import tsx scripts/aiTextEval.ts
+//
+// It reads BLUEPRINT_OPENAI_API_KEY (and OPENAI_REVIEW_MODEL, if set) from
+// .env.local in the current directory, and never prints the key. Athletes are
+// scored against the simulated test dataset in lib/blueprint/devSample.ts, then
+// go through the real diagnosis, plan engine, facts, prompt, request and
+// validator, with the delivery route's rule: at most two calls, the second only
+// when the first gave no usable text and was not refused; then the template.
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
+import { aiTextFacts } from "../lib/blueprint/aiText/facts";
+import { AI_TEXT_PROMPT_VERSION, buildAiTextInput } from "../lib/blueprint/aiText/prompt";
+import { writeTemplateText } from "../lib/blueprint/aiText/template";
+import { validateAiText } from "../lib/blueprint/aiText/validate";
+import { SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, type AthleteSpec } from "../lib/blueprint/devSample";
+import type { BlueprintAiText } from "../lib/blueprint/reportTypes";
+import { buildTrainingPlan } from "../lib/blueprint/trainingPlan";
+import { writeAiText, type PreparedBlueprint } from "../lib/server/blueprint/generateReport";
+
+const INPUT_USD_PER_TOKEN = 10 / 1_000_000;
+const OUTPUT_USD_PER_TOKEN = 50 / 1_000_000;
+const MAX_CALLS = 2;
+
+const EXTRA: Record<string, { title: string; spec: AthleteSpec }> = {
+  g: {
+    title: "Endurance goal, half-marathon target, 50+ km, 5 days",
+    spec: {
+      unit: "kg", bodyweight: 68, bench: 70, squat: 100, deadlift: 130,
+      run: { distance: "half", time: "1:42:00" },
+      answers: {
+        primaryGoal: "endurance", targetEvent: "half", weeklyRunVolume: "50p", daysAvailable: 5,
+        strengthSessions: 2, enduranceSessions: 4, background: "running",
+      },
+    },
+  },
+  h: {
+    title: "Balanced, raise my Hybrid Score, lb, 4 days",
+    spec: {
+      unit: "lb", bodyweight: 180, bench: 185, squat: 245, deadlift: 315,
+      run: { distance: "5k", time: "26:00" },
+      answers: {
+        primaryGoal: "raise_score", daysAvailable: 4, weeklyRunVolume: "10_20",
+        strengthSessions: 3, enduranceSessions: 2, background: "general",
+      },
+    },
+  },
+  i: {
+    title: "Fat loss goal, 3 days, recovery limited",
+    spec: {
+      unit: "kg", bodyweight: 95, bench: 80, squat: 110, deadlift: 140,
+      run: { distance: "5k", time: "30:00" },
+      answers: {
+        primaryGoal: "fat_loss", daysAvailable: 3, weeklyRunVolume: "10_20", strengthSessions: 2, enduranceSessions: 1,
+        sessionDuration: "46_60", sleepHours: "5_6", stress: "high", recovery: "below_avg", mainConstraint: "recovery",
+      },
+    },
+  },
+  j: {
+    title: "Strength goal, deadlift priority, 7 days, very consistent, structured program",
+    spec: {
+      unit: "kg", bodyweight: 90, bench: 120, squat: 170, deadlift: 220,
+      run: { distance: "10k", time: "50:00" },
+      answers: {
+        primaryGoal: "strength", priorityLift: "deadlift", daysAvailable: 7, consistency: "very", programming: "structured",
+        trainingYears: "6_9", strengthSessions: 4, enduranceSessions: 3, weeklyRunVolume: "21_35",
+      },
+    },
+  },
+};
+
+/** KEY=value lines; quotes stripped. Values are never printed. */
+function readEnvFile(path: string): Record<string, string> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+  return out;
+}
+
+function prepare(spec: AthleteSpec): PreparedBlueprint {
+  const { input, computed } = buildAthlete(spec);
+  const plan = buildTrainingPlan(input);
+  const facts = aiTextFacts(plan, input.diagnosis, input.snapshot.answers);
+  const a = input.snapshot.answers;
+  return {
+    plan, facts, prompt: buildAiTextInput(facts), computed,
+    diagnosis: input.diagnosis, scenarios: input.scenarios,
+    recoveryAnswers: { sleepHours: a.sleepHours, sleepQuality: a.sleepQuality, stress: a.stress, recovery: a.recovery },
+    datasetVersionId: input.snapshot.benchmark.datasetVersionId, scoreVersion: input.snapshot.benchmark.scoreVersion,
+  };
+}
+
+/** The raw text of the last OpenAI reply, captured so a refused reply can be read too. */
+let lastReply: string | null = null;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const res = await realFetch(input, init);
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.startsWith("https://api.openai.com/")) {
+    try {
+      const body = (await res.clone().json()) as { output?: { content?: { type?: string; text?: string }[] }[] };
+      lastReply = body.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? null;
+    } catch {
+      lastReply = null;
+    }
+  }
+  return res;
+}) as typeof fetch;
+
+const usd = (n: number) => `$${n.toFixed(4)}`;
+
+async function main() {
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+    console.error("aiTextEval is a dev-only script.");
+    process.exit(1);
+  }
+  const env = readEnvFile(resolve(process.cwd(), ".env.local"));
+  const apiKey = env.BLUEPRINT_OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    console.error("BLUEPRINT_OPENAI_API_KEY is not set in .env.local. Nothing was sent.");
+    process.exit(1);
+  }
+  const settings = aiTextModelSettings(env.OPENAI_REVIEW_MODEL);
+  console.log(`Prompt ${AI_TEXT_PROMPT_VERSION} · model ${settings.model} · effort ${settings.reasoning?.effort ?? "none"} · max_output_tokens ${settings.maxOutputTokens}\n`);
+
+  const athletes = [
+    ...SAMPLE_IDS.map((id) => ({ id, ...SAMPLE_ATHLETES[id] })),
+    ...Object.entries(EXTRA).map(([id, a]) => ({ id, ...a })),
+  ];
+  let totalIn = 0;
+  let totalOut = 0;
+
+  for (const athlete of athletes) {
+    const prepared = prepare(athlete.spec);
+    const f = prepared.facts;
+    console.log(`=== ${athlete.id}: ${athlete.title}`);
+    console.log(`focus: ${f.plan.focus} (chosen because ${f.plan.chosenBecause}) · priority lift: ${f.plan.priorityLift ?? "none"}`);
+    console.log(`scores: ${f.scores.leadingSide} leads (gap ${f.insights.gap}) · strength ${f.scores.strengthPercentile} / endurance ${f.scores.endurancePercentile}`);
+    console.log(`insights: ${JSON.stringify(f.insights)}`);
+    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest · running at start ${f.plan.runningAtStart}, at peak ${f.plan.runningAtPeak} · runs: ${f.plan.runKinds.join(", ") || "none"} · run/walk ${f.plan.runWalk} · limited by: ${f.plan.limitedBy.join(", ") || "nothing"} · injury ${f.athlete.injury}`);
+
+    let text: BlueprintAiText | null = null;
+    let inTokens = 0;
+    let outTokens = 0;
+    for (let call = 1; call <= MAX_CALLS && !text; call += 1) {
+      lastReply = null;
+      const started = Date.now();
+      const r = await writeAiText(prepared, { apiKey, settings, signal: AbortSignal.timeout(settings.timeoutMs) });
+      inTokens += r.usage.inputTokens;
+      outTokens += r.usage.outputTokens;
+      const cost = r.usage.inputTokens * INPUT_USD_PER_TOKEN + r.usage.outputTokens * OUTPUT_USD_PER_TOKEN;
+      const result = r.ok ? "valid" : `${r.code}${r.reason ? `/${r.reason}` : ""}`;
+      console.log(`attempt ${call}: ${result} · ${((Date.now() - started) / 1000).toFixed(1)} s · in ${r.usage.inputTokens} / out ${r.usage.outputTokens} tokens · ${usd(cost)}`);
+      if (r.ok) text = r.aiText;
+      else {
+        if (lastReply) console.log(`  refused reply: ${lastReply}`);
+        if (r.refused) break;
+      }
+    }
+    const source = text ? "model" : "template";
+    const final = text ?? writeTemplateText(f);
+    const check = validateAiText(final, f);
+    console.log(`source: ${source} · validator: ${check.ok ? "pass" : `FAIL ${check.error}`}`);
+    console.log(`summaryLead: ${final.summaryLead}`);
+    console.log(`summary: ${final.summary}`);
+    console.log(`why (${final.why?.split(/\s+/).length} words): ${final.why}`);
+    console.log(`tokens: in ${inTokens} / out ${outTokens} · cost ${usd(inTokens * INPUT_USD_PER_TOKEN + outTokens * OUTPUT_USD_PER_TOKEN)}\n`);
+    totalIn += inTokens;
+    totalOut += outTokens;
+  }
+
+  console.log(`TOTAL: in ${totalIn} / out ${totalOut} tokens · ${usd(totalIn * INPUT_USD_PER_TOKEN + totalOut * OUTPUT_USD_PER_TOKEN)} for ${athletes.length} athletes`);
+}
+
+main().catch((error: unknown) => {
+  // Never the key, never a provider body: a class of failure only.
+  console.error(`aiTextEval failed: ${error instanceof Error ? error.name : "unknown error"}`);
+  process.exit(1);
+});

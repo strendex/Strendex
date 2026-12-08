@@ -36,10 +36,12 @@ import {
 } from "@/lib/blueprint/reportView";
 import type { ReportUnits } from "@/lib/blueprint/types";
 import {
+  browserRunUnit,
   browserStorage,
   parseUnits,
   readSavedUnits,
   saveUnits,
+  subscribeToLanguage,
   subscribeToSavedUnits,
 } from "@/lib/blueprint/unitPreference";
 import { GoalCard, SummaryCard } from "./Summary";
@@ -72,11 +74,13 @@ export default function BlueprintReport({
   const { plan } = result;
   const [week, setWeek] = useState(initialWeek);
   // Units: a choice made on this page, else the one remembered in the browser,
-  // else the athlete's own. The server render has no storage, so it (and
-  // hydration) uses the athlete's own; the remembered choice follows at once.
+  // else the athlete's own weight unit and the browser region's distance unit.
+  // The server render has neither storage nor a browser, so it (and hydration)
+  // uses the plan's own; the browser's follow at once.
   const [chosen, setChosen] = useState<ReportUnits | null>(initialUnits ?? null);
   const saved = useSyncExternalStore(subscribeToSavedUnits, () => readSavedUnits(browserStorage()), () => null);
-  const units = chosen ?? parseUnits(saved) ?? defaultUnits(plan);
+  const browserRun = useSyncExternalStore(subscribeToLanguage, browserRunUnit, () => null);
+  const units = chosen ?? parseUnits(saved) ?? defaultUnits(plan, browserRun);
   const setUnits = (u: ReportUnits) => {
     setChosen(u);
     saveUnits(browserStorage(), u);

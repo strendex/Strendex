@@ -55,12 +55,12 @@ export function reviewModelSettings(override: string | undefined): ReviewModelSe
 
 // ---- Blueprint v2: the three short texts (prompt bp-v2.1) ----------------------
 //
-// The model writes at most about 100 words (summaryLead, summary, why): roughly
-// 200 output tokens of JSON. Low effort, with a reasoning allowance on top, so a
-// valid reply is never cut off. Both are starting values: the stored token
-// counts show what real generations use.
+// The model writes at most about 125 words (summaryLead, summary, why): roughly
+// 250 output tokens of JSON. Medium effort, with a reasoning allowance on top,
+// 3,000 tokens in all. Both are starting values: the stored token counts and
+// scripts/aiTextEval.ts show what real generations use.
 export const AI_TEXT_MAX_TOKENS = 300;
-export const AI_TEXT_REASONING_EFFORT = "low" as const;
+export const AI_TEXT_REASONING_EFFORT = "medium" as const;
 export const AI_TEXT_REASONING_ALLOWANCE = 2_700;
 /** Per call. Two calls fit inside the route's model deadline (delivery.ts). */
 export const AI_TEXT_TIMEOUT_MS = 90_000;
