@@ -21,6 +21,7 @@ Next.js (App Router) + TypeScript, Tailwind, Supabase, Vercel, GitHub.
 - Text primary #F5F7FA; secondary #A0A6B0. Hairline borders rgba(255,255,255,0.09).
 - Accent lime #DFFF00 used sparingly: primary CTA and the score number only. No other accent colors anywhere, including the leaderboard.
 - Exception (approved Dec 2026): the Performance Blueprint v2 report (app/athlete-review/components/blueprint-v2, design in docs/design/blueprint-v2-mockup.html) uses its own report-scoped tokens: lifting blue #6E9BFF, running orange #FF9F4A, lime for the selected week and one section kicker, and the Geist font. They are set on the report's wrapper only. Do not "fix" them back, and do not use them anywhere else.
+- Brand logo exception: the Strendex logo mark is lime #DFFF00 (header logo, favicon, app icons, share image). Approved by Ryan, Dec 7 2026.
 - 8px spacing scale. Mobile-first. Restrained WHOOP / Apple Fitness / Strava feel: lots of negative space.
 
 ## Naming
