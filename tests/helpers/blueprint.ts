@@ -20,7 +20,6 @@ import type {
 import { computeDatasetHash } from "../../lib/server/hashing";
 import { buildSnapshot, type BlueprintSnapshot } from "../../lib/server/payments/questionnaire";
 import { REVIEW_CAP_KEY } from "../../lib/server/reviewCap";
-import { MINIMAL_REPORT } from "../fixtures/blueprint";
 
 export const DATASET = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const REF = Array.from({ length: 60 }, (_, i) => Math.max(0, Math.min(100, 40 + ((i % 21) - 10) * 3)));
@@ -65,13 +64,39 @@ export function frozenSnapshot(
   return built.snapshot;
 }
 
+/**
+ * A valid model reply for the harness athlete (validAnswers: no injury). It
+ * names no number and no side, so it suits any athlete without an injury.
+ */
+export const MODEL_TEXT = {
+  summaryLead: "A hybrid athlete with a solid base.",
+  summary: "This plan gives you a clear week to follow and builds steadily toward a test at the end.",
+  why: "The week follows your goal and the time you have. Each session has a clear job, and the plan keeps the rest of your training steady so you can recover between hard days and finish the block ready to test.",
+};
+
+/** The same, for an athlete who reported an injury: it must point them to a professional. */
+export const MODEL_TEXT_INJURY = {
+  ...MODEL_TEXT,
+  why: "The week follows your goal and the time you have, and it works around your injury or limitation. If anything hurts, stop and see a doctor or physiotherapist before you carry on with the plan.",
+};
+
 export type OpenAIMode =
   | "ok" | "http500" | "network" | "timeout" | "abort" | "incomplete" | "refusal" | "not_json" | "bad_report"
   | "http400" | "http401" | "http404" | "http408" | "http429" | "quota";
 
 /** Supabase counters, the dataset and OpenAI, behind a replaced global fetch. */
 export function fakeBackend(
-  opts: { capStart?: number; capMode?: "count" | "error" | "garbage"; openai?: OpenAIMode; delayMs?: () => number; onOpenAI?: () => void | Promise<void>; datasets?: Record<string, unknown>[] } = {},
+  opts: {
+    capStart?: number;
+    capMode?: "count" | "error" | "garbage";
+    /** One mode for every call, or one per call in order (the last repeats). */
+    openai?: OpenAIMode | OpenAIMode[];
+    /** The reply text in "ok" mode. */
+    modelText?: Record<string, unknown>;
+    delayMs?: () => number;
+    onOpenAI?: () => void | Promise<void>;
+    datasets?: Record<string, unknown>[];
+  } = {},
 ) {
   const counters = new Map<string, number>();
   if (opts.capStart) counters.set(`${REVIEW_CAP_KEY}|day`, opts.capStart);
@@ -114,7 +139,8 @@ export function fakeBackend(
       if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs!()));
       await opts.onOpenAI?.();
       const refuse = (status: number, code = "x") => json({ error: { message: "upstream secret-ish detail", code } }, status);
-      switch (opts.openai ?? "ok") {
+      const modes = Array.isArray(opts.openai) ? opts.openai : [opts.openai ?? "ok"];
+      switch (modes[Math.min(state.openaiCalls - 1, modes.length - 1)]) {
         case "http500": return refuse(500);
         case "http400": return refuse(400);
         case "http401": return refuse(401);
@@ -129,8 +155,9 @@ export function fakeBackend(
           return json({ id: "r", object: "response", status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 8000, output_tokens: 16500 }, output: [] });
         case "refusal": return json({ id: "r", object: "response", status: "completed", usage: { input_tokens: 8000, output_tokens: 20 }, output: [] });
         case "not_json": return completed("not json at all SECRET-MODEL-TEXT");
-        case "bad_report": return completed(JSON.stringify({ ...MINIMAL_REPORT, headline: "" }));
-        default: return completed(JSON.stringify(MINIMAL_REPORT));
+        // Valid JSON the validator refuses: a lead well over eight words.
+        case "bad_report": return completed(JSON.stringify({ ...MODEL_TEXT, summaryLead: "A hybrid athlete with a very solid base for SECRET-MODEL-TEXT growth." }));
+        default: return completed(JSON.stringify(opts.modelText ?? MODEL_TEXT));
       }
     }
     throw new Error(`unexpected network call in test: ${url}`);

@@ -13,13 +13,12 @@ import {
   RECALCULATE_MESSAGE,
   validateBenchmark,
 } from "../lib/athleteReview/benchmarkValidation";
-import { reviewModelSettings } from "../lib/athleteReview/modelSettings";
-import { describeTargets } from "../lib/athleteReview/targets";
+import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
 import { loadSnapshot, saveSnapshot, snapshotHasBenchmark } from "../lib/athleteReview/snapshot";
 import { computeScore } from "../lib/scoring";
 import { SCORE_VERSION, ScoringError, datasetConfidence } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
-import { prepareBlueprint, writeReport } from "../lib/server/blueprint/generateReport";
+import { prepareBlueprint, writeAiText } from "../lib/server/blueprint/generateReport";
 import { buildSnapshot } from "../lib/server/payments/questionnaire";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { fakeBackend, frozenSnapshot, validAnswers } from "./helpers/blueprint";
@@ -206,7 +205,7 @@ describe("a Blueprint is scored against the saved dataset", () => {
     try {
       const prepared = await prepareBlueprint(frozenSnapshot(bench), createSupabaseScoreRepository(client));
       const written = prepared.ok
-        ? await writeReport(prepared.prepared, { apiKey: "stub-openai", settings: reviewModelSettings(undefined) })
+        ? await writeAiText(prepared.prepared, { apiKey: "stub-openai", settings: aiTextModelSettings(undefined) })
         : null;
       return { prepared, written, state: backend.state };
     } finally {
@@ -215,9 +214,9 @@ describe("a Blueprint is scored against the saved dataset", () => {
   }
 
   it("saved dataset A is used although B is active — percentiles match A, not B", async () => {
-    const { written, state } = await call(benchmark());
-    assert.ok(written?.ok, JSON.stringify(written));
-    const body = written.response;
+    const { prepared, written, state } = await call(benchmark());
+    assert.ok(prepared.ok && written?.ok, JSON.stringify(written));
+    const body = prepared.prepared;
 
     const input = { bodyweightKg: 90, benchKg: 110, squatKg: 150, deadliftKg: 190, enduranceSeconds: 6900 };
     const onA = computeScore(input, { strengthScores: ROW_A.strength_reference, enduranceScores: ROW_A.endurance_reference });
@@ -227,8 +226,8 @@ describe("a Blueprint is scored against the saved dataset", () => {
     assert.equal(body.computed.hq, onA.hq);
     assert.equal(body.computed.strengthPercentile, onA.strengthPercentile);
     assert.equal(body.computed.endurancePercentile, onA.endurancePercentile);
-    assert.equal(body.meta.datasetVersionId, DATASET_A);
-    assert.equal(body.meta.scoreVersion, SCORE_VERSION);
+    assert.equal(body.datasetVersionId, DATASET_A);
+    assert.equal(body.scoreVersion, SCORE_VERSION);
 
     const datasetCalls = state.urls.filter((u) => u.includes("scoring_dataset_versions"));
     assert.equal(datasetCalls.length, 1);
@@ -236,24 +235,22 @@ describe("a Blueprint is scored against the saved dataset", () => {
     assert.doesNotMatch(datasetCalls[0], /lifecycle=eq\.active/, "never looks up the active dataset");
     assert.equal(state.openaiCalls, 1, "one mocked OpenAI call");
 
-    // The report's diagnosis is built on the server from the same score and
-    // scenarios, and the model is handed exactly those findings.
+    // The diagnosis is built on the server from the same score and scenarios,
+    // and the model is told exactly those findings: sides, never scores.
     assert.equal(body.diagnosis.hybridScore, onA.hq);
     assert.equal(body.diagnosis.strengthPercentile, onA.strengthPercentile);
     const primary = body.scenarios.find((s) => s.isPrimary);
     assert.equal(body.diagnosis.bestFit?.id ?? null, primary?.projected ? primary.id : null);
     const sent = state.openaiBody as { input: { role: string; content: string }[] };
     const userMessage = sent.input.find((m) => m.role === "user")!.content;
-    const data = JSON.parse(userMessage.replace(/^DATA:\n/, ""));
-    // The model gets the best fit's numbers and its targets in the athlete's
-    // own run and units — not the internal change description.
-    for (const k of ["id", "projectedHybridScore", "projectedGain", "projectedTier", "horizonWeeks"] as const) {
-      assert.deepEqual(data.diagnosis.bestFit[k], body.diagnosis.bestFit![k], k);
-    }
-    assert.deepEqual(data.diagnosis.bestFit.performanceTargets, describeTargets(body.diagnosis.bestFit!.targets));
-    assert.equal("description" in data.diagnosis.bestFit, false);
-    assert.deepEqual(data.diagnosis.nextTier, body.diagnosis.nextTier);
-    assert.doesNotMatch(userMessage, /HalfMarathonEquivalent|canonical|enduranceIndex|strengthIndex/i);
+    const facts = JSON.parse(userMessage.replace(/^FACTS:\n/, ""));
+    assert.deepEqual(facts.scores, {
+      leadingSide: body.diagnosis.leadingSide,
+      trailingSide: body.diagnosis.trailingSide,
+      strengthPercentile: onA.strengthPercentile,
+      endurancePercentile: onA.endurancePercentile,
+    });
+    assert.doesNotMatch(userMessage, /HalfMarathonEquivalent|canonical|enduranceIndex|strengthIndex|hybridScore/i);
   });
 
   for (const [label, bench, code] of [

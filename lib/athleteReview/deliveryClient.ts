@@ -7,8 +7,7 @@
 // Starting an attempt costs money, so nothing here repeats one. If the answer to
 // a start is lost, the next read says what happened.
 
-import { isBlueprintV2Result, type BlueprintResult } from "@/lib/blueprint/reportTypes";
-import type { AthleteReviewResponse } from "./types";
+import { isRenderableResult, type BlueprintResult } from "@/lib/blueprint/reportTypes";
 
 export const REPORT_ENDPOINT = "/api/blueprint/report";
 const READ_TIMEOUT_MS = 15_000;
@@ -43,10 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Enough of a finished report to render it, in either format. The server validated the rest. */
 function asResult(value: unknown): BlueprintResult | null {
-  if (isBlueprintV2Result(value)) return value;
-  return isRecord(value) && isRecord(value.report) && isRecord(value.computed) && isRecord(value.diagnosis) && Array.isArray(value.scenarios)
-    ? (value as AthleteReviewResponse)
-    : null;
+  return isRenderableResult(value) ? value : null;
 }
 
 export function interpretDelivery(payload: unknown): Delivery {

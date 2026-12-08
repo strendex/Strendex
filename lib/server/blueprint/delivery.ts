@@ -14,12 +14,23 @@
 // can still kill it, and nothing resumes it. What makes that recoverable is the
 // database lease, which outlives the function: once it runs out, the order stops
 // being `generating` by itself and the customer may start the next attempt.
-// Nothing here, and nothing in the page, repeats a model call on its own.
+//
+// Model calls: at most two per order, ever, both in its first claim. The second
+// is made only when the first gave no usable text for a reason a second call
+// could fix (a reply the validator refused, a cut-off or empty reply, a timeout,
+// a 5xx). If neither gives usable text, the report is stored with the
+// code-written template text (meta.aiTextSource "template"): a failed model
+// call never costs the customer their Blueprint. A later claim exists only
+// when the first was interrupted or could not save; it uses the template and
+// calls nothing.
 
 import { NextResponse } from "next/server";
 
 import { getClientIp } from "@/lib/clientIp";
-import type { ReviewModelSettings } from "@/lib/athleteReview/modelSettings";
+import type { AiTextModelSettings } from "@/lib/athleteReview/modelSettings";
+import { writeTemplateText } from "@/lib/blueprint/aiText/template";
+import { isRenderableResult, type AiTextSource, type BlueprintAiText, type BlueprintV2Result } from "@/lib/blueprint/reportTypes";
+import type { PlanInput, TrainingPlan } from "@/lib/blueprint/types";
 import { hasOnlyAllowedKeys, isPlainObject } from "@/lib/scoring/core";
 import { logError, logInfo, logWarn } from "@/lib/server/logging";
 import { browserCookieHeader, hashBrowserToken, readBrowserToken } from "@/lib/server/payments/browserSession";
@@ -27,10 +38,10 @@ import type { DeliveryConfig } from "@/lib/server/payments/config";
 import { readStoredSnapshot } from "@/lib/server/payments/questionnaire";
 import { readSameSiteJson } from "@/lib/server/payments/requestGuard";
 import type { RateLimitDecision } from "@/lib/server/rateLimit";
-import { utcDayBucket, type ReviewReservation } from "@/lib/server/reviewCap";
+import type { ReviewReservation } from "@/lib/server/reviewCap";
 import type { ScoreRepository } from "@/lib/server/scoreRepository";
 
-import { prepareBlueprint, writeReport, type ModelOutcome } from "./generateReport";
+import { assembleV2Result, prepareBlueprint, writeAiText, type AiTextOutcome, type ModelUsage } from "./generateReport";
 import type { ClaimResult, Owner, ReportRepository, ReportStatus } from "./reportRepository";
 
 const ROUTE = "/api/blueprint/report";
@@ -41,9 +52,10 @@ export const REPORT_SCHEMA_VERSION = 1;
 
 // Time budget, from the start of the request. Vercel ends the function at 300 s
 // (the route's maxDuration, and the maximum on the Hobby plan), after() included.
-//   ≤ 15 s   claim, snapshot, dataset, score, daily cap. Later than this, the
-//            attempt is given up before anything is sent.
-//   ≤ 255 s  the model call, which has its own 240 s timeout.
+//   ≤ 15 s   claim, snapshot, dataset, score, plan, daily cap. Later than this,
+//            nothing is sent and the template text is used.
+//   ≤ 255 s  the model calls, each with its own 90 s timeout. A second call
+//            starts only with at least 40 s left.
 //   ≤ 285 s  saving, with retries, then recording a failure.
 // The lease is longer than the function can live, so an attempt that is still
 // running can never be claimed a second time.
@@ -53,6 +65,14 @@ export const LATEST_MODEL_START_MS = 15_000;
 export const MODEL_DEADLINE_MS = 255_000;
 export const SAVE_TIMEOUT_MS = 5_000;
 export const SAVE_BACKOFF_MS: readonly number[] = [0, 500, 1_000, 2_000];
+/** Model calls per order, ever: both in its first claim. */
+export const MAX_MODEL_CALLS = 2;
+export const MIN_SECOND_CALL_MS = 40_000;
+/**
+ * The table refuses a report over 128 KB in its jsonb text form, which is a
+ * little longer than compact JSON. The largest sample is about 69 KB.
+ */
+export const MAX_REPORT_BYTES = 110_000;
 
 const AFTER_SERVER_PROBLEM_SECONDS = 600;
 
@@ -66,7 +86,9 @@ export type GenerationDeps = {
   datasets: Pick<ScoreRepository, "loadDatasetVersion">;
   reserveAttempt: () => Promise<ReviewReservation>;
   openaiApiKey: string;
-  settings: ReviewModelSettings;
+  settings: AiTextModelSettings;
+  /** The plan engine; replaced only in tests. */
+  buildPlan?: (input: PlanInput) => TrainingPlan;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -120,7 +142,8 @@ export async function handleReportGet(req: Request, deps: ReportReadDeps) {
   if (status.state === "not_found") return notFound();
 
   if (status.state === "complete") {
-    if (status.schemaVersion !== REPORT_SCHEMA_VERSION || !isPlainObject(status.report)) {
+    // Either format renders: a v2 report, or an original (ar-v11) one.
+    if (status.schemaVersion !== REPORT_SCHEMA_VERSION || !isRenderableResult(status.report)) {
       logError("stored report unreadable", { route: ROUTE, event: "schema_mismatch" });
       return renewCookie(reply("review", 200, { orderId: status.orderId }), me.token, deps.config);
     }
@@ -189,24 +212,42 @@ export async function handleReportPost(req: Request, deps: ReportStartDeps) {
 }
 
 type Claimed = Extract<ClaimResult, { outcome: "claimed" }>;
-type Failure = Extract<ModelOutcome, { ok: false }>;
 
-const NO_USAGE = { inputTokens: 0, outputTokens: 0 };
+type Failure = {
+  ok: false;
+  /** A fixed code: never provider text. */
+  code: string;
+  /** False when nothing can have been billed, so the attempt is given back. */
+  counted: boolean;
+  retryAfterSeconds: number;
+  usage: ModelUsage;
+};
+
+type Generated = {
+  ok: true;
+  report: BlueprintV2Result;
+  usage: ModelUsage;
+  source: AiTextSource;
+  /** Why the template was used: fixed codes only. */
+  fallbackCodes: string[];
+};
+
+const NO_USAGE: ModelUsage = { inputTokens: 0, outputTokens: 0 };
 
 /** Nothing was sent to the model, so the attempt is given back. */
 function notSent(code: string, retryAfterSeconds: number): Failure {
   return { ok: false, code, counted: false, retryAfterSeconds, usage: NO_USAGE };
 }
 
-function secondsUntilUtcMidnight(nowMs: number) {
-  return Math.ceil(((utcDayBucket(nowMs) + 1) * 86_400_000 - nowMs) / 1000);
+function addUsage(a: ModelUsage, b: ModelUsage): ModelUsage {
+  return { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens };
 }
 
-/** One claimed attempt, start to finish. Never throws. At most one model call. */
+/** One claimed attempt, start to finish. Never throws. At most two model calls, and only on the first claim. */
 export async function runGeneration(claim: Claimed, deps: GenerationDeps, startedAt: number): Promise<void> {
   const now = deps.now ?? Date.now;
   let sent = false;
-  let outcome: ModelOutcome;
+  let outcome: Generated | Failure;
 
   try {
     outcome = await attempt(claim, deps, startedAt, () => {
@@ -219,11 +260,16 @@ export async function runGeneration(claim: Claimed, deps: GenerationDeps, starte
   }
 
   if (outcome.ok) {
+    if (outcome.source === "template") {
+      logWarn("blueprint text from template", {
+        route: ROUTE, event: "ai_text_template", reason: outcome.fallbackCodes.join(","),
+      });
+    }
     const saved = await saveReport(claim, outcome, deps);
     if (saved) {
       logInfo("blueprint generated", {
-        route: ROUTE, event: "report_stored", durationMs: now() - startedAt,
-        scoreVersion: outcome.response.meta.scoreVersion, datasetVersionId: outcome.response.meta.datasetVersionId,
+        route: ROUTE, event: "report_stored", source: outcome.source, durationMs: now() - startedAt,
+        scoreVersion: outcome.report.meta.scoreVersion, datasetVersionId: outcome.report.meta.datasetVersionId,
       });
       return;
     }
@@ -232,7 +278,7 @@ export async function runGeneration(claim: Claimed, deps: GenerationDeps, starte
   }
 
   logError("blueprint attempt failed", {
-    route: ROUTE, event: "attempt_failed", code: outcome.code, reason: outcome.reason, durationMs: now() - startedAt,
+    route: ROUTE, event: "attempt_failed", code: outcome.code, durationMs: now() - startedAt,
   });
   await recordFailure(claim, outcome, deps.reports);
 }
@@ -257,50 +303,105 @@ async function attempt(
   deps: GenerationDeps,
   startedAt: number,
   markSent: () => void,
-): Promise<ModelOutcome> {
+): Promise<Generated | Failure> {
   const now = deps.now ?? Date.now;
 
+  // Before any model call: a failure here costs nothing and gives the attempt back.
   const snapshot = readStoredSnapshot(claim.snapshotVersion, claim.snapshot);
   if (!snapshot) return notSent("snapshot_unreadable", AFTER_SERVER_PROBLEM_SECONDS);
 
-  const prepared = await prepareBlueprint(snapshot, deps.datasets);
+  const prepared = await prepareBlueprint(snapshot, deps.datasets, deps.buildPlan);
   if (!prepared.ok) return notSent(prepared.code, AFTER_SERVER_PROBLEM_SECONDS);
 
-  // One slot of the shared daily cap, after every check and immediately before
-  // the paid call. No reservation, no call.
-  const reservation = await deps.reserveAttempt();
-  if (!reservation.ok) {
-    return reservation.reason === "cap_reached"
-      ? notSent("daily_cap_reached", secondsUntilUtcMidnight(now()))
-      : notSent("daily_cap_counter_failed", AFTER_SERVER_PROBLEM_SECONDS);
+  let usage = NO_USAGE;
+  let aiText: BlueprintAiText | null = null;
+  let model = "none";
+  const fallbackCodes: string[] = [];
+
+  if (claim.attempt > 1) {
+    // The first claim was interrupted or could not save. Template only, so an
+    // order never makes more than MAX_MODEL_CALLS model calls.
+    fallbackCodes.push("later_claim");
   }
 
-  const elapsed = now() - startedAt;
-  if (elapsed > LATEST_MODEL_START_MS) return notSent("late_start", 60);
+  for (let call = 0; claim.attempt === 1 && call < MAX_MODEL_CALLS && aiText === null; call += 1) {
+    const elapsed = now() - startedAt;
+    if (call === 0 && elapsed > LATEST_MODEL_START_MS) {
+      fallbackCodes.push("late_start");
+      break;
+    }
+    const remaining = MODEL_DEADLINE_MS - elapsed;
+    if (call > 0 && remaining < MIN_SECOND_CALL_MS) {
+      fallbackCodes.push("no_time_for_second_call");
+      break;
+    }
 
-  markSent();
-  return writeReport(prepared.prepared, {
-    apiKey: deps.openaiApiKey,
-    settings: deps.settings,
-    signal: AbortSignal.timeout(MODEL_DEADLINE_MS - elapsed),
+    // One slot of the shared daily cap per call, after every check and
+    // immediately before the paid call. No reservation, no call.
+    const reservation = await deps.reserveAttempt();
+    if (!reservation.ok) {
+      const code = reservation.reason === "cap_reached" ? "daily_cap_reached" : "daily_cap_counter_failed";
+      fallbackCodes.push(code);
+      if (code === "daily_cap_counter_failed") {
+        logError("blueprint text unavailable", { route: ROUTE, event: "ai_text_unavailable", code: `ai_text_unavailable_${code}` });
+      }
+      break;
+    }
+
+    markSent();
+    model = deps.settings.model;
+    let result: AiTextOutcome;
+    try {
+      result = await writeAiText(prepared.prepared, {
+        apiKey: deps.openaiApiKey,
+        settings: deps.settings,
+        signal: AbortSignal.timeout(Math.min(deps.settings.timeoutMs, remaining)),
+      });
+    } catch {
+      // A fault in our code, which another call would repeat.
+      result = { ok: false, code: "internal_after_send", refused: true, usage: NO_USAGE };
+    }
+    usage = addUsage(usage, result.usage);
+
+    if (result.ok) {
+      aiText = result.aiText;
+    } else {
+      fallbackCodes.push(result.reason ? `${result.code}/${result.reason}` : result.code);
+      if (result.refused) {
+        // A dead key, an empty balance or a malformed request must be obvious,
+        // and is not the same thing as the validator refusing a reply.
+        if (result.code.startsWith("openai_")) {
+          logError("blueprint text unavailable", {
+            route: ROUTE, event: "ai_text_unavailable", code: `ai_text_unavailable_${result.code}`,
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  const source: AiTextSource = aiText ? "model" : "template";
+  const report = assembleV2Result(prepared.prepared, aiText ?? writeTemplateText(prepared.prepared.facts), {
+    model,
+    aiTextSource: source,
   });
+  if (Buffer.byteLength(JSON.stringify(report)) > MAX_REPORT_BYTES) {
+    return { ok: false, code: "report_too_large", counted: model !== "none", retryAfterSeconds: AFTER_SERVER_PROBLEM_SECONDS, usage };
+  }
+  return { ok: true, report, usage, source, fallbackCodes };
 }
 
 /** A brief database error must not waste a report that has been paid for. */
-async function saveReport(
-  claim: Claimed,
-  outcome: Extract<ModelOutcome, { ok: true }>,
-  deps: GenerationDeps,
-): Promise<boolean> {
+async function saveReport(claim: Claimed, outcome: Generated, deps: GenerationDeps): Promise<boolean> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const { meta } = outcome.response;
+  const { meta } = outcome.report;
 
   for (const wait of SAVE_BACKOFF_MS) {
     if (wait > 0) await sleep(wait);
     try {
       const result = await withTimeout(
         deps.reports.complete({
-          orderId: claim.orderId, claimToken: claim.claimToken, report: outcome.response,
+          orderId: claim.orderId, claimToken: claim.claimToken, report: outcome.report,
           schemaVersion: REPORT_SCHEMA_VERSION, model: meta.model, promptVersion: meta.promptVersion,
           datasetVersionId: meta.datasetVersionId, scoreVersion: meta.scoreVersion, ...outcome.usage,
         }),

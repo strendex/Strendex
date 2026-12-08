@@ -2,7 +2,8 @@
 // shape check — safe to import from client and server.
 //
 // A v2 report carries the engine's TrainingPlan (every number), a small
-// `aiText` object (Phase C fills it; each field may be null and is then hidden),
+// `aiText` object (three short texts from the model, or the code-written
+// template when the model gave none; a null field is hidden),
 // and the server-owned score facts the old format also carried. The old
 // (ar-v11) AthleteReviewResponse has no `format` field and still renders with
 // ReportView.
@@ -34,6 +35,15 @@ export type BlueprintAiText = {
  */
 export type RecoveryAnswers = Pick<AssessmentAnswers, "sleepHours" | "sleepQuality" | "stress" | "recovery">;
 
+/**
+ * Where the three texts came from: the model, or the code-written template
+ * used when the model gave no usable text. Either way every number is the
+ * engine's.
+ */
+export type AiTextSource = "model" | "template";
+
+export type BlueprintV2Meta = AthleteReviewResponse["meta"] & { aiTextSource: AiTextSource };
+
 export type BlueprintV2Result = {
   format: typeof BLUEPRINT_V2_FORMAT;
   plan: TrainingPlan;
@@ -42,13 +52,14 @@ export type BlueprintV2Result = {
   diagnosis: AthleteReviewDiagnosis;
   scenarios: Scenario[];
   recoveryAnswers: RecoveryAnswers;
-  meta: AthleteReviewResponse["meta"];
+  meta: BlueprintV2Meta;
 };
 
 /** Either report format the delivery page can render. */
 export type BlueprintResult = AthleteReviewResponse | BlueprintV2Result;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
 
 /** Enough of a v2 report to render it. The server validated the rest. */
 export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result {
@@ -61,9 +72,28 @@ export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result 
     isRecord(value.plan.units) &&
     (value.plan.units.weightDefault === "kg" || value.plan.units.weightDefault === "lb") &&
     isRecord(value.aiText) &&
+    isTextOrNull(value.aiText.summaryLead) &&
+    isTextOrNull(value.aiText.summary) &&
+    isTextOrNull(value.aiText.why) &&
     isRecord(value.computed) &&
     isRecord(value.diagnosis) &&
     Array.isArray(value.scenarios) &&
     isRecord(value.recoveryAnswers)
+  );
+}
+
+/**
+ * A stored report in either format, enough to render it: a v2 report, or an
+ * original (ar-v11) report, which has no `format` field.
+ */
+export function isRenderableResult(value: unknown): value is BlueprintResult {
+  if (isBlueprintV2Result(value)) return true;
+  return (
+    isRecord(value) &&
+    value.format === undefined &&
+    isRecord(value.report) &&
+    isRecord(value.computed) &&
+    isRecord(value.diagnosis) &&
+    Array.isArray(value.scenarios)
   );
 }

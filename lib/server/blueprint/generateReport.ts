@@ -1,9 +1,12 @@
-// Building one Performance Blueprint: canonical score and deterministic
-// scenarios from lib/scoring, interpretation from OpenAI (strict JSON schema).
+// Building one Performance Blueprint v2: canonical score and deterministic
+// scenarios from lib/scoring, the eight-week plan from the plan engine
+// (lib/blueprint), and three short texts from OpenAI (strict JSON schema),
+// checked by lib/blueprint/aiText/validate.ts. Every number in the report is
+// the engine's; the model only explains.
 //
-// This is the Group 2 pipeline, moved out of the retired POST /api/athlete-review.
-// The prompt, schema, validation and model settings are unchanged. It holds no
-// payment logic: lib/server/blueprint/delivery.ts decides whether it may run.
+// It holds no payment logic and no retry policy: lib/server/blueprint/delivery.ts
+// decides whether, and how often, writeAiText runs, and when the code-written
+// template text is used instead.
 //
 // Every number comes from the frozen scoring_dataset_versions row the saved
 // result was scored against, never from a live query and never from whichever
@@ -14,13 +17,21 @@ import OpenAI from "openai";
 import { computeScore, type ScoringDataset } from "@/lib/scoring";
 import { SCORE_VERSION, ScoringError, assertDatasetUsable } from "@/lib/scoring/core";
 import { diagnose } from "@/lib/athleteReview/diagnosis";
-import type { ReviewModelSettings } from "@/lib/athleteReview/modelSettings";
-import { planLimits, type PlanLimits } from "@/lib/athleteReview/planLimits";
-import { buildAthleteReviewInput } from "@/lib/athleteReview/prompt";
-import { retestPlanFor } from "@/lib/athleteReview/coachingContext";
-import { REPORT_JSON_SCHEMA, REPORT_PROMPT_VERSION, validateReport } from "@/lib/athleteReview/reportSchema";
+import type { AiTextModelSettings } from "@/lib/athleteReview/modelSettings";
 import { computeScenarios } from "@/lib/athleteReview/scenarios";
-import type { AthleteReviewResponse } from "@/lib/athleteReview/types";
+import type { AthleteReviewComputed, AthleteReviewDiagnosis, Scenario } from "@/lib/athleteReview/types";
+import { aiTextFacts, type AiTextFacts } from "@/lib/blueprint/aiText/facts";
+import { AI_TEXT_JSON_SCHEMA, AI_TEXT_PROMPT_VERSION, buildAiTextInput } from "@/lib/blueprint/aiText/prompt";
+import { validateAiText } from "@/lib/blueprint/aiText/validate";
+import {
+  BLUEPRINT_V2_FORMAT,
+  type AiTextSource,
+  type BlueprintAiText,
+  type BlueprintV2Result,
+  type RecoveryAnswers,
+} from "@/lib/blueprint/reportTypes";
+import { buildTrainingPlan } from "@/lib/blueprint/trainingPlan";
+import type { PlanInput, TrainingPlan } from "@/lib/blueprint/types";
 import type { BlueprintSnapshot } from "@/lib/server/payments/questionnaire";
 import type { ScoreRepository } from "@/lib/server/scoreRepository";
 
@@ -36,10 +47,14 @@ export const SOLD_SCORE_VERSIONS: readonly string[] = ["2.0.0"];
 type DatasetLoader = Pick<ScoreRepository, "loadDatasetVersion">;
 
 export type PreparedBlueprint = {
+  plan: TrainingPlan;
+  /** What the model is told, and what the template is written from. */
+  facts: AiTextFacts;
   prompt: { system: string; user: string };
-  limits: PlanLimits;
-  retest: ReturnType<typeof retestPlanFor>;
-  facts: Pick<AthleteReviewResponse, "scenarios" | "computed" | "diagnosis">;
+  computed: AthleteReviewComputed;
+  diagnosis: AthleteReviewDiagnosis;
+  scenarios: Scenario[];
+  recoveryAnswers: RecoveryAnswers;
   datasetVersionId: string;
   scoreVersion: string;
 };
@@ -50,7 +65,9 @@ export type PrepareFailure =
   /** The dataset is not there, or is a draft. */
   | "dataset_missing"
   /** The dataset is there but must not be scored against. */
-  | "dataset_unusable";
+  | "dataset_unusable"
+  /** The plan engine could not build a plan: a fault in our code. */
+  | "plan_failed";
 
 /**
  * Everything before the model: no AI, no cost, the same answer every time.
@@ -60,6 +77,7 @@ export type PrepareFailure =
 export async function prepareBlueprint(
   snapshot: BlueprintSnapshot,
   datasets: DatasetLoader,
+  buildPlan: (input: PlanInput) => TrainingPlan = buildTrainingPlan,
 ): Promise<{ ok: true; prepared: PreparedBlueprint } | { ok: false; code: PrepareFailure }> {
   const { benchmark, answers } = snapshot;
 
@@ -109,34 +127,41 @@ export async function prepareBlueprint(
     run: benchmark.run,
   });
 
-  const limits = planLimits(answers);
+  const computedFacts: AthleteReviewComputed = {
+    hq: computed.hq,
+    tier: computed.tier,
+    archetype: computed.archetype,
+    strengthIndex: computed.strengthIndex,
+    enduranceIndex: computed.enduranceIndex,
+    strengthPercentile: computed.strengthPercentile,
+    endurancePercentile: computed.endurancePercentile,
+  };
+
+  // The plan engine is pure and cannot fail on a valid snapshot; if it does,
+  // that is our fault, and nothing is sent anywhere.
+  let plan: TrainingPlan;
+  try {
+    plan = buildPlan({ snapshot, diagnosis, scenarios });
+  } catch {
+    return { ok: false, code: "plan_failed" };
+  }
+  const facts = aiTextFacts(plan, diagnosis, answers);
+
   return {
     ok: true,
     prepared: {
-      prompt: buildAthleteReviewInput({
-        computed,
-        benchmark: input,
-        scenarios,
-        diagnosis,
-        answers,
-        unitSystem: benchmark.unitSystem,
-        run: benchmark.run,
-      }),
-      limits,
-      // What the retest measures is Strendex's, from the athlete's own benchmark.
-      retest: retestPlanFor(answers, limits, diagnosis.benchmark),
-      facts: {
-        scenarios,
-        computed: {
-          hq: computed.hq,
-          tier: computed.tier,
-          archetype: computed.archetype,
-          strengthIndex: computed.strengthIndex,
-          enduranceIndex: computed.enduranceIndex,
-          strengthPercentile: computed.strengthPercentile,
-          endurancePercentile: computed.endurancePercentile,
-        },
-        diagnosis,
+      plan,
+      facts,
+      prompt: buildAiTextInput(facts),
+      computed: computedFacts,
+      diagnosis,
+      scenarios,
+      // Only what the report reads: never the free-text answers.
+      recoveryAnswers: {
+        sleepHours: answers.sleepHours,
+        sleepQuality: answers.sleepQuality,
+        stress: answers.stress,
+        recovery: answers.recovery,
       },
       datasetVersionId,
       scoreVersion: benchmark.scoreVersion,
@@ -146,45 +171,45 @@ export async function prepareBlueprint(
 
 /**
  * Whether checkout may sell this questionnaire. False when recalculating the
- * score would help. A broken dataset is our problem, not the customer's, so like
- * a database failure it throws.
+ * score would help. A broken dataset or a plan the engine cannot build is our
+ * problem, not the customer's, so like a database failure it throws.
  */
 export async function canSellBlueprint(snapshot: BlueprintSnapshot, datasets: DatasetLoader): Promise<boolean> {
   const result = await prepareBlueprint(snapshot, datasets);
   if (!result.ok && result.code === "dataset_unusable") throw new Error("dataset unusable");
+  if (!result.ok && result.code === "plan_failed") throw new Error("plan failed");
   return result.ok;
 }
 
 export type ModelUsage = { inputTokens: number; outputTokens: number };
 
-export type ModelOutcome =
-  | { ok: true; response: AthleteReviewResponse; usage: ModelUsage }
+export type AiTextOutcome =
+  | { ok: true; aiText: BlueprintAiText; usage: ModelUsage }
   | {
       ok: false;
       /** A fixed code: never provider text. */
       code: string;
-      /** For report_invalid: which fixed validation rule refused it. */
+      /** For text_invalid: which fixed validation rule refused it. */
       reason?: string;
-      /** False only when the provider refused the request, so nothing was billed. */
-      counted: boolean;
-      /** How long before another attempt is worth making. */
-      retryAfterSeconds: number;
+      /**
+       * The provider refused the request (a 4xx other than 408): asking again
+       * would fail the same way, and nothing was billed.
+       */
+      refused: boolean;
       usage: ModelUsage;
     };
 
 const NO_USAGE: ModelUsage = { inputTokens: 0, outputTokens: 0 };
-const AFTER_OUTAGE_SECONDS = 120;
-const AFTER_REFUSAL_SECONDS = 600;
 
 /**
  * Exactly one OpenAI request. SDK retries are off and nothing here retries: a
- * timeout or error may still have been billed, and a retry would be a second
- * paid call. `signal` is the caller's hard deadline.
+ * timeout or error may still have been billed. `signal` is the caller's hard
+ * deadline.
  */
-export async function writeReport(
+export async function writeAiText(
   prepared: PreparedBlueprint,
-  options: { apiKey: string; settings: ReviewModelSettings; signal?: AbortSignal },
-): Promise<ModelOutcome> {
+  options: { apiKey: string; settings: AiTextModelSettings; signal?: AbortSignal },
+): Promise<AiTextOutcome> {
   const { settings } = options;
   const openai = new OpenAI({ apiKey: options.apiKey, maxRetries: 0, timeout: settings.timeoutMs });
 
@@ -200,9 +225,9 @@ export async function writeReport(
         text: {
           format: {
             type: "json_schema",
-            name: "athlete_review_report",
+            name: "blueprint_ai_text",
             strict: true,
-            schema: REPORT_JSON_SCHEMA as unknown as Record<string, unknown>,
+            schema: AI_TEXT_JSON_SCHEMA as unknown as Record<string, unknown>,
           },
         },
         ...(settings.reasoning ? { reasoning: settings.reasoning } : {}),
@@ -220,9 +245,7 @@ export async function writeReport(
     outputTokens: tokenCount(resp.usage?.output_tokens),
   };
   // A reply arrived, so it was paid for, whatever is wrong with it.
-  const unusable = (code: string, reason?: string): ModelOutcome => ({
-    ok: false, code, reason, counted: true, retryAfterSeconds: 0, usage,
-  });
+  const unusable = (code: string, reason?: string): AiTextOutcome => ({ ok: false, code, reason, refused: false, usage });
 
   if (resp.status === "incomplete") return unusable("incomplete");
   const text = typeof resp.output_text === "string" ? resp.output_text : "";
@@ -235,27 +258,32 @@ export async function writeReport(
     return unusable("invalid_json");
   }
 
-  const result = validateReport(parsed, {
-    limits: prepared.limits,
-    focus: prepared.facts.diagnosis.bestFit?.id ?? null,
-    retest: prepared.retest,
-  });
-  // `error` is a fixed validation code (REPORT_ERROR_CODES), never the model's
-  // text or anything the athlete entered.
-  if (!result.ok) return unusable("report_invalid", result.error);
+  // `error` is a fixed code (AI_TEXT_ERROR_CODES), never the model's text.
+  const result = validateAiText(parsed, prepared.facts);
+  if (!result.ok) return unusable("text_invalid", result.error);
+  return { ok: true, aiText: result.text, usage };
+}
 
+/** The stored v2 report: the engine's plan and facts, and the three texts. */
+export function assembleV2Result(
+  prepared: PreparedBlueprint,
+  aiText: BlueprintAiText,
+  provenance: { model: string; aiTextSource: AiTextSource },
+): BlueprintV2Result {
   return {
-    ok: true,
-    usage,
-    response: {
-      report: result.report,
-      ...prepared.facts,
-      meta: {
-        model: settings.model,
-        promptVersion: REPORT_PROMPT_VERSION,
-        datasetVersionId: prepared.datasetVersionId,
-        scoreVersion: prepared.scoreVersion,
-      },
+    format: BLUEPRINT_V2_FORMAT,
+    plan: prepared.plan,
+    aiText,
+    computed: prepared.computed,
+    diagnosis: prepared.diagnosis,
+    scenarios: prepared.scenarios,
+    recoveryAnswers: prepared.recoveryAnswers,
+    meta: {
+      model: provenance.model,
+      promptVersion: AI_TEXT_PROMPT_VERSION,
+      datasetVersionId: prepared.datasetVersionId,
+      scoreVersion: prepared.scoreVersion,
+      aiTextSource: provenance.aiTextSource,
     },
   };
 }
@@ -265,27 +293,20 @@ function tokenCount(value: unknown): number {
 }
 
 /** Provider error details are never kept: a status or a class of failure only. */
-function failedRequest(error: unknown): ModelOutcome {
+function failedRequest(error: unknown): AiTextOutcome {
   const status = error instanceof OpenAI.APIError && typeof error.status === "number" ? error.status : null;
 
   // A 4xx answer means the request was refused before any model ran. 408 is the
   // exception: it can arrive after work began.
   if (status !== null && status >= 400 && status < 500 && status !== 408) {
-    const overloaded = status === 429 && (error as { code?: unknown }).code !== "insufficient_quota";
-    return {
-      ok: false,
-      code: `openai_${status}`,
-      counted: false,
-      retryAfterSeconds: overloaded ? AFTER_OUTAGE_SECONDS : AFTER_REFUSAL_SECONDS,
-      usage: NO_USAGE,
-    };
+    const quota = status === 429 && (error as { code?: unknown }).code === "insufficient_quota";
+    return { ok: false, code: quota ? "openai_429_quota" : `openai_${status}`, refused: true, usage: NO_USAGE };
   }
   const timedOut = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
   return {
     ok: false,
     code: status !== null ? `openai_${status}` : timedOut ? "openai_timeout" : "openai_unreachable",
-    counted: true,
-    retryAfterSeconds: AFTER_OUTAGE_SECONDS,
+    refused: false,
     usage: NO_USAGE,
   };
 }

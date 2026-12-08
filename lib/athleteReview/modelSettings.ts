@@ -1,4 +1,5 @@
-// OpenAI request settings for the Performance Blueprint (POST /api/athlete-review).
+// OpenAI request settings for the Performance Blueprint: the original (ar-v11)
+// report, and the v2 report's three short texts (aiTextModelSettings).
 // Pure module, so the settings can be unit tested without importing the route.
 
 /** The Blueprint's model. OPENAI_REVIEW_MODEL overrides it (for example, to roll back). */
@@ -49,5 +50,36 @@ export function reviewModelSettings(override: string | undefined): ReviewModelSe
     reasoning: reasoning ? { effort: REASONING_EFFORT } : null,
     maxOutputTokens: reasoning ? REPORT_MAX_TOKENS + REASONING_TOKEN_ALLOWANCE : REPORT_MAX_TOKENS,
     timeoutMs: reasoning ? REASONING_TIMEOUT_MS : STANDARD_TIMEOUT_MS,
+  };
+}
+
+// ---- Blueprint v2: the three short texts (prompt bp-v2.1) ----------------------
+//
+// The model writes at most about 100 words (summaryLead, summary, why): roughly
+// 200 output tokens of JSON. Low effort, with a reasoning allowance on top, so a
+// valid reply is never cut off. Both are starting values: the stored token
+// counts show what real generations use.
+export const AI_TEXT_MAX_TOKENS = 300;
+export const AI_TEXT_REASONING_EFFORT = "low" as const;
+export const AI_TEXT_REASONING_ALLOWANCE = 2_700;
+/** Per call. Two calls fit inside the route's model deadline (delivery.ts). */
+export const AI_TEXT_TIMEOUT_MS = 90_000;
+
+export type AiTextModelSettings = {
+  model: string;
+  reasoning: { effort: typeof AI_TEXT_REASONING_EFFORT } | null;
+  maxOutputTokens: number;
+  timeoutMs: number;
+};
+
+/** The settings for one v2 text request. OPENAI_REVIEW_MODEL overrides the model, as for the original report. */
+export function aiTextModelSettings(override: string | undefined): AiTextModelSettings {
+  const model = override?.trim() || DEFAULT_REVIEW_MODEL;
+  const reasoning = isReasoningModel(model);
+  return {
+    model,
+    reasoning: reasoning ? { effort: AI_TEXT_REASONING_EFFORT } : null,
+    maxOutputTokens: reasoning ? AI_TEXT_MAX_TOKENS + AI_TEXT_REASONING_ALLOWANCE : AI_TEXT_MAX_TOKENS,
+    timeoutMs: AI_TEXT_TIMEOUT_MS,
   };
 }

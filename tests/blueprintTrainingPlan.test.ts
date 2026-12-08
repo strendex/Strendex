@@ -502,9 +502,10 @@ describe("determinism", () => {
 
   it("uses no clock and no randomness", () => {
     const dir = new URL("../lib/blueprint/", import.meta.url);
-    for (const file of readdirSync(dir)) {
-      const src = readFileSync(new URL(file, dir), "utf8");
-      assert.doesNotMatch(src, /\bDate\b|Math\.random|performance\.now|crypto/, file);
+    for (const file of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+      if (!file.isFile()) continue;
+      const src = readFileSync(`${file.parentPath}/${file.name}`, "utf8");
+      assert.doesNotMatch(src, /\bDate\b|Math\.random|performance\.now|crypto/, file.name);
     }
   });
 });

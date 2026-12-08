@@ -5,7 +5,7 @@
 
 import { after, NextResponse } from "next/server";
 
-import { reviewModelSettings } from "@/lib/athleteReview/modelSettings";
+import { aiTextModelSettings } from "@/lib/athleteReview/modelSettings";
 import { handleReportGet, handleReportPost } from "@/lib/server/blueprint/delivery";
 import { createSupabaseReportRepository } from "@/lib/server/blueprint/reportRepository";
 import { logError, logInfo } from "@/lib/server/logging";
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
             datasets: createSupabaseScoreRepository(supabase),
             reserveAttempt: () => reserveReviewAttempt(supabase, generation.value.dailyCap),
             openaiApiKey: generation.value.openaiApiKey,
-            settings: reviewModelSettings(process.env.OPENAI_REVIEW_MODEL),
+            settings: aiTextModelSettings(process.env.OPENAI_REVIEW_MODEL),
           }
         : null,
       enforceRateLimit: (ip) =>

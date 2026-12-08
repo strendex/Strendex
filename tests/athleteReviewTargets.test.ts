@@ -446,9 +446,9 @@ describe("AI reports may not use internal scoring terms", () => {
     }
   });
 
-  it("a rejected report takes the existing unusable-result path", () => {
+  it("a rejected text takes the existing unusable-result path", () => {
     const source = read("../lib/server/blueprint/generateReport.ts");
-    assert.match(source, /if \(!result\.ok\) return unusable\("report_invalid", result\.error\);/);
+    assert.match(source, /if \(!result\.ok\) return unusable\("text_invalid", result\.error\);/);
   });
 });
 

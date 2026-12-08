@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as retiredReview from "../app/api/athlete-review/route";
 import * as reportRoute from "../app/api/blueprint/report/route";
 import ReportView from "../app/athlete-review/components/ReportView";
+import BlueprintReport from "../app/athlete-review/components/blueprint-v2/BlueprintReport";
 import {
   REPORT_ENDPOINT,
   deliveryNotice,
@@ -21,13 +22,16 @@ import {
   type Delivery,
   type DeliveryState,
 } from "../lib/athleteReview/deliveryClient";
-import { reviewModelSettings } from "../lib/athleteReview/modelSettings";
-import type { AthleteReviewResponse } from "../lib/athleteReview/types";
+import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
+import { AI_TEXT_PROMPT_VERSION } from "../lib/blueprint/aiText/prompt";
+import { isBlueprintV2Result, type BlueprintV2Result } from "../lib/blueprint/reportTypes";
 import { SCORE_VERSION } from "../lib/scoring/core";
 import {
   FUNCTION_LIMIT_SECONDS,
   LATEST_MODEL_START_MS,
   LEASE_SECONDS,
+  MAX_MODEL_CALLS,
+  MIN_SECOND_CALL_MS,
   MODEL_DEADLINE_MS,
   SAVE_BACKOFF_MS,
   SAVE_TIMEOUT_MS,
@@ -45,7 +49,8 @@ import { buildSnapshot, readStoredSnapshot } from "../lib/server/payments/questi
 import { reserveReviewAttempt } from "../lib/server/reviewCap";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { RETIRED_REVIEW_MESSAGE } from "../lib/server/retiredRoute";
-import { DATASET, DATASET_ROW, FakeReports, fakeBackend, frozenSnapshot, rawBenchmark, validAnswers, type FakeOrder, type OpenAIMode } from "./helpers/blueprint";
+import { fixtureResponse } from "./fixtures/blueprint";
+import { DATASET, DATASET_ROW, FakeReports, MODEL_TEXT, fakeBackend, frozenSnapshot, rawBenchmark, validAnswers, type FakeOrder, type OpenAIMode } from "./helpers/blueprint";
 
 const SITE = "https://strendex-blueprint-sandbox.vercel.app";
 const CONFIG: DeliveryConfig = { supabaseRef: "rnifjhxnxopyrueakxpz", livemode: false, siteOrigin: SITE };
@@ -72,7 +77,7 @@ function harness(opts: { openai?: OpenAIMode; cap?: number; clock?: () => number
     datasets: createSupabaseScoreRepository(client),
     reserveAttempt: () => reserveReviewAttempt(client, opts.cap ?? 10),
     openaiApiKey: "stub-openai",
-    settings: reviewModelSettings(undefined),
+    settings: aiTextModelSettings(undefined),
     now: clock,
     sleep: async () => {},
   };
@@ -102,6 +107,13 @@ async function claimed(h: ReturnType<typeof harness>) {
 
 async function runOnce(h: ReturnType<typeof harness>, startedAt = h.reports.clock()) {
   await runGeneration(await claimed(h), h.generation, startedAt);
+}
+
+/** The stored v2 report of a finished order. */
+function storedV2(h: ReturnType<typeof harness>): BlueprintV2Result {
+  const report = h.order.report?.stored?.report;
+  assert.ok(isBlueprintV2Result(report), "a v2 report is stored");
+  return report;
 }
 
 // --- configuration --------------------------------------------------------------------
@@ -153,7 +165,10 @@ describe("the execution limit, the lease and the time budget agree", () => {
     assert.equal(FUNCTION_LIMIT_SECONDS, 300);
     assert.match(read("../app/api/blueprint/report/route.ts"), new RegExp(`export const maxDuration = ${FUNCTION_LIMIT_SECONDS};`));
     assert.match(read("../app/api/blueprint/report/route.ts"), /schedule: \(work\) => after\(work\)/);
-    assert.ok(LATEST_MODEL_START_MS + reviewModelSettings(undefined).timeoutMs <= MODEL_DEADLINE_MS);
+    const { timeoutMs } = aiTextModelSettings(undefined);
+    assert.equal(MAX_MODEL_CALLS, 2);
+    assert.ok(LATEST_MODEL_START_MS + MAX_MODEL_CALLS * timeoutMs <= MODEL_DEADLINE_MS, "two full calls fit");
+    assert.ok(MIN_SECOND_CALL_MS > 0 && MIN_SECOND_CALL_MS < timeoutMs);
     const saving = SAVE_BACKOFF_MS.reduce((sum, wait) => sum + wait + SAVE_TIMEOUT_MS, 0) + SAVE_TIMEOUT_MS;
     assert.ok(MODEL_DEADLINE_MS + saving < FUNCTION_LIMIT_SECONDS * 1000, `${MODEL_DEADLINE_MS + saving} ms`);
   });
@@ -220,12 +235,26 @@ describe("GET /api/blueprint/report", () => {
     return { ...h, state };
   }
 
-  it("a finished report is returned whole, and renders in the existing report view", async () => {
+  it("a finished v2 report is returned whole, and renders in the v2 report", async () => {
     const h = await finished();
     const body = await h.state();
     assert.equal(body.state, "complete");
-    const result = body.result as AthleteReviewResponse;
-    assert.deepEqual(result, h.order.report!.stored!.report);
+    assert.deepEqual(body.result, h.order.report!.stored!.report);
+    assert.ok(isBlueprintV2Result(body.result));
+    assert.equal(interpretDelivery(body).result, body.result);
+    const html = renderToStaticMarkup(createElement(BlueprintReport, { result: body.result }));
+    assert.ok(html.includes("All 8 weeks at a glance") && html.includes(MODEL_TEXT.summaryLead));
+  });
+
+  it("an original (ar-v11) report already stored is still returned, and renders in the existing report view", async () => {
+    const h = await finished();
+    const legacy = fixtureResponse();
+    h.order.report!.stored!.report = JSON.parse(JSON.stringify(legacy));
+    const body = await h.state();
+    assert.equal(body.state, "complete");
+    assert.deepEqual(body.result, legacy);
+    const result = interpretDelivery(body).result;
+    assert.ok(result && !isBlueprintV2Result(result));
     assert.match(renderToStaticMarkup(createElement(ReportView, { result })), /Your Performance Blueprint/);
   });
 
@@ -260,6 +289,12 @@ describe("GET /api/blueprint/report", () => {
     const h = await finished();
     h.order.report!.stored!.schemaVersion = 2;
     assert.equal((await h.state()).state, "review");
+    for (const report of [{ format: "blueprint_v3" }, { ...storedV2(h), plan: null }, { report: {} }]) {
+      const again = await finished();
+      again.order.report!.stored!.report = report;
+      assert.equal((await again.state()).state, "review");
+    }
+    assert.match(lines.join("\n"), /schema_mismatch/);
   });
 });
 
@@ -373,17 +408,21 @@ describe("POST /api/blueprint/report", () => {
 // --- one attempt ----------------------------------------------------------------------
 
 describe("an attempt uses the order's own snapshot and nothing else", () => {
-  it("sends the stored questionnaire, and stores the report with its provenance", async () => {
+  it("sends the stored questionnaire, and stores the v2 report with its provenance", async () => {
     const h = harness();
     const b = fakeBackend();
     try { await runOnce(h); } finally { b.restore(); }
     assert.equal(b.state.openaiCalls, 1);
     const stored = h.order.report!.stored!;
     assert.deepEqual(
-      [stored.schemaVersion, stored.model, stored.datasetVersionId, stored.scoreVersion, stored.inputTokens, stored.outputTokens],
-      [1, "gpt-6-astra", DATASET, SCORE_VERSION, 8000, 5000],
+      [stored.schemaVersion, stored.model, stored.promptVersion, stored.datasetVersionId, stored.scoreVersion, stored.inputTokens, stored.outputTokens],
+      [1, "gpt-6-astra", AI_TEXT_PROMPT_VERSION, DATASET, SCORE_VERSION, 8000, 5000],
     );
-    assert.equal((stored.report as AthleteReviewResponse).report.headline.length > 0, true);
+    const report = storedV2(h);
+    assert.deepEqual(report.aiText, MODEL_TEXT);
+    assert.deepEqual(report.meta, {
+      model: "gpt-6-astra", promptVersion: "bp-v2.1", datasetVersionId: DATASET, scoreVersion: SCORE_VERSION, aiTextSource: "model",
+    });
     assert.ok(Buffer.byteLength(JSON.stringify(stored.report)) < 131072);
   });
 
@@ -414,15 +453,12 @@ describe("an attempt uses the order's own snapshot and nothing else", () => {
   });
 });
 
-describe("nothing is sent to the model unless everything before it succeeded", () => {
+describe("nothing is built or sent unless the score and plan can be reproduced", () => {
   const unsent: Array<[string, Parameters<typeof fakeBackend>[0], Parameters<typeof harness>[0], string, (o: FakeOrder) => void]> = [
     ["an unknown dataset", { datasets: [] }, {}, "dataset_missing", () => {}],
     ["a draft dataset", { datasets: [{ ...DATASET_ROW, lifecycle: "draft" }] }, {}, "dataset_missing", () => {}],
     ["a corrupt dataset", { datasets: [{ ...DATASET_ROW, dataset_hash: "0".repeat(64) }] }, {}, "dataset_unusable", () => {}],
     ["a score version this code cannot reproduce", {}, {}, "score_version_unsupported", (o) => { o.snapshot = frozenSnapshot(rawBenchmark({ score_version: "1.0.0" })); }],
-    ["the daily cap", { capStart: 10 }, { cap: 10 }, "daily_cap_reached", () => {}],
-    ["a failing cap counter", { capMode: "error" }, {}, "daily_cap_counter_failed", () => {}],
-    ["a nonsense cap counter", { capMode: "garbage" }, {}, "daily_cap_counter_failed", () => {}],
   ];
   for (const [label, backend, opts, code, change] of unsent) {
     it(`${label}: no call, no attempt used, and a wait before the next`, async () => {
@@ -448,115 +484,157 @@ describe("nothing is sent to the model unless everything before it succeeded", (
     assert.deepEqual([h.order.report?.code, h.order.report?.attempts], ["internal", 0]);
   });
 
-  it("gives up before sending if the function has too little time left", async () => {
-    const h = harness({ clock: () => 1_000_000 });
+  it("a plan the engine cannot build is our fault: no call, attempt given back, and loud", async () => {
+    const h = harness();
+    h.generation.buildPlan = () => { throw new Error("engine bug"); };
     const b = fakeBackend();
-    try { await runOnce(h, 1_000_000 - LATEST_MODEL_START_MS - 1); } finally { b.restore(); }
-    assert.equal(b.state.openaiCalls, 0);
-    assert.deepEqual([h.order.report?.code, h.order.report?.attempts], ["late_start", 0]);
-  });
-
-  it("the daily cap's wait ends at the next UTC midnight", async () => {
-    const at = Date.parse("2026-11-25T23:00:00Z");
-    const h = harness({ clock: () => at, cap: 10 });
-    const b = fakeBackend({ capStart: 10 });
     try { await runOnce(h); } finally { b.restore(); }
-    assert.equal(h.reports.failCalls[0].retryAfterSeconds, 3600);
+    assert.deepEqual([b.state.openaiCalls, b.state.capHits], [0, 0]);
+    assert.deepEqual([h.order.report?.status, h.order.report?.code, h.order.report?.attempts], ["failed", "plan_failed", 0]);
+    assert.match(lines.join("\n"), /"level":"error".*plan_failed/);
   });
 });
 
-describe("failures keep the purchase, and no call is ever repeated by itself", () => {
-  // [mode, code, counted, waits, tokens recorded]
-  const cases: Array<[OpenAIMode, string, boolean, boolean, boolean]> = [
-    ["http400", "openai_400", false, true, false],
-    ["http401", "openai_401", false, true, false],
-    ["http404", "openai_404", false, true, false],
-    ["http429", "openai_429", false, true, false],
-    ["quota", "openai_429", false, true, false],
-    ["http408", "openai_408", true, true, false],
-    ["http500", "openai_500", true, true, false],
-    ["network", "openai_unreachable", true, true, false],
-    ["incomplete", "incomplete", true, false, true],
-    ["refusal", "empty_or_refused", true, false, true],
-    ["not_json", "invalid_json", true, false, true],
-    ["bad_report", "report_invalid", true, false, true],
+describe("no usable model call: the customer gets the template text at once", () => {
+  const noCall: Array<[string, Parameters<typeof fakeBackend>[0], Parameters<typeof harness>[0], string, boolean]> = [
+    ["the daily cap", { capStart: 10 }, { cap: 10 }, "daily_cap_reached", false],
+    ["a failing cap counter", { capMode: "error" }, {}, "daily_cap_counter_failed", true],
+    ["a nonsense cap counter", { capMode: "garbage" }, {}, "daily_cap_counter_failed", true],
   ];
-  for (const [mode, code, counted, waits, tokens] of cases) {
-    it(`${mode}: exactly one call; ${counted ? "counted" : "attempt given back"}`, async () => {
-      const h = harness({ openai: mode });
-      const b = fakeBackend({ openai: mode });
+  for (const [label, backend, opts, code, loud] of noCall) {
+    it(`${label}: no call, and the report is stored with the template text`, async () => {
+      const h = harness(opts);
+      const b = fakeBackend(backend);
       try { await runOnce(h); } finally { b.restore(); }
-      assert.equal(b.state.openaiCalls, 1);
-      assert.equal(h.reports.completeCalls.length, 0);
-      assert.equal(h.reports.failCalls.length, 1);
-      const failed = h.reports.failCalls[0];
-      assert.equal(failed.code, code);
-      assert.equal(failed.counted, counted);
-      assert.equal(failed.retryAfterSeconds > 0, waits);
-      assert.equal(failed.outputTokens > 0, tokens, "what a failed attempt cost is recorded when known");
-      assert.equal(h.order.report?.attempts, counted ? 1 : 0);
-      assert.equal(h.order.entitlement?.state, "eligible");
-      assert.equal(h.order.paymentStatus, "paid");
+      assert.equal(b.state.openaiCalls, 0);
+      assert.deepEqual([h.order.report?.status, h.order.report?.attempts], ["complete", 1]);
+      const report = storedV2(h);
+      assert.deepEqual([report.meta.aiTextSource, report.meta.model, h.reports.completeCalls[0].model], ["template", "none", "none"]);
+      assert.ok(report.aiText.summaryLead && report.aiText.summary && report.aiText.why);
+      assert.match(lines.join("\n"), new RegExp(`ai_text_template.*${code}`));
+      assert.equal(/"level":"error".*ai_text_unavailable/.test(lines.join("\n")), loud);
     });
   }
-  for (const mode of ["timeout", "abort"] as const) {
-    it(`${mode}: counted, because it may have been billed`, async () => {
+
+  it("too little time left to start: no call, template text", async () => {
+    const h = harness({ clock: () => 1_000_000 });
+    const b = fakeBackend();
+    try { await runOnce(h, 1_000_000 - LATEST_MODEL_START_MS - 1); } finally { b.restore(); }
+    assert.deepEqual([b.state.openaiCalls, b.state.capHits], [0, 0]);
+    assert.deepEqual([h.order.report?.status, storedV2(h).meta.aiTextSource], ["complete", "template"]);
+    assert.match(lines.join("\n"), /late_start/);
+  });
+});
+
+describe("at most two model calls per order, and the customer always gets a report", () => {
+  // A refusal would repeat, so it gets no second call; anything else gets one.
+  const refused: Array<[OpenAIMode, string]> = [
+    ["http400", "openai_400"],
+    ["http401", "openai_401"],
+    ["http404", "openai_404"],
+    ["http429", "openai_429"],
+    ["quota", "openai_429_quota"],
+  ];
+  for (const [mode, code] of refused) {
+    it(`${mode}: one call, the template at once, and an error naming the cause`, async () => {
       const h = harness();
       const b = fakeBackend({ openai: mode });
       try { await runOnce(h); } finally { b.restore(); }
       assert.equal(b.state.openaiCalls, 1);
-      assert.deepEqual([h.reports.failCalls[0].counted, h.order.report?.attempts], [true, 1]);
+      assert.deepEqual([h.reports.completeCalls.length, h.reports.failCalls.length], [1, 0]);
+      assert.deepEqual([h.order.report?.status, h.order.report?.attempts, storedV2(h).meta.aiTextSource], ["complete", 1, "template"]);
+      assert.equal(storedV2(h).meta.model, "gpt-6-astra");
+      assert.match(lines.join("\n"), new RegExp(`"level":"error".*"ai_text_unavailable_${code}"`));
+      assert.equal(h.order.entitlement?.state, "eligible");
     });
   }
 
-  it("an unexpected error once the call may have been made is counted, never assumed free", async () => {
+  // [mode, tokens recorded per call]
+  const repeated: Array<[OpenAIMode, string, boolean]> = [
+    ["http408", "openai_408", false],
+    ["http500", "openai_500", false],
+    ["network", "openai_unreachable", false],
+    ["timeout", "openai_timeout", false],
+    ["abort", "openai_timeout", false],
+    ["incomplete", "incomplete", true],
+    ["refusal", "empty_or_refused", true],
+    ["not_json", "invalid_json", true],
+    ["bad_report", "text_invalid/length_lead", true],
+  ];
+  for (const [mode, code, tokens] of repeated) {
+    it(`${mode}: exactly two calls, then the template text, with what both cost`, async () => {
+      const h = harness();
+      const b = fakeBackend({ openai: mode });
+      try { await runOnce(h); } finally { b.restore(); }
+      assert.equal(b.state.openaiCalls, 2);
+      assert.equal(b.state.capHits, 2);
+      assert.deepEqual([h.order.report?.status, h.order.report?.attempts, storedV2(h).meta.aiTextSource], ["complete", 1, "template"]);
+      const stored = h.order.report!.stored!;
+      assert.equal(stored.outputTokens > 0, tokens, "what the calls cost is recorded when known");
+      if (tokens) assert.equal(stored.inputTokens, 16000, "both calls are counted");
+      assert.match(lines.join("\n"), new RegExp(`"level":"warn".*ai_text_template.*${code.replace("/", "\\/")},${code.replace("/", "\\/")}`));
+      assert.doesNotMatch(lines.join("\n"), /ai_text_unavailable/, "a validator or provider hiccup is not an outage");
+    });
+  }
+
+  for (const [label, first] of [["a refused reply", "bad_report"], ["a timeout", "timeout"], ["a 5xx", "http500"]] as const) {
+    it(`${label}, then a good reply: the model's text is stored`, async () => {
+      const h = harness();
+      const b = fakeBackend({ openai: [first, "ok"] });
+      try { await runOnce(h); } finally { b.restore(); }
+      assert.deepEqual([b.state.openaiCalls, b.state.capHits], [2, 2]);
+      const report = storedV2(h);
+      assert.deepEqual([report.meta.aiTextSource, report.aiText], ["model", MODEL_TEXT]);
+    });
+  }
+
+  it("no second call without time for it", async () => {
+    let at = 1_000_000;
+    const h = harness({ clock: () => at });
+    const b = fakeBackend({ openai: "bad_report", onOpenAI: () => { at += MODEL_DEADLINE_MS - MIN_SECOND_CALL_MS + 1; } });
+    try { await runOnce(h, at); } finally { b.restore(); }
+    assert.equal(b.state.openaiCalls, 1);
+    assert.equal(storedV2(h).meta.aiTextSource, "template");
+    assert.match(lines.join("\n"), /no_time_for_second_call/);
+  });
+
+  it("an unexpected error once a call may have been made ends the calls, and still delivers", async () => {
     const h = harness();
     h.generation.settings = { ...h.generation.settings, get timeoutMs(): number { throw new Error("bug"); } };
     const b = fakeBackend();
     try { await runOnce(h); } finally { b.restore(); }
-    assert.deepEqual([h.reports.failCalls[0].code, h.order.report?.attempts], ["internal_after_send", 1]);
+    assert.deepEqual([h.order.report?.status, storedV2(h).meta.aiTextSource], ["complete", "template"]);
+    assert.match(lines.join("\n"), /internal_after_send/);
   });
 
-  it("the customer's retry after a failure succeeds, and is the second and last counted attempt", async () => {
-    const h = harness();
-    let b = fakeBackend({ openai: "bad_report" });
-    try { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); } finally { b.restore(); }
-    assert.equal((await h.reports.view(OWNER, h.order.id)).state, "retry");
-    b = fakeBackend();
-    try { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); } finally { b.restore(); }
-    assert.deepEqual([h.order.report?.status, h.order.report?.attempts, b.state.openaiCalls], ["complete", 2, 1]);
-  });
-
-  it("after two counted failures nothing more is sent, and the entitlement is intact", async () => {
+  it("every later request reads the finished report: an order never makes a third call", async () => {
     const h = harness();
     const b = fakeBackend({ openai: "bad_report" });
     try {
       for (let i = 0; i < 5; i += 1) { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); }
       assert.equal(b.state.openaiCalls, 2);
     } finally { b.restore(); }
-    assert.equal((await h.reports.view(OWNER, h.order.id)).state, "exhausted");
+    assert.equal((await h.reports.view(OWNER, h.order.id)).state, "complete");
+    assert.deepEqual([h.order.report?.attempts, h.reports.completeCalls.length], [1, 1]);
     assert.equal(h.order.entitlement?.state, "eligible");
-    // A person releases one more attempt (blueprint_release_report).
-    h.order.report!.allowed = 3;
-    const ok = fakeBackend();
-    try { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); } finally { ok.restore(); }
-    assert.equal(h.order.report?.status, "complete");
   });
 
-  it("a provider outage that bills nothing never uses the customer's attempts up", async () => {
-    let at = 1_000_000;
-    const h = harness({ clock: () => at, cap: 100 });
-    const b = fakeBackend({ openai: "quota" });
+  it("a later claim (after an interruption or a failed save) uses the template and calls nothing", async () => {
+    const h = harness();
+    h.reports.completeErrors = Array.from({ length: SAVE_BACKOFF_MS.length }, () => new Error("down"));
+    const b = fakeBackend();
     try {
-      for (let i = 0; i < 6; i += 1) { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); at += 700_000; }
+      await runOnce(h);
+      assert.deepEqual([h.order.report?.code, h.order.report?.attempts, b.state.openaiCalls], ["save_failed", 1, 1]);
+      await runOnce(h);
     } finally { b.restore(); }
-    assert.equal(b.state.openaiCalls, 6);
-    assert.equal(h.order.report?.attempts, 0);
-    assert.equal((await h.reports.view(OWNER, h.order.id)).state, "retry");
+    assert.deepEqual([b.state.openaiCalls, b.state.capHits], [1, 1], "no call on the second claim");
+    assert.deepEqual([h.order.report?.status, h.order.report?.attempts, storedV2(h).meta.aiTextSource], ["complete", 2, "template"]);
+    assert.match(lines.join("\n"), /later_claim/);
   });
 
-  it("logs a fixed code only: no answers, ids, model text, provider text or keys", async () => {
-    for (const mode of ["http500", "not_json", "bad_report", "ok"] as const) {
+  it("logs fixed codes only: no answers, ids, model text, provider text or keys", async () => {
+    for (const mode of ["http500", "not_json", "bad_report", "quota", "ok"] as const) {
       const h = harness();
       const b = fakeBackend({ openai: mode });
       try { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); } finally { b.restore(); }
@@ -564,7 +642,8 @@ describe("failures keep the purchase, and no call is ever repeated by itself", (
         assert.ok(!lines.join("\n").includes(secret), `${mode}: ${secret}`);
       }
     }
-    assert.ok(lines.some((l) => l.includes('"report_invalid"')));
+    assert.ok(lines.some((l) => l.includes("text_invalid/length_lead")));
+    assert.ok(lines.some((l) => l.includes('"source":"model"')) && lines.some((l) => l.includes('"source":"template"')));
   });
 });
 
@@ -585,6 +664,8 @@ describe("interruption and recovery", () => {
     const b = fakeBackend();
     try { await handleReportPost(postRequest({ order: h.order.id }), h.deps); await h.finish(); } finally { b.restore(); }
     assert.deepEqual([h.order.report?.status, h.order.report?.attempts], ["complete", 2]);
+    // The first claim may have made its calls before it was killed.
+    assert.deepEqual([b.state.openaiCalls, storedV2(h).meta.aiTextSource], [0, "template"]);
   });
 
   it("two interruptions end in a stated dead end, not in generating", async () => {
@@ -638,8 +719,9 @@ describe("interruption and recovery", () => {
   it("if even the failure cannot be recorded, the lease still ends it, and nothing throws", async () => {
     let at = 5_000_000;
     const h = harness({ clock: () => at });
+    h.reports.completeErrors = Array.from({ length: SAVE_BACKOFF_MS.length }, () => new Error("down"));
     h.reports.failError = new Error("down");
-    const b = fakeBackend({ openai: "http500" });
+    const b = fakeBackend();
     try { await runOnce(h); } finally { b.restore(); }
     assert.equal(h.order.report?.status, "generating");
     at += LEASE_SECONDS * 1000 + 1;
@@ -666,9 +748,11 @@ describe("a refund while the report is being written", () => {
 
   it("a partial refund after a failed attempt blocks the retry", async () => {
     const h = harness();
-    const b = fakeBackend({ openai: "bad_report" });
+    h.reports.completeErrors = Array.from({ length: SAVE_BACKOFF_MS.length }, () => new Error("down"));
+    const b = fakeBackend();
     try {
       await runOnce(h);
+      assert.equal(h.order.report?.code, "save_failed");
       h.reports.refund(h.order, 200);
       const res = await handleReportPost(postRequest({ order: h.order.id }), h.deps);
       assert.deepEqual([res.status, ((await res.json()) as { state: string }).state], [409, "review"]);
@@ -768,8 +852,8 @@ describe("POST /api/athlete-review is retired", () => {
   it("the paid route is the only way to the model", () => {
     const importers = ["../lib/server/blueprint/delivery.ts", "../app/api/blueprint/checkout/route.ts"];
     for (const f of importers) assert.match(read(f), /generateReport"/);
-    assert.match(read("../lib/server/blueprint/delivery.ts"), /writeReport\(/);
-    assert.doesNotMatch(read("../app/api/blueprint/checkout/route.ts"), /writeReport|OpenAI/);
+    assert.match(read("../lib/server/blueprint/delivery.ts"), /writeAiText\(/);
+    assert.doesNotMatch(read("../app/api/blueprint/checkout/route.ts"), /writeAiText|writeReport|OpenAI/);
   });
 
   it("the deployed report route answers 503 without configuration, and reads nothing", async () => {

@@ -15,7 +15,9 @@ import { computeScore, type ScoringDataset } from "@/lib/scoring";
 import { SCORE_VERSION, toCanonicalEnduranceSeconds, toKilograms, type RunDistance } from "@/lib/scoring/core";
 import { buildSnapshot } from "@/lib/server/payments/questionnaire";
 
-import { BLUEPRINT_V2_FORMAT, type BlueprintAiText, type BlueprintV2Result } from "./reportTypes";
+import { aiTextFacts } from "./aiText/facts";
+import { writeTemplateText } from "./aiText/template";
+import { BLUEPRINT_V2_FORMAT, type BlueprintV2Result } from "./reportTypes";
 import { buildTrainingPlan } from "./trainingPlan";
 import type { PlanInput } from "./types";
 
@@ -240,24 +242,17 @@ export const SAMPLE_ATHLETES: Record<SampleId, { title: string; spec: AthleteSpe
   },
 };
 
-/**
- * Placeholder AI text for the design preview, taken from the approved mockup.
- * Phase C replaces it with model output; it never reaches a customer.
- */
-export const PLACEHOLDER_AI_TEXT: BlueprintAiText = {
-  summaryLead: "A strong lifter who runs well.",
-  summary: "Running is where your score has the most room.",
-  why: "Placeholder for the AI-written explanation (Phase C). It will say why the week is shaped this way for this athlete: their goal, how much they train now, and what the plan holds steady.",
-};
-
 /** A complete v2 report for one sample athlete, as the design preview renders it. */
 export function sampleResult(id: SampleId): BlueprintV2Result {
   const { input, computed } = buildAthlete(SAMPLE_ATHLETES[id].spec);
   const a = input.snapshot.answers;
+  const plan = buildTrainingPlan(input);
   return {
     format: BLUEPRINT_V2_FORMAT,
-    plan: buildTrainingPlan(input),
-    aiText: PLACEHOLDER_AI_TEXT,
+    plan,
+    // The text a customer gets when the model gives none: written in code from
+    // the same facts the model would be sent.
+    aiText: writeTemplateText(aiTextFacts(plan, input.diagnosis, a)),
     computed,
     diagnosis: input.diagnosis,
     scenarios: input.scenarios,
@@ -265,6 +260,7 @@ export function sampleResult(id: SampleId): BlueprintV2Result {
     meta: {
       model: "preview",
       promptVersion: "preview",
+      aiTextSource: "template",
       datasetVersionId: input.snapshot.benchmark.datasetVersionId,
       scoreVersion: input.snapshot.benchmark.scoreVersion,
     },

@@ -18,12 +18,16 @@ import { hashBrowserToken } from "../lib/server/payments/browserSession";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { FakeReports, fakeBackend } from "./helpers/blueprint";
 import {
+  AI_TEXT_MAX_TOKENS,
+  AI_TEXT_REASONING_ALLOWANCE,
   DEFAULT_REVIEW_MODEL,
   REASONING_TOKEN_ALLOWANCE,
   REPORT_MAX_TOKENS,
+  aiTextModelSettings,
   isReasoningModel,
   reviewModelSettings,
 } from "../lib/athleteReview/modelSettings";
+import type { BlueprintV2Result } from "../lib/blueprint/reportTypes";
 
 // --- configuration ------------------------------------------------------------------
 
@@ -140,67 +144,82 @@ async function attempt(cap: number, token = "a".repeat(43)) {
     datasets: createSupabaseScoreRepository(client),
     reserveAttempt: () => reserveReviewAttempt(client, cap),
     openaiApiKey: "stub-openai",
-    settings: reviewModelSettings(undefined),
+    settings: aiTextModelSettings(undefined),
     sleep: async () => {},
   }, Date.now());
   return { order, reports };
 }
 
-describe("paid generation: global cap and single attempt", () => {
+const sourceOf = (order: Awaited<ReturnType<typeof attempt>>["order"]) =>
+  (order.report?.stored?.report as BlueprintV2Result | undefined)?.meta.aiTextSource;
+
+describe("paid generation: global cap, and at most two calls per order", () => {
   let b: ReturnType<typeof fakeBackend>;
   beforeEach(() => { for (const level of ["log", "warn", "error"] as const) mock.method(console, level, () => {}); });
   afterEach(() => { b.restore(); mock.restoreAll(); });
 
-  it("the attempt at the cap is allowed, the next is refused before OpenAI", async () => {
+  it("the call at the cap is allowed; past it nothing reaches OpenAI and the order gets the template text", async () => {
     b = fakeBackend({ capStart: 9 });
-    assert.equal((await attempt(10)).order.report?.status, "complete");
+    const first = await attempt(10);
+    assert.deepEqual([first.order.report?.status, sourceOf(first.order)], ["complete", "model"]);
     assert.equal(b.state.openaiCalls, 1);
-    const refused = await attempt(10);
-    assert.equal(refused.order.report?.code, "daily_cap_reached");
+    const capped = await attempt(10);
+    assert.deepEqual([capped.order.report?.status, sourceOf(capped.order)], ["complete", "template"]);
+    assert.equal(capped.reports.completeCalls[0].model, "none");
     assert.equal(b.state.openaiCalls, 1);
   });
 
-  it("concurrent orders near the cap: exactly the remaining attempts reach OpenAI", async () => {
+  it("concurrent orders near the cap: exactly the remaining calls reach OpenAI, and every order is delivered", async () => {
     b = fakeBackend({ capStart: 2, delayMs: () => Math.floor(Math.random() * 15) });
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => attempt(5, String(i).repeat(43))));
-    assert.equal(results.filter((r) => r.order.report?.status === "complete").length, 3, "5 - 2 already used");
-    assert.equal(results.filter((r) => r.order.report?.code === "daily_cap_reached").length, 5);
+    assert.equal(results.filter((r) => r.order.report?.status === "complete").length, 8);
+    assert.equal(results.filter((r) => sourceOf(r.order) === "model").length, 3, "5 - 2 already used");
+    assert.equal(results.filter((r) => sourceOf(r.order) === "template").length, 5);
     assert.equal(b.state.openaiCalls, 3);
     assert.equal(b.state.capHits, 8);
   });
 
   for (const mode of ["http500", "network", "timeout", "abort"] as const) {
-    it(`no automatic retry after ${mode}: exactly one OpenAI attempt and one reservation`, async () => {
+    it(`after ${mode}: exactly one more call, each with its own reservation, then the template`, async () => {
       b = fakeBackend({ openai: mode });
-      assert.equal((await attempt(10)).order.report?.status, "failed");
-      assert.equal(b.state.openaiCalls, 1);
-      assert.equal(b.state.capHits, 1);
+      const { order } = await attempt(10);
+      assert.deepEqual([order.report?.status, sourceOf(order)], ["complete", "template"]);
+      assert.equal(b.state.openaiCalls, 2);
+      assert.equal(b.state.capHits, 2);
     });
   }
 
-  it("sends gpt-6-astra with medium reasoning, a bounded output limit, strict schema and no sampling parameters", async () => {
+  it("the second call needs a cap slot of its own", async () => {
+    b = fakeBackend({ capStart: 9, openai: ["http500", "ok"] });
+    const { order } = await attempt(10);
+    assert.deepEqual([sourceOf(order), b.state.openaiCalls, b.state.capHits], ["template", 1, 2]);
+  });
+
+  it("sends gpt-6-astra at low effort, a bounded output limit, strict schema and no sampling parameters", async () => {
     b = fakeBackend();
     const { reports } = await attempt(10);
     const sent = b.state.openaiBody!;
     assert.equal(sent.model, "gpt-6-astra");
-    assert.deepEqual(sent.reasoning, { effort: "medium" });
-    assert.equal(sent.max_output_tokens, REPORT_MAX_TOKENS + REASONING_TOKEN_ALLOWANCE);
+    assert.deepEqual(sent.reasoning, { effort: "low" });
+    assert.equal(sent.max_output_tokens, AI_TEXT_MAX_TOKENS + AI_TEXT_REASONING_ALLOWANCE);
     assert.equal(sent.store, false);
-    assert.equal((sent.text as { format: { strict: boolean } }).format.strict, true);
+    const format = (sent.text as { format: { strict: boolean; name: string } }).format;
+    assert.deepEqual([format.strict, format.name], [true, "blueprint_ai_text"]);
     for (const k of ["temperature", "top_p", "top_logprobs", "include", "background", "previous_response_id"]) assert.equal(k in sent, false, k);
     assert.equal(reports.completeCalls[0].model, "gpt-6-astra");
   });
 
-  it("keeps a bounded output-token limit and SDK retries off; no manual retry loop", () => {
+  it("keeps a bounded output-token limit and SDK retries off; the only repeat is delivery's bounded loop", () => {
     b = fakeBackend();
     const generate = readFileSync(new URL("../lib/server/blueprint/generateReport.ts", import.meta.url), "utf8");
     const delivery = readFileSync(new URL("../lib/server/blueprint/delivery.ts", import.meta.url), "utf8");
     assert.match(generate, /max_output_tokens: settings\.maxOutputTokens/);
     assert.match(generate, /maxRetries: 0/);
     assert.equal((generate.match(/openai\.responses\.create\(/g) ?? []).length, 1);
-    assert.equal((delivery.match(/writeReport\(/g) ?? []).length, 1);
+    assert.equal((delivery.match(/writeAiText\(/g) ?? []).length, 1);
+    assert.match(delivery, /claim\.attempt === 1 && call < MAX_MODEL_CALLS/);
     assert.ok(delivery.indexOf("readStoredSnapshot(claim") < delivery.indexOf("deps.reserveAttempt("), "validate before reserving");
-    assert.ok(delivery.indexOf("deps.reserveAttempt(") < delivery.indexOf("writeReport(prepared"), "reserve before the call");
+    assert.ok(delivery.indexOf("deps.reserveAttempt(") < delivery.indexOf("writeAiText(prepared"), "reserve before the call");
   });
 });
 
@@ -222,6 +241,18 @@ describe("Blueprint model settings", () => {
     assert.equal(REPORT_MAX_TOKENS, 4500);
   });
 
+  it("the v2 text: gpt-6-astra at low effort, a small output limit, and two calls that fit the model deadline", () => {
+    const s = aiTextModelSettings(undefined);
+    assert.deepEqual(s, {
+      model: "gpt-6-astra",
+      reasoning: { effort: "low" },
+      maxOutputTokens: AI_TEXT_MAX_TOKENS + AI_TEXT_REASONING_ALLOWANCE,
+      timeoutMs: 90_000,
+    });
+    assert.equal(s.maxOutputTokens, 3000);
+    assert.deepEqual(aiTextModelSettings("gpt-4.1-mini"), { model: "gpt-4.1-mini", reasoning: null, maxOutputTokens: AI_TEXT_MAX_TOKENS, timeoutMs: 90_000 });
+  });
+
   it("recognises reasoning families only", () => {
     for (const m of ["gpt-6-astra", "gpt-6-sol", "gpt-5.2", "o4-mini"]) assert.equal(isReasoningModel(m), true, m);
     for (const m of ["gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o"]) assert.equal(isReasoningModel(m), false, m);
@@ -230,7 +261,7 @@ describe("Blueprint model settings", () => {
   it("the generic OPENAI_MODEL no longer selects the Blueprint model", () => {
     const src = readFileSync(new URL("../app/api/blueprint/report/route.ts", import.meta.url), "utf8");
     assert.equal(src.includes("OPENAI_MODEL"), false);
-    assert.match(src, /reviewModelSettings\(process\.env\.OPENAI_REVIEW_MODEL\)/);
+    assert.match(src, /aiTextModelSettings\(process\.env\.OPENAI_REVIEW_MODEL\)/);
   });
 });
 

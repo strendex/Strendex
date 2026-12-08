@@ -282,8 +282,8 @@ describe("H6 — every rejection has a fixed, content-free code", () => {
   });
 
   it("the code is logged under an allow-listed field, and nothing the model wrote", () => {
-    assert.match(read("../lib/server/blueprint/generateReport.ts"), /unusable\("report_invalid", result\.error\)/);
-    assert.match(read("../lib/server/blueprint/delivery.ts"), /code: outcome\.code, reason: outcome\.reason/);
+    assert.match(read("../lib/server/blueprint/generateReport.ts"), /unusable\("text_invalid", result\.error\)/);
+    assert.match(read("../lib/server/blueprint/delivery.ts"), /event: "ai_text_template", reason: outcome\.fallbackCodes\.join\(","\)/);
     assert.match(read("../lib/server/logging.ts"), /"reason",/);
   });
 });
