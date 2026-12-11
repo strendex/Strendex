@@ -868,15 +868,22 @@ export default function ToolPage() {
   // while the inline card is on screen: never two identical lime buttons in
   // view. Starts hidden (true) so the bar cannot flash in before the first
   // observation of a newly shown card.
+  // It also gives way to the footer, so it never covers the last item on the page.
   const [ctaOnScreen, setCtaOnScreen] = useState(true);
   const ctaMounted = blueprintProps !== null;
   const ctaKey = saved?.result.resultId ?? null;
   useEffect(() => {
     if (!ctaMounted) return;
-    const el = document.getElementById(ATHLETE_REVIEW_CTA_ID);
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setCtaOnScreen(entry.isIntersecting));
-    observer.observe(el);
+    const card = document.getElementById(ATHLETE_REVIEW_CTA_ID);
+    const footer = document.querySelector("footer");
+    if (!card || typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<Element, boolean>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
+      setCtaOnScreen([...seen.values()].some(Boolean));
+    });
+    observer.observe(card);
+    if (footer) observer.observe(footer);
     return () => {
       observer.disconnect();
       setCtaOnScreen(true);
