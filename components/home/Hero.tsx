@@ -62,6 +62,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
 import CtaButton from "./CtaButton";
+import { HERO_CTA_ID } from "./MobileStickyCta";
 import { EASE, usePrefersReducedMotion } from "./motion";
 
 export default function Hero() {
@@ -174,9 +175,10 @@ export default function Hero() {
 
         <motion.div
           {...step(0.15)}
+          id={HERO_CTA_ID}
           className="mt-6 flex flex-col items-start gap-3 sm:mt-7 sm:flex-row sm:items-center sm:gap-7 lg:mt-9"
         >
-          <CtaButton href="/tool" className="w-full sm:w-auto">
+          <CtaButton href="/tool" placement="hero" className="w-full sm:w-auto">
             Test yourself
           </CtaButton>
 

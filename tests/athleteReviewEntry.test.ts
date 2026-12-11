@@ -86,12 +86,15 @@ function intro(resuming: boolean, snap = snapshot()) {
 describe("results page: Blueprint placement", () => {
   const tool = read("../app/tool/page.tsx");
 
-  it("sits after the key result tiles and before the full breakdown", () => {
+  it("sits directly under the Hybrid Score row, above the tiles and the full breakdown", () => {
     const order = [
+      "ref={resultHeadingRef}",
+      ">Tier</div>",
+      "<AthleteReviewCTA",
+      "How is this calculated?",
       'label="Strength percentile"',
       'label="Endurance percentile"',
       'label="Athlete type"',
-      "<AthleteReviewCTA",
       '"See full breakdown"',
       'id="result-details"',
     ].map((marker) => tool.indexOf(marker));
@@ -100,8 +103,8 @@ describe("results page: Blueprint placement", () => {
   });
 
   it("still hands the Blueprint the SAVED result and its benchmark", () => {
-    const cta = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf('"See full breakdown"'));
-    assert.match(cta, /hybridScore=\{saved\.result\.hybridScore\}/);
+    const cta = tool.slice(tool.indexOf("const blueprintProps"), tool.indexOf("const submitLabel"));
+    assert.match(cta, /hybridScore: saved\.result\.hybridScore,/);
     assert.match(cta, /datasetVersionId: saved\.result\.datasetVersionId/);
     assert.match(cta, /toCanonicalEnduranceSeconds\(/);
   });
@@ -144,17 +147,22 @@ describe("results page: Blueprint invitation", () => {
 
   it("is the one lime action after the score: the share card's Download is not lime", () => {
     const tool = read("../app/tool/page.tsx");
-    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"));
+    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("Mobile result bar"));
     assert.match(results, /onClick=\{downloadScorecard\}/);
     assert.match(results, /onClick=\{copyShareLink\}/);
-    assert.match(results, /onClick=\{downloadFromBar\}/);
     assert.doesNotMatch(results, /(?<![\w/])bg-\[#DFFF00\] px/);
+    // The mobile bar's lime "Build my Blueprint" is the same action, and only
+    // shows while the inline card is off screen: never two at once.
+    const bar = tool.slice(tool.indexOf("Mobile result bar"), tool.indexOf("</MotionConfig>"));
+    assert.match(bar, /blueprintProps && result && !ctaOnScreen/);
+    assert.match(bar, /startBlueprint\(router, blueprintProps, "sticky"\)/);
     assert.equal(cta.match(/bg-\[#DFFF00\]/g)?.length, 1);
   });
 
   it("saves the result as soon as it shows, not only on click", () => {
     assert.match(cta, /useEffect\(\(\) => \{ saveSnapshot\(JSON\.parse\(snapshotKey\)\); \}, \[snapshotKey\]\);/);
-    assert.match(cta, /function handleClick\(\) \{ saveSnapshot\(snapshot\);/);
+    assert.match(cta, /function handleClick\(\) \{ startBlueprint\(router, props, "inline"\); \}/);
+    assert.match(cta, /export function startBlueprint\([^)]*\): void \{ saveSnapshot\(snapshotFor\(props\)\);/);
   });
 
   it("Reset discards the carried-over result only when there is one on screen", () => {

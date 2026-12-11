@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Product-grade controls, not marketing pills.
  *
@@ -13,6 +15,7 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { trackAthleteReview } from "@/lib/athleteReview/analytics";
 
 type CtaButtonProps = {
   href: string;
@@ -23,6 +26,8 @@ type CtaButtonProps = {
    */
   tone?: "primary" | "secondary";
   className?: string;
+  /** Set on the "Test yourself" buttons: tracked as home_cta_clicked. */
+  placement?: "hero" | "sticky" | "final";
 };
 
 const BASE =
@@ -35,10 +40,12 @@ export default function CtaButton({
   children,
   tone = "primary",
   className,
+  placement,
 }: CtaButtonProps) {
   return (
     <Link
       href={href}
+      onClick={placement ? () => trackAthleteReview("home_cta_clicked", { placement }) : undefined}
       className={cn(
         buttonVariants({ variant: tone === "primary" ? "default" : "outline" }),
         BASE,

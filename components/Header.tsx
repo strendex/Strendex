@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import HeaderTestButton from "./HeaderTestButton";
 
 /**
  * Visual refinement only — the routes, the link set and their order are
@@ -60,12 +61,8 @@ export default function Header() {
           </nav>
         </div>
 
-        <Link
-          href="/tool"
-          className="inline-flex h-8 items-center justify-center rounded-lg bg-accent px-3 text-[12px] font-semibold whitespace-nowrap text-[#0E1014] transition-[filter] duration-150 hover:brightness-[1.06] sm:h-9 sm:px-4 sm:text-[13px]"
-        >
-          Test yourself
-        </Link>
+        {/* Home and info pages only (client component, for the pathname). */}
+        <HeaderTestButton />
       </div>
     </header>
   );

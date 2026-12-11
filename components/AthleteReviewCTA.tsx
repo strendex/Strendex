@@ -1,13 +1,14 @@
 "use client";
 
-// Performance Blueprint invitation, shown directly under the key result tiles
-// and above the full breakdown — the free result always comes first.
+// Performance Blueprint invitation, shown directly under the Hybrid Score row
+// and above the tiles and the breakdown — the score always comes first.
 // Saves the result for the Blueprint as soon as it shows, so it carries over
 // however the athlete gets to /athlete-review (this card, the header, a later
 // visit in the same tab).
 //
-// The only invitation on the results page: no modal, no bottom sheet, nothing
-// that covers or delays the free result.
+// No modal, no bottom sheet, nothing that covers or delays the free result.
+// The tool page's mobile result bar repeats this action (startBlueprint), but
+// only while this card is off screen.
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -33,13 +34,14 @@ export type AthleteReviewCTAProps = {
   emphasized?: boolean;
 };
 
-export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
-  const router = useRouter();
-  const cardRef = useRef<HTMLElement | null>(null);
-  const viewedRef = useRef(false);
-  const { variant, summary, copy } = ctaTension(props);
+/** Opens the Blueprint straight at question 1 (the intro is skipped). */
+export const BLUEPRINT_FROM_SCORE_HREF = "/athlete-review?from=score";
 
-  const snapshot: Parameters<typeof saveSnapshot>[0] = {
+/** The card's element id: the tool page's sticky bar hides while it is on screen. */
+export const ATHLETE_REVIEW_CTA_ID = "athlete-review-cta";
+
+function snapshotFor(props: AthleteReviewCTAProps): Parameters<typeof saveSnapshot>[0] {
+  return {
     inputs: props.inputs,
     benchmark: props.benchmark,
     display: {
@@ -55,6 +57,35 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
       betterThanPercent: props.betterThanPercent,
     },
   };
+}
+
+/**
+ * "Build my Blueprint": save this result for the Blueprint, track the click,
+ * open question 1. Shared by this card (placement "inline") and the tool
+ * page's mobile result bar (placement "sticky"), so both do the same thing.
+ */
+export function startBlueprint(
+  router: ReturnType<typeof useRouter>,
+  props: AthleteReviewCTAProps,
+  placement: "inline" | "sticky",
+): void {
+  saveSnapshot(snapshotFor(props));
+  trackAthleteReview("athlete_review_cta_clicked", {
+    variant: ctaTension(props).variant,
+    score_band: scoreBand(props.hybridScore),
+    archetype: props.archetype,
+    placement,
+  });
+  router.push(BLUEPRINT_FROM_SCORE_HREF);
+}
+
+export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
+  const router = useRouter();
+  const cardRef = useRef<HTMLElement | null>(null);
+  const viewedRef = useRef(false);
+  const { variant, summary, copy } = ctaTension(props);
+
+  const snapshot = snapshotFor(props);
   // Re-save only when the result itself changes, never on an ordinary render.
   const snapshotKey = JSON.stringify(snapshot);
   useEffect(() => {
@@ -85,17 +116,12 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
   }, [props.emphasized]);
 
   function handleClick() {
-    saveSnapshot(snapshot);
-    trackAthleteReview("athlete_review_cta_clicked", {
-      variant,
-      score_band: scoreBand(props.hybridScore),
-      archetype: props.archetype,
-    });
-    router.push("/athlete-review");
+    startBlueprint(router, props, "inline");
   }
 
   return (
     <section
+      id={ATHLETE_REVIEW_CTA_ID}
       ref={cardRef}
       aria-labelledby="athlete-review-cta-heading"
       className={`mt-8 rounded-2xl border bg-[#21252D] p-5 sm:p-6 ${
