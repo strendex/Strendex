@@ -276,6 +276,9 @@ export default function ToolPage() {
   // Per lift: a typed max, or weight × reps (the fields above then hold the weight).
   const [liftMode, setLiftMode] = useState<Record<Lift, LiftMode>>(ALL_MAX);
   const [liftReps, setLiftReps] = useState<Record<Lift, string>>(NO_REPS);
+  // "Don't know your max?" reveals the per-lift pills.
+  const [showRepsPicker, setShowRepsPicker] = useState(false);
+  const anyRepsLift = LIFTS.some((lift) => liftMode[lift] === "reps");
   const liftWeight: Record<Lift, string> = { bench, squat, deadlift };
   const setLiftWeight: Record<Lift, (v: string) => void> = { bench: setBench, squat: setSquat, deadlift: setDeadlift };
   // The max each lift is scored with: as typed, or estimated from the set.
@@ -723,6 +726,7 @@ export default function ToolPage() {
     setDeadlift("");
     setLiftMode(ALL_MAX);
     setLiftReps(NO_REPS);
+    setShowRepsPicker(false);
     setRunTimeDigits("");
     // One assignment clears every scored value, because there is only one
     // place they live now.
@@ -1000,17 +1004,63 @@ export default function ToolPage() {
                     {/* STEP 2 */}
                     {step === 2 && (
                       <>
+                        {/* Each lift is a single max field unless the athlete picks
+                            it here to enter as weight × reps. */}
+                        <div className="-mt-2">
+                          <button
+                            type="button"
+                            aria-expanded={showRepsPicker}
+                            aria-controls="reps-picker"
+                            onClick={() => {
+                              // Stays open while a lift is picked, so no
+                              // weight × reps entry is hidden.
+                              if (showRepsPicker && anyRepsLift) return;
+                              setShowRepsPicker((v) => !v);
+                            }}
+                            className={`rounded text-[13px] text-white/55 underline underline-offset-4 transition-colors duration-150 hover:text-white/80 ${FOCUS_RING}`}
+                          >
+                            Don&apos;t know your max?
+                          </button>
+                          {showRepsPicker ? (
+                            <div id="reps-picker" className="mt-3">
+                              <p id="reps-picker-hint" className="text-[13px] text-white/55">
+                                Tap the lifts you&apos;ll enter as weight × reps
+                              </p>
+                              <div role="group" aria-labelledby="reps-picker-hint" className="mt-2 flex flex-wrap gap-2">
+                                {LIFTS.map((lift) => {
+                                  const picked = liftMode[lift] === "reps";
+                                  return (
+                                    <button
+                                      key={lift}
+                                      type="button"
+                                      aria-pressed={picked}
+                                      onClick={() => {
+                                        setLiftMode((prev) => ({ ...prev, [lift]: picked ? "max" : "reps" }));
+                                        if (picked) setLiftReps((prev) => ({ ...prev, [lift]: "" }));
+                                        clearFieldError(lift);
+                                        clearFieldError(`${lift}_reps`);
+                                      }}
+                                      className={`rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
+                                        picked
+                                          ? "border-[#F5F7FA] bg-[#F5F7FA] text-[#0E1014]"
+                                          : "border-[#2A2E36] text-white/65 hover:text-white/85"
+                                      }`}
+                                    >
+                                      {LIFT_LABEL[lift]}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+
                         {LIFTS.map((lift) => (
                           <LiftField
                             key={lift}
                             lift={lift}
                             unitSystem={unitSystem}
                             mode={liftMode[lift]}
-                            onModeChange={(mode) => {
-                              setLiftMode((prev) => ({ ...prev, [lift]: mode }));
-                              clearFieldError(lift);
-                              clearFieldError(`${lift}_reps`);
-                            }}
                             weight={liftWeight[lift]}
                             onWeightChange={(value) => {
                               setLiftWeight[lift](value);
@@ -2078,15 +2128,14 @@ function Field({
 }
 
 /**
- * One lift: a known max, or weight × reps with the estimated max shown under
- * it. In reps mode the weight input keeps the lift's own field id, so a range
+ * One lift: the single max field, or — when picked under "Don't know your
+ * max?" — weight × reps with the estimated max shown under it. In reps mode the weight input keeps the lift's own field id, so a range
  * error on the estimated max points at the weight the athlete typed.
  */
 function LiftField({
   lift,
   unitSystem,
   mode,
-  onModeChange,
   weight,
   onWeightChange,
   reps,
@@ -2098,7 +2147,6 @@ function LiftField({
   lift: Lift;
   unitSystem: UnitSystem;
   mode: LiftMode;
-  onModeChange: (mode: LiftMode) => void;
   weight: string;
   onWeightChange: (v: string) => void;
   reps: string;
@@ -2123,35 +2171,9 @@ function LiftField({
 
   return (
     <div data-field className="scroll-mt-24">
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-white/75">
-          {mode === "reps" ? `${LIFT_LABEL[lift]} weight (${unitLabel})` : `${LIFT_LABEL[lift]} (${unitLabel})`}
-        </label>
-        <div
-          role="group"
-          aria-label={`How to enter your ${LIFT_LABEL[lift].toLowerCase()}`}
-          className="grid shrink-0 grid-cols-2 gap-0.5 rounded-full border border-white/10 bg-black/30 p-0.5"
-        >
-          {(
-            [
-              ["max", "I know my max"],
-              ["reps", "Weight × reps"],
-            ] as const
-          ).map(([value, text]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={mode === value}
-              onClick={() => onModeChange(value)}
-              className={`rounded-full px-2.5 py-1 text-center text-[12px] font-semibold whitespace-nowrap transition-colors duration-150 ${FOCUS_RING} ${
-                mode === value ? "bg-white text-black" : "text-white/65 hover:bg-white/[0.06]"
-              }`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      </div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-white/75">
+        {mode === "reps" ? `${LIFT_LABEL[lift]} weight (${unitLabel})` : `${LIFT_LABEL[lift]} (${unitLabel})`}
+      </label>
 
       <div className={mode === "reps" ? "grid grid-cols-[1fr_6.5rem] gap-2" : ""}>
         <input
@@ -2175,18 +2197,16 @@ function LiftField({
             max={10}
             step={1}
             value={reps}
-            placeholder="Reps"
+            placeholder="5"
             aria-label={`${LIFT_LABEL[lift]} reps (1–10)`}
             onChange={(e) => onRepsChange(e.target.value)}
             aria-invalid={repsProblem ? true : undefined}
             aria-describedby={describedByIds}
             className={`${INPUT} ${repsProblem ? INPUT_ERROR : INPUT_OK} pr-12 tabular-nums`}
           />
-          {reps ? (
-            <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-white/45">
-              reps
-            </span>
-          ) : null}
+          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-white/45">
+            reps
+          </span>
           </div>
         ) : null}
       </div>
