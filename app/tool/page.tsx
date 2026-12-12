@@ -1036,7 +1036,12 @@ export default function ToolPage() {
                                       aria-pressed={picked}
                                       onClick={() => {
                                         setLiftMode((prev) => ({ ...prev, [lift]: picked ? "max" : "reps" }));
-                                        if (picked) setLiftReps((prev) => ({ ...prev, [lift]: "" }));
+                                        // Unpicking clears the lift, so a set's weight
+                                        // never silently becomes a max.
+                                        if (picked) {
+                                          setLiftReps((prev) => ({ ...prev, [lift]: "" }));
+                                          setLiftWeight[lift]("");
+                                        }
                                         clearFieldError(lift);
                                         clearFieldError(`${lift}_reps`);
                                       }}
@@ -1825,36 +1830,33 @@ export default function ToolPage() {
         </div>
       </div>
 
-      {/* Mobile result bar: the saved score and the Blueprint stay in reach
-          while scrolling. Hidden while the inline Blueprint card is on screen;
+      {/* Mobile result bar (floating glass, .sticky-glass in globals.css): the
+          saved score and the Blueprint stay in reach while scrolling. Hidden
+          while the inline Blueprint card is on screen;
           the athlete card and the breakdown stay in the page ("See full
           breakdown"). */}
-      <AnimatePresence>
-        {blueprintProps && result && !ctaOnScreen ? (
-          <motion.div
-            key="result-bar"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.2, ease: EASE }}
-            className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden"
-          >
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0E1014] py-2 pl-4 pr-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="text-xs text-white/60">Hybrid Score</span>
-                <span className="text-[18px] font-semibold tabular-nums text-[#DFFF00]">{result.hybridScore}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => startBlueprint(router, blueprintProps, "sticky")}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#DFFF00] px-4 text-sm font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
-              >
-                Build my Blueprint
-              </button>
+      {blueprintProps && result ? (
+        <div
+          aria-hidden={ctaOnScreen}
+          inert={ctaOnScreen}
+          data-shown={!ctaOnScreen}
+          className="sticky-glass lg:hidden"
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="text-xs text-white/60">Hybrid Score</span>
+              <span className="text-[18px] font-semibold tabular-nums text-[#DFFF00]">{result.hybridScore}</span>
             </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            <button
+              type="button"
+              onClick={() => startBlueprint(router, blueprintProps, "sticky")}
+              className={`inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-sm font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
+            >
+              Build my Blueprint
+            </button>
+          </div>
+        </div>
+      ) : null}
     </section>
     </MotionConfig>
   );

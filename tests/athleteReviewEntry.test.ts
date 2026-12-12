@@ -154,7 +154,8 @@ describe("results page: Blueprint invitation", () => {
     // The mobile bar's lime "Build my Blueprint" is the same action, and only
     // shows while the inline card is off screen: never two at once.
     const bar = tool.slice(tool.indexOf("Mobile result bar"), tool.indexOf("</MotionConfig>"));
-    assert.match(bar, /blueprintProps && result && !ctaOnScreen/);
+    assert.match(bar, /data-shown=\{!ctaOnScreen\}/);
+    assert.match(bar, /inert=\{ctaOnScreen\}/);
     assert.match(bar, /startBlueprint\(router, blueprintProps, "sticky"\)/);
     assert.equal(cta.match(/bg-\[#DFFF00\]/g)?.length, 1);
   });

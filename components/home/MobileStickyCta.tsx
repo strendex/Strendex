@@ -6,7 +6,8 @@
  * It appears once the hero's CTA has scrolled up out of view and goes away
  * as soon as the final CTA section reaches the screen. It stays away below
  * that point too, so it never covers the final CTA or the footer links.
- * Same destination as the hero CTA.
+ * Same destination as the hero CTA. Floating glass styles and motion:
+ * `.sticky-glass` in app/globals.css (shared with the result bar).
  */
 
 import { useEffect, useState } from "react";
@@ -46,17 +47,8 @@ export default function MobileStickyCta() {
   }, []);
 
   return (
-    <div
-      aria-hidden={!shown}
-      inert={!shown}
-      className={
-        "fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-base px-4 pt-3 " +
-        "pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden " +
-        "transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none " +
-        (shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0")
-      }
-    >
-      <CtaButton href="/tool" placement="sticky" className="w-full">
+    <div aria-hidden={!shown} inert={!shown} data-shown={shown} className="sticky-glass md:hidden">
+      <CtaButton href="/tool" placement="sticky" className="h-12 w-full rounded-[14px] sm:h-12">
         Test yourself
       </CtaButton>
     </div>
