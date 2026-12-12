@@ -196,6 +196,8 @@ export class FakeReports implements ReportRepository {
   completeErrors: Error[] = [];
   failError: Error | null = null;
   viewError: Error | null = null;
+  /** blueprint_order_browsers: extra browsers per order id, added by saved links. */
+  linked = new Map<string, Set<string>>();
   clock: () => number;
 
   constructor(clock: () => number = Date.now) {
@@ -224,7 +226,11 @@ export class FakeReports implements ReportRepository {
   }
 
   private find(owner: Owner, orderId: string | null) {
-    const mine = this.orders.filter((o) => o.browserTokenHash === owner.browserTokenHash && o.livemode === owner.livemode);
+    const mine = this.orders.filter(
+      (o) =>
+        o.livemode === owner.livemode &&
+        (o.browserTokenHash === owner.browserTokenHash || (this.linked.get(o.id)?.has(owner.browserTokenHash) ?? false)),
+    );
     if (orderId) return mine.find((o) => o.id === orderId);
     return mine.sort((a, b) => Number(b.paymentStatus === "paid") - Number(a.paymentStatus === "paid") || b.createdAt - a.createdAt)[0];
   }
@@ -253,6 +259,17 @@ export class FakeReports implements ReportRepository {
       return as("cooldown", { retryAfterSeconds: Math.ceil((r.retryAfter - this.clock()) / 1000) });
     }
     return as("retry");
+  }
+
+  async addBrowser(orderId: string, browserTokenHash: string, livemode: boolean) {
+    const o = this.orders.find((x) => x.id === orderId && x.livemode === livemode && x.paymentStatus === "paid");
+    if (!o) return "not_found" as const;
+    const set = this.linked.get(orderId) ?? new Set<string>();
+    if (o.browserTokenHash === browserTokenHash || set.has(browserTokenHash)) return "already" as const;
+    if (set.size >= 20) return "full" as const;
+    set.add(browserTokenHash);
+    this.linked.set(orderId, set);
+    return "added" as const;
   }
 
   async view(owner: Owner, orderId: string | null) {

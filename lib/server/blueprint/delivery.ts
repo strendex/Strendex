@@ -43,6 +43,7 @@ import type { ScoreRepository } from "@/lib/server/scoreRepository";
 
 import { assembleV2Result, prepareBlueprint, writeAiText, type AiTextOutcome, type ModelUsage } from "./generateReport";
 import type { ClaimResult, Owner, ReportRepository, ReportStatus } from "./reportRepository";
+import { linkKey, savedLinkUrl } from "./savedLink";
 
 const ROUTE = "/api/blueprint/report";
 const MAX_BODY_BYTES = 1024;
@@ -79,7 +80,14 @@ const AFTER_SERVER_PROBLEM_SECONDS = 600;
 export type ReportReadDeps = {
   config: DeliveryConfig;
   reports: ReportRepository;
+  /** BLUEPRINT_LINK_SECRET. Null: no saved link is offered. */
+  linkSecret?: string | null;
 };
+
+/** States of a paid order, the only ones whose owner is given a saved link. */
+const LINKABLE: ReadonlySet<ReportStatus["state"]> = new Set([
+  "review", "ready", "generating", "retry", "cooldown", "exhausted", "complete",
+]);
 
 export type GenerationDeps = {
   reports: ReportRepository;
@@ -106,7 +114,7 @@ type PublicState = ReportStatus["state"] | "unavailable" | "rate_limited" | "inv
 function reply(
   state: PublicState,
   status: number,
-  extra: { orderId?: string | null; retryAfterSeconds?: number | null; result?: unknown } = {},
+  extra: { orderId?: string | null; retryAfterSeconds?: number | null; result?: unknown; savedLink?: string } = {},
 ) {
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (extra.retryAfterSeconds) headers["Retry-After"] = String(extra.retryAfterSeconds);
@@ -141,16 +149,26 @@ export async function handleReportGet(req: Request, deps: ReportReadDeps) {
   }
   if (status.state === "not_found") return notFound();
 
+  // Only the order's own owner gets here, and only for that one order.
+  const savedLink =
+    deps.linkSecret && status.orderId && LINKABLE.has(status.state)
+      ? { savedLink: savedLinkUrl(deps.config.siteOrigin, status.orderId, linkKey(deps.linkSecret, status.orderId, deps.config.livemode)) }
+      : {};
+
   if (status.state === "complete") {
     // Either format renders: a v2 report, or an original (ar-v11) one.
     if (status.schemaVersion !== REPORT_SCHEMA_VERSION || !isRenderableResult(status.report)) {
       logError("stored report unreadable", { route: ROUTE, event: "schema_mismatch" });
-      return renewCookie(reply("review", 200, { orderId: status.orderId }), me.token, deps.config);
+      return renewCookie(reply("review", 200, { orderId: status.orderId, ...savedLink }), me.token, deps.config);
     }
-    return renewCookie(reply("complete", 200, { orderId: status.orderId, result: status.report }), me.token, deps.config);
+    return renewCookie(
+      reply("complete", 200, { orderId: status.orderId, result: status.report, ...savedLink }),
+      me.token,
+      deps.config,
+    );
   }
   return renewCookie(
-    reply(status.state, 200, { orderId: status.orderId, retryAfterSeconds: status.retryAfterSeconds }),
+    reply(status.state, 200, { orderId: status.orderId, retryAfterSeconds: status.retryAfterSeconds, ...savedLink }),
     me.token,
     deps.config,
   );

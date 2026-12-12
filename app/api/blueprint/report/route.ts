@@ -8,6 +8,7 @@ import { after, NextResponse } from "next/server";
 import { aiTextModelSettings } from "@/lib/athleteReview/modelSettings";
 import { handleReportGet, handleReportPost } from "@/lib/server/blueprint/delivery";
 import { createSupabaseReportRepository } from "@/lib/server/blueprint/reportRepository";
+import { loadLinkSecret } from "@/lib/server/blueprint/savedLink";
 import { logError, logInfo } from "@/lib/server/logging";
 import { loadDeliveryConfig, loadGenerationConfig } from "@/lib/server/payments/config";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
@@ -40,7 +41,11 @@ export async function GET(req: Request) {
   const config = deliveryOrNull();
   if (!config) return unavailable();
   try {
-    return await handleReportGet(req, { config, reports: createSupabaseReportRepository(getSupabaseAdmin()) });
+    return await handleReportGet(req, {
+      config,
+      reports: createSupabaseReportRepository(getSupabaseAdmin()),
+      linkSecret: loadLinkSecret(process.env),
+    });
   } catch (error: unknown) {
     if (error instanceof ServerConfigError) return unavailable();
     throw error;

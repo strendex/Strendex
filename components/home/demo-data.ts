@@ -29,6 +29,8 @@
  */
 
 /** Raw benchmark inputs. Kilograms, matching the engine's internal unit. */
+import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/contents";
+
 export const DEMO_INPUTS = {
   bodyweightKg: 82,
   strength: [
@@ -110,21 +112,8 @@ export const REVIEW_EXAMPLE = {
     "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
 } as const;
 
-/** The rest of the Blueprint: each row is a real report section. */
-export const REVIEW_CONTENTS = [
-  {
-    title: "Your training week",
-    detail: "Each session with its type, duration and effort.",
-  },
-  {
-    title: "Eight weeks in three phases",
-    detail: "How training changes across the block, with recovery guidance.",
-  },
-  {
-    title: "A week 8 retest",
-    detail: "What to retest, how to test it, and what progress looks like.",
-  },
-] as const;
+/** The rest of the Blueprint: the same list the intro and paywall show. */
+export const REVIEW_CONTENTS = BLUEPRINT_DELIVERABLES;
 
 /**
  * Illustrative standings. Handles are obviously non-identifying placeholders,

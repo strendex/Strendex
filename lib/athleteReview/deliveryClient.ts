@@ -26,6 +26,8 @@ export type Delivery = {
   retryAfterSeconds: number | null;
   /** Only with state "complete": the original (ar-v11) report or a Blueprint v2 report. */
   result: BlueprintResult | null;
+  /** The order's saved Blueprint link, for its owner. Absent when links are switched off. */
+  savedLink?: string;
 };
 
 type FetchImpl = (input: string, init: RequestInit) => Promise<Response>;
@@ -45,6 +47,17 @@ function asResult(value: unknown): BlueprintResult | null {
   return isRenderableResult(value) ? value : null;
 }
 
+/** Only a link to this site's open page, so nothing else can be shown as one. */
+function savedLinkOf(value: unknown): boolean {
+  if (typeof value !== "string" || value.length > 300) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.hostname === "localhost") && url.pathname === "/athlete-review/open" && url.hash.length > 1;
+  } catch {
+    return false;
+  }
+}
+
 export function interpretDelivery(payload: unknown): Delivery {
   if (!isRecord(payload)) return delivery("unavailable");
   const state = payload.state;
@@ -57,6 +70,7 @@ export function interpretDelivery(payload: unknown): Delivery {
     retryAfterSeconds: typeof payload.retryAfterSeconds === "number" ? payload.retryAfterSeconds : null,
     // A start answers "complete" without the report: the next read has it.
     result: state === "complete" ? asResult(payload.result) : null,
+    ...(savedLinkOf(payload.savedLink) ? { savedLink: payload.savedLink as string } : {}),
   };
 }
 
@@ -176,7 +190,7 @@ export function deliveryNotice(d: Delivery): DeliveryNotice {
     case "not_found":
       return notice(
         "No Blueprint in this browser",
-        "A Blueprint opens only in the browser that bought it. If you paid in another browser or device, open it there.",
+        "A Blueprint opens in the browser that bought it, or from your saved Blueprint link. If you paid in another browser or device, open it there.",
         "home", "Back to Strendex",
       );
     case "rate_limited":

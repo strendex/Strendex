@@ -48,7 +48,7 @@ export default function MobileStickyCta() {
 
   return (
     <div aria-hidden={!shown} inert={!shown} data-shown={shown} className="sticky-glass md:hidden">
-      <CtaButton href="/tool" placement="sticky" className="h-12 w-full rounded-[14px] sm:h-12">
+      <CtaButton href="/tool" placement="sticky" className="w-full">
         Test yourself
       </CtaButton>
     </div>

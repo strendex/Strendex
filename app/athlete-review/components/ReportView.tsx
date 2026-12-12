@@ -24,9 +24,11 @@ import { KICKER_CLASS } from "./report/shared";
 export default function ReportView({
   result,
   onRetake,
+  savedLink,
 }: {
   result: AthleteReviewResponse;
   onRetake?: () => void;
+  savedLink?: string;
 }) {
   const { report } = result;
 
@@ -49,7 +51,7 @@ export default function ReportView({
       <TrainingDirection report={report} />
       <EightWeekPlan report={report} />
       <Retest result={result} />
-      <ReportActions report={report} onRetake={onRetake} />
+      <ReportActions report={report} onRetake={onRetake} savedLink={savedLink} />
     </article>
   );
 }

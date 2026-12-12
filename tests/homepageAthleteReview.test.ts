@@ -123,18 +123,21 @@ describe("homepage Performance Blueprint section renders", () => {
       REVIEW_EXAMPLE.limiter,
       "Training focus",
       "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
-      "Your training week",
-      "Eight weeks in three phases",
+      "Every session for 8 weeks",
+      "Run distances and paces",
+      "How-to tips and warm-ups",
+      "Recovery, and what to do when things go wrong",
       "A week 8 retest",
     ]) {
       assert.ok(text.includes(line), line);
     }
   });
 
-  it("offers 'Build my Blueprint', says it is paid, and shows no amount", () => {
+  it("offers 'Build my Blueprint' and says nothing about payment", () => {
     assert.match(text, /Performance Blueprint/);
     assert.match(text, /Build my Blueprint/);
-    assert.match(text, /Starts with your free Hybrid Score\. The complete Blueprint is paid\./);
+    assert.match(text, /Starts with your free Hybrid Score\./);
+    assert.doesNotMatch(text, /paid|purchase|bought|price|Blueprint is free/i);
     assert.doesNotMatch(text, /\$|USD|5\.00|one-time|subscription/);
     assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
     assert.match(html, /href="\/athlete-review"/);

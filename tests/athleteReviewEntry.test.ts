@@ -275,7 +275,7 @@ describe("intro once a result has carried over", () => {
 
   it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "The complete Blueprint is paid.", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "Five steps on your background", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -304,11 +304,12 @@ describe("intro once a result has carried over", () => {
     }
   });
 
-  it("says the Blueprint is paid, without the amount", () => {
+  it("says nothing about payment before the paywall", () => {
     for (const resuming of [false, true]) {
       const page = text(intro(resuming));
       assert.doesNotMatch(page, AMOUNT);
-      assert.match(page, /The complete Blueprint is paid\. Your Hybrid Score stays free\./);
+      assert.doesNotMatch(page, /paid|stays free|bought|purchase|price|Blueprint is free/i);
+      assert.match(page, /Already have a Blueprint\? Open it/);
     }
     const page = text(intro(false));
     assert.match(page, /Five steps/);
@@ -357,10 +358,12 @@ describe("landing for direct visitors", () => {
     assert.doesNotMatch(page, /already loaded|Carried over/);
   });
 
-  it("says the Blueprint is paid, without the amount", () => {
+  it("says nothing about payment, and keeps the free Hybrid Score", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
     assert.doesNotMatch(page, AMOUNT);
-    assert.match(page, /The complete Blueprint is paid\./);
+    assert.doesNotMatch(page, /paid|bought|purchase|price|Blueprint is free/i);
+    assert.match(page, /Your Hybrid Score is free/);
+    assert.match(page, /Already have a Blueprint\? Open it/);
     assert.match(page, /Five steps on your background, training, goals and recovery\./);
   });
 
@@ -395,7 +398,7 @@ describe("the paywall", () => {
 
   it("puts one line of purchase terms under the buy button, linking the refund policy, terms and privacy policy", () => {
     assert.ok(page.includes("One-time US$5.00 · 14-day refund · By continuing you agree to the Terms and Privacy Policy"));
-    const line = html.match(/<p class="mt-3 text-xs[^"]*">One-time[\s\S]*?<\/p>/)?.[0] ?? "";
+    const line = html.match(/<p class="mt-4 text-xs[^"]*">One-time[\s\S]*?<\/p>/)?.[0] ?? "";
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
     assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
@@ -419,7 +422,7 @@ describe("the paywall", () => {
     assert.doesNotMatch(render(false), /cancelled/);
   });
 
-  it("requests nothing itself: only the checkout client does", () => {
+  it("requests nothing itself: only the checkout and preview clients do", () => {
     assert.doesNotMatch(source, /[^a-zA-Z]fetch\(|\/api\/|<form|ReportView/);
   });
 
@@ -446,7 +449,20 @@ describe("one screen can ask for a paid Blueprint, and only the paywall can sell
     for (const f of files) assert.doesNotMatch(read(f), /["'`]\/api\/athlete-review/, f);
     assert.deepEqual(
       files.filter((f) => /["'`]\/api\/blueprint/.test(read(f))),
-      ["../lib/athleteReview/checkoutClient.ts", "../lib/athleteReview/deliveryClient.ts"],
+      [
+        "../lib/athleteReview/checkoutClient.ts",
+        "../lib/athleteReview/deliveryClient.ts",
+        "../lib/athleteReview/previewClient.ts",
+        "../lib/athleteReview/savedLinkClient.ts",
+      ],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/previewClient/.test(read(f))),
+      ["../app/athlete-review/components/PaywallPreview.tsx", "../app/athlete-review/components/PaywallScreen.tsx", "../app/athlete-review/components/PaywallWeekOne.tsx"],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/savedLinkClient/.test(read(f))),
+      ["../app/athlete-review/open/OpenSavedLink.tsx"],
     );
     assert.deepEqual(
       files.filter((f) => /import [^;]*athleteReview\/deliveryClient/.test(read(f))),

@@ -1,7 +1,7 @@
 // The Performance Blueprint's display price. Pure constants — no I/O and no
 // imports. Shown in exactly one place: the paywall after the completed
 // questionnaire (app/athlete-review/components/PaywallScreen.tsx). Earlier
-// screens may say the Blueprint is paid, but never the amount.
+// screens before the paywall say nothing about payment.
 //
 // Display only. Nothing here charges, gates or links to a checkout; payment
 // arrives in a later release.

@@ -1797,7 +1797,8 @@ describe("boundaries around the payment code", () => {
   }
 
   it("keeps Stripe and payment code out of everything but its four routes", () => {
-    const allowed = new Set(["app/api/blueprint/checkout/route.ts", "app/api/blueprint/report/route.ts", "app/api/stripe/webhook/route.ts", "app/api/cron/blueprint-cleanup/route.ts"]);
+    // The preview and saved-link routes read the delivery configuration only.
+    const allowed = new Set(["app/api/blueprint/checkout/route.ts", "app/api/blueprint/report/route.ts", "app/api/blueprint/preview/route.ts", "app/api/blueprint/claim/route.ts", "app/api/stripe/webhook/route.ts", "app/api/cron/blueprint-cleanup/route.ts"]);
     for (const file of [...sourceFiles("app"), ...sourceFiles("components")]) {
       if (allowed.has(file)) continue;
       assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /from ["']stripe["']|server\/payments/, file);

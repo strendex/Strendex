@@ -3,8 +3,8 @@
 // Entry and generating screens for the Performance Blueprint.
 //
 // IntroScreen: a result has carried over — show it back to the athlete, say
-// what the Blueprint gives them, then start. It says the Blueprint is paid; the
-// amount appears only on the paywall (PaywallScreen.tsx).
+// what the Blueprint gives them, then start. Nothing before the paywall
+// (PaywallScreen.tsx) mentions payment.
 // LandingState: no usable result — send them to the free calculator first.
 
 import { useEffect, useState } from "react";
@@ -22,11 +22,11 @@ import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON } from "./primitives";
 const DISPLAY_H1 =
   "font-display text-[clamp(36px,10vw,64px)] uppercase leading-[0.95] tracking-[0.005em] text-white";
 
-/** For someone who already bought one: it opens only in the browser that paid. */
+/** For someone who already has one. */
 function MyBlueprintLink() {
   return (
     <p className="mt-3 text-[13px] leading-relaxed text-white/60">
-      Already bought a Blueprint in this browser?{" "}
+      Already have a Blueprint?{" "}
       <Link
         href={MY_BLUEPRINT_HREF}
         className={`rounded text-white/80 underline underline-offset-4 hover:text-white ${FOCUS_RING}`}
@@ -111,10 +111,9 @@ export function LandingState({ notice }: { notice?: string } = {}) {
           <Link href="/tool?intent=athlete-review" className={`${PRIMARY_BUTTON} w-full`}>
             Get my free Hybrid Score
           </Link>
-          <p className="mt-3 text-center text-xs leading-relaxed text-white/45">
-            Your Hybrid Score is free, with no account required. The complete
-            Blueprint is paid. Already scored? Your result carries over in the
-            tab you scored it in.
+          <p className="mt-4 text-center text-xs leading-relaxed text-white/45">
+            Your Hybrid Score is free, with no account required. Already
+            scored? Your result carries over in the tab you scored it in.
           </p>
           <div className="text-center">
             <MyBlueprintLink />
@@ -344,8 +343,7 @@ export function IntroScreen({
           ) : null}
         </div>
         <p className="mt-3 max-w-[46ch] text-[13px] leading-relaxed text-white/60 lg:text-[14px]">
-          {resuming ? "Your answers are saved." : "Five steps on your background, training, goals and recovery."}{" "}
-          The complete Blueprint is paid. Your Hybrid Score stays free.
+          {resuming ? "Your answers are saved." : "Five steps on your background, training, goals and recovery."}
         </p>
         <MyBlueprintLink />
       </div>
