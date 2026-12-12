@@ -562,6 +562,7 @@ export default function ToolPage() {
     // Reps for a weight × reps lift are checked first: until they are valid
     // there is no estimated max for the canonical validator to check.
     if (from === 2) {
+      // Reps first: until they are valid there is no estimated max to check.
       for (const lift of LIFTS) {
         if (liftMode[lift] !== "reps") continue;
         const reps = parseReps(liftReps[lift]);
@@ -569,11 +570,13 @@ export default function ToolPage() {
           showError({ code: "INVALID_REPS", field: `${lift}_reps`, message: reps.message, canRetry: false });
           return;
         }
-        // An estimated max must pass the same limits as a typed one, with the
-        // same message, before Continue. The full form can't be checked yet
-        // (no run time), so check this lift alone through the SAME canonical
-        // validator: the other lifts set to bodyweight and a stand-in run,
-        // so the only thing that can fail here is this lift.
+      }
+      // Every lift, typed or estimated, must pass its limits before Continue,
+      // with the validator's own message. The full form can't be checked yet
+      // (no run time), so check each lift alone through the SAME canonical
+      // validator: the other lifts set to bodyweight and a stand-in run, so
+      // the only thing that can fail here is that lift.
+      for (const lift of LIFTS) {
         const probe = buildScoreRequestDraft({
           ...currentForm,
           bench: weight,
@@ -1230,7 +1233,11 @@ export default function ToolPage() {
                             localStorage.setItem("strendex_name", value);
                             clearFieldError("display_name");
                           }}
-                          hint="Shown on your athlete card, and on the leaderboard only if you publish."
+                          hint={
+                            LEADERBOARD_PLACEMENT_AVAILABLE
+                              ? "Shown on your athlete card, and on the leaderboard only if you publish."
+                              : "Shown on your athlete card."
+                          }
                           error={nameError ?? errorFor("display_name")}
                         />
 
