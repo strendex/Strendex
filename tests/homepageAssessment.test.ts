@@ -67,7 +67,7 @@ describe("homepage copy", () => {
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {
-    for (const file of ["../components/Header.tsx", "../components/home/Hero.tsx", "../components/home/FinalCTA.tsx"]) {
+    for (const file of ["../components/HeaderTestButton.tsx", "../components/home/Hero.tsx", "../components/home/FinalCTA.tsx", "../components/home/MobileStickyCta.tsx"]) {
       const source = flat(file);
       assert.match(source, /Test yourself/, file);
       assert.doesNotMatch(source, /Get your Hybrid Score/, file);

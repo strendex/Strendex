@@ -68,9 +68,11 @@ describe("calculator", () => {
 
   it("maps every field the validator can name to the step that owns it", () => {
     const map = tool.slice(tool.indexOf("const FIELD_STEP"), tool.indexOf("};", tool.indexOf("const FIELD_STEP")));
-    for (const field of ["display_name", "bodyweight", "bench", "squat", "deadlift", "run_distance", "run_seconds"]) {
+    for (const field of ["bodyweight", "bench", "squat", "deadlift", "run_distance", "run_seconds"]) {
       assert.match(map, new RegExp(`\\b${field}: [1-3],`), field);
     }
+    // The optional display name lives on the review step (funnel session 1).
+    assert.match(map, /\bdisplay_name: 4,/);
   });
 });
 

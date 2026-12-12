@@ -132,14 +132,14 @@ describe("calculator placement uses the shared leaderboard rule", () => {
     assert.match(source, /LEADERBOARD_PLACEMENT_AVAILABLE && result\?\.leaderboard\s*\?\s*`#\$\{result\.leaderboard\.rank\} \/ \$\{result\.leaderboard\.total\}`\s*:\s*"CAN YOU BEAT THIS\?"/);
     // The review snapshot gets the server's values or null — never a default —
     // whether or not placement is shown on screen.
-    assert.match(source, /rank=\{saved\.result\.leaderboard\?\.rank \?\? null\}/);
-    assert.match(source, /totalAthletes=\{saved\.result\.leaderboard\?\.total \?\? null\}/);
+    assert.match(source, /rank: saved\.result\.leaderboard\?\.rank \?\? null,/);
+    assert.match(source, /totalAthletes: saved\.result\.leaderboard\?\.total \?\? null,/);
     // Every link to /rankings sits behind the same gate.
     assert.equal(source.match(/href="\/rankings"/g)?.length, 2);
     assert.match(source, /\{LEADERBOARD_PLACEMENT_AVAILABLE \? \(\s*<Link href="\/rankings" className=\{BTN_SECONDARY\}>\s*View rankings/);
     assert.match(source, /\{LEADERBOARD_PLACEMENT_AVAILABLE \? \(\s*<Link\s+href="\/rankings"[^>]*>\s*Open rankings/);
     // No placement-derived percentage anywhere on the page.
-    assert.match(source, /betterThanPercent=\{null\}/);
+    assert.match(source, /betterThanPercent: null,/);
     assert.equal(/beatPercent/.test(source), false);
   });
 });

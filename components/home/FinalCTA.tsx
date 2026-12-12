@@ -15,17 +15,18 @@
  */
 
 import CtaButton from "./CtaButton";
+import { FINAL_CTA_ID } from "./MobileStickyCta";
 import { Reveal } from "./motion";
 
 export default function FinalCTA() {
   return (
-    <section className="border-t border-hairline py-[clamp(40px,5vw,64px)]">
+    <section id={FINAL_CTA_ID} className="border-t border-hairline py-[clamp(40px,5vw,64px)]">
       <Reveal>
         <div className="flex flex-col items-start gap-7 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
           <h2 className="max-w-[22ch] text-balance text-[clamp(26px,3vw,40px)] font-semibold leading-[1.12] tracking-[-0.025em] text-ink">
             See what your training says about you.
           </h2>
-          <CtaButton href="/tool" className="w-full shrink-0 sm:w-auto">
+          <CtaButton href="/tool" placement="final" className="w-full shrink-0 sm:w-auto">
             Test yourself
           </CtaButton>
         </div>

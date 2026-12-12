@@ -148,7 +148,7 @@ describe("the run as entered reaches the server, and is re-converted there", () 
 
   it("the calculator carries the run as entered, and the review page requires it", () => {
     const tool = read("../app/tool/page.tsx");
-    assert.match(tool.slice(tool.indexOf("<AthleteReviewCTA")), /runSeconds: saved\.inputs\.run_seconds/);
+    assert.match(tool.slice(tool.indexOf("const blueprintProps")), /runSeconds: saved\.inputs\.run_seconds/);
     const page = read("../app/athlete-review/page.tsx");
     assert.match(page, /!snapshotHasRunContext\(snap\)/);
   });

@@ -10,6 +10,10 @@
 // The benchmark snapshot transfers via sessionStorage; the server re-derives
 // all canonical numbers from raw inputs.
 //
+// Arriving from the score's "Build my Blueprint" (?from=score) with a result
+// carried over skips the intro and opens question 1; every other arrival
+// (nav, home, a direct link) sees the intro.
+//
 // Which screen shows comes from the URL (?step=…, lib/athleteReview/flow.ts),
 // so a refresh reopens the same step and the browser's back and forward
 // buttons move between steps. Answers are kept in this tab throughout.
@@ -116,6 +120,9 @@ function BlueprintFlow() {
   // Analytics only: answers were already saved when the page loaded. This is
   // what athlete_review_started's mode: "resume" has always meant.
   const resumedOnLoad = useRef(false);
+  // True from boot until question 1 shows, when arriving from the score: the
+  // intro is never drawn on the way.
+  const [openingQuestions, setOpeningQuestions] = useState(false);
 
   // The screen an on-page Back stepped through history to reach.
   const pendingBack = useRef<FlowView | null>(null);
@@ -158,7 +165,27 @@ function BlueprintFlow() {
     }
     setRunUnit(saved?.runUnit ?? defaultDistanceUnit(snap.inputs.unitSystem));
     setEntry("ready");
+
+    // From the score's CTA: straight to question 1, replacing this entry so
+    // Back from question 1 still reaches the intro, not the bare ?from= URL.
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("from") === "score" && viewFromSearch(params).phase === "intro") {
+      setOpeningQuestions(true);
+      trackAthleteReview("athlete_review_started", {
+        mode: resumedOnLoad.current ? "resume" : "fresh",
+        source: "score_cta",
+      });
+      window.history.replaceState(
+        {},
+        "",
+        PATHNAME + viewToSearch({ phase: "assessment", step: 1, editing: false }),
+      );
+    }
   }, []);
+
+  // Question 1 is showing: the skip is done (adjusted during render, so the
+  // intro can be reached normally afterwards, e.g. Back from question 1).
+  if (openingQuestions && view.phase !== "intro") setOpeningQuestions(false);
 
   // A new screen: clear flagged questions, start at the top. After an on-page
   // Back through history, make sure the screen is the one Back meant (lib/athleteReview/flow.ts settleBack).
@@ -251,7 +278,7 @@ function BlueprintFlow() {
   if (shown.phase === "delivery") {
     // Needs no result or answers: a wallet app may return in another tab.
     content = <DeliveryScreen key={viewKey} orderId={shown.orderId} />;
-  } else if (entry === "booting") {
+  } else if (entry === "booting" || (openingQuestions && shown.phase === "intro")) {
     content = <div className="min-h-[40vh]" aria-hidden="true" />;
   } else if (entry === "landing" || !snapshot) {
     content = <LandingState notice={landingNotice} />;
@@ -283,7 +310,10 @@ function BlueprintFlow() {
         answers={answers}
         runUnit={runUnit}
         onEditStep={(target) => go({ phase: "assessment", step: target, editing: true })}
-        onContinue={() => go({ phase: "paywall" })}
+        onContinue={() => {
+          trackAthleteReview("athlete_review_answers_reviewed");
+          go({ phase: "paywall" });
+        }}
       />
     );
   } else if (shown.phase === "paywall") {
