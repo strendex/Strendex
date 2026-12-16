@@ -154,13 +154,13 @@ function PurchaseTerms() {
       <Link href="/refunds" className={SMALL_LINK}>
         14-day refund
       </Link>{" "}
-      · Secure checkout by Stripe ·{" "}
+      · Secure checkout by Stripe · By continuing you agree to the{" "}
       <Link href="/terms" className={SMALL_LINK}>
         Terms
-      </Link>
-      /
+      </Link>{" "}
+      and{" "}
       <Link href="/privacy" className={SMALL_LINK}>
-        Privacy
+        Privacy Policy
       </Link>
     </p>
   );

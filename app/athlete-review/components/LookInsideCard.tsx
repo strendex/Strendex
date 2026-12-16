@@ -37,7 +37,7 @@ export default function LookInsideCard({ session }: { session: LookInside }) {
         ))}
       </ul>
       <p className="mt-2 text-[13px] leading-relaxed text-white/60">
-        + {session.totalSessions - 1} more sessions with exact weights, runs and paces
+        + {session.totalSessions - 1} more sessions, all built from your numbers
       </p>
     </section>
   );

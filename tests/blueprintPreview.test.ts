@@ -219,7 +219,7 @@ describe("the look-inside card", () => {
     assert.match(html, /bp-lift\)\][^>]*>Lifting</);
     const rows = html.match(/<li[^>]*>/g)!;
     assert.deepEqual(rows.map((r) => r.includes("opacity-45")), [false, false, true]);
-    assert.match(html.replace(/<!-- -->/g, ""), /\+ 47 more sessions with exact weights, runs and paces/);
+    assert.match(html.replace(/<!-- -->/g, ""), /\+ 47 more sessions, all built from your numbers/);
     assert.doesNotMatch(html, /<button|aria-haspopup/, "no units menu");
     assert.match(render({ day: "Tuesday", kind: "run", items: [{ name: "Easy run", spec: "x" }], totalSessions: 8 }), /bp-run\)\][^>]*>Running</);
   });

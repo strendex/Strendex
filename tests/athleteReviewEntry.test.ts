@@ -397,7 +397,7 @@ describe("the paywall", () => {
       "Built from your 61 Hybrid Score and your answers.",
       "US$5 one-time · tax included",
       "Continue to payment",
-      "14-day refund · Secure checkout by Stripe · Terms / Privacy",
+      "14-day refund · Secure checkout by Stripe · By continuing you agree to the Terms and Privacy Policy",
       "What’s included",
       "Back to my answers",
     ].map((t) => page.indexOf(t));
@@ -409,7 +409,7 @@ describe("the paywall", () => {
     const line = html.slice(html.indexOf("Continue to payment"));
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
-    assert.match(line, /href="\/privacy"[^>]*>Privacy<\/a>/);
+    assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
     assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages are written by AI/);
   });
 
