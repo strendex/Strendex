@@ -7,13 +7,11 @@
 // action stays disabled and says so. Paying happens on Stripe's page. Nothing
 // here grants access to a report.
 //
-// Above the price: the athlete's real week 1 (lib/athleteReview/previewClient.ts) and
-// a blurred, static stand-in for weeks 2–8. Its space is reserved while it
-// loads, and it collapses if it fails; either way the payment button keeps its
-// place on screen. On phones a glass bar carries the price and the payment
-// button while the main one is off screen.
+// A short checkout page: on a 390×844 phone the whole price card, button
+// included, fits the first screen. The "A look inside" card sits below the
+// price card and appears only once it has loaded, so nothing above it moves.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { trackAthleteReview } from "@/lib/athleteReview/analytics";
 import {
@@ -24,34 +22,11 @@ import {
 } from "@/lib/athleteReview/checkoutClient";
 import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/contents";
 import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
-import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
-import { fetchWeekOnePreview, type WeekOnePreview } from "@/lib/athleteReview/previewClient";
-import { GOAL_OPTIONS } from "@/lib/athleteReview/questions";
+import { BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
+import { fetchLookInside, type LookInside } from "@/lib/athleteReview/previewClient";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
-import { LockedWeeks, WeekOneHeading, WeekOneSkeleton } from "./PaywallPreview";
+import LookInsideCard from "./LookInsideCard";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
-
-/** The main "Continue to payment" button, watched by the sticky bar. */
-export const PAY_BUTTON_ID = "paywall-pay";
-
-type WeekOneComponent = (props: { preview: WeekOnePreview }) => ReactNode;
-type PreviewState =
-  | { status: "loading" }
-  | { status: "ready"; preview: WeekOnePreview; Week: WeekOneComponent }
-  | { status: "failed" };
-
-/** The data and the panel's code arrive together, so the panel appears in one step. */
-async function loadWeekOne(
-  snapshot: ResultSnapshotV1,
-  answers: Partial<AssessmentAnswers>,
-  signal: AbortSignal,
-): Promise<PreviewState> {
-  const [preview, Week] = await Promise.all([
-    fetchWeekOnePreview(snapshot, answers, { signal }),
-    import("./PaywallWeekOne").then((m) => m.default as WeekOneComponent).catch(() => null),
-  ]);
-  return preview && Week ? { status: "ready", preview, Week } : { status: "failed" };
-}
 
 export type PaymentState =
   | { status: "checking" }
@@ -60,7 +35,7 @@ export type PaymentState =
   | { status: "starting" }
   | { status: "problem"; problem: CheckoutProblem; retry: "check" | "pay" };
 
-const PAY_BUTTON = "mt-5 w-full";
+const PAY_BUTTON = "mt-4 w-full";
 const DISABLED_BUTTON =
   "inline-flex h-[52px] w-full cursor-not-allowed items-center justify-center rounded-[14px] border border-dashed border-white/20 px-6 text-[16px] font-semibold text-white/50";
 
@@ -80,11 +55,9 @@ export function PaymentAction({
   let message = "";
 
   if (state.status === "ready") {
-    message = "You’ll complete payment on Stripe’s secure checkout page.";
     action = (
       <button
         type="button"
-        id={PAY_BUTTON_ID}
         onClick={onPay}
         aria-describedby="checkout-status"
         className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}
@@ -164,7 +137,7 @@ export function PaymentAction({
       <p
         id="checkout-status"
         role={state.status === "problem" ? "alert" : "status"}
-        className="mt-3 min-h-5 text-[13px] leading-relaxed text-white/65"
+        className={`text-[13px] leading-relaxed text-white/65 ${message ? "mt-3" : ""}`}
       >
         {message}
       </p>
@@ -177,18 +150,17 @@ const SMALL_LINK = "rounded underline underline-offset-2 hover:text-white/80";
 /** The purchase terms, under the buy button. */
 function PurchaseTerms() {
   return (
-    <p className="mt-4 text-xs leading-relaxed text-white/45">
-      One-time {BLUEPRINT_PRICE} ·{" "}
+    <p className="mt-3 text-xs leading-relaxed text-white/55">
       <Link href="/refunds" className={SMALL_LINK}>
         14-day refund
       </Link>{" "}
-      · By continuing you agree to the{" "}
+      · Secure checkout by Stripe ·{" "}
       <Link href="/terms" className={SMALL_LINK}>
         Terms
-      </Link>{" "}
-      and{" "}
+      </Link>
+      /
       <Link href="/privacy" className={SMALL_LINK}>
-        Privacy Policy
+        Privacy
       </Link>
     </p>
   );
@@ -281,70 +253,24 @@ export default function PaywallScreen({
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // Week 1 preview. Fetched once; a failure only removes it.
-  const [preview, setPreview] = useState<PreviewState>({ status: "loading" });
-  const priceRef = useRef<HTMLElement>(null);
-  // Where the price card was on screen just before the preview changed size.
-  const anchorTop = useRef<number | null>(null);
+  // Fetched once; until it arrives, or if it fails, the card is not there.
+  const [session, setSession] = useState<LookInside | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void loadWeekOne(snapshot, answers, controller.signal).then((next) => {
-      if (controller.signal.aborted) return;
-      anchorTop.current = priceRef.current?.getBoundingClientRect().top ?? null;
-      setPreview(next);
+    void fetchLookInside(snapshot, answers, { signal: controller.signal }).then((next) => {
+      if (!controller.signal.aborted) setSession(next);
     });
     return () => controller.abort();
     // The answers are complete and fixed on this screen: fetched once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // If the price card was on screen, keep it exactly where it was: the payment
-  // button never moves under a thumb, whatever height the preview turned out.
-  useLayoutEffect(() => {
-    const before = anchorTop.current;
-    anchorTop.current = null;
-    const card = priceRef.current;
-    if (before === null || !card) return;
-    const after = card.getBoundingClientRect().top;
-    if (before >= 0 && before <= window.innerHeight && after !== before) window.scrollBy(0, after - before);
-  }, [preview.status]);
-
-  // Sticky bar: only while payment is ready and the main button is off screen
-  // (and not over the footer).
-  const [payOnScreen, setPayOnScreen] = useState(true);
-  const ready = payment.status === "ready";
-  useEffect(() => {
-    if (!ready) return;
-    const button = document.getElementById(PAY_BUTTON_ID);
-    const footer = document.querySelector("footer");
-    if (!button || typeof IntersectionObserver === "undefined") return;
-    const seen = new Map<Element, boolean>();
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
-      setPayOnScreen([...seen.values()].some(Boolean));
-    });
-    observer.observe(button);
-    if (footer) observer.observe(footer);
-    return () => {
-      observer.disconnect();
-      setPayOnScreen(true);
-    };
-  }, [ready]);
-  const showBar = ready && !payOnScreen;
-
-  const goal = GOAL_OPTIONS.find((o) => o.value === answers.primaryGoal)?.label;
-  const days = answers.daysAvailable;
-  const builtFrom = [
-    { label: "Hybrid Score", value: String(snapshot.display.hybridScore) },
-    ...(goal ? [{ label: "Goal", value: goal }] : []),
-    ...(days ? [{ label: "Training", value: `${days} day${days === 1 ? "" : "s"} a week` }] : []),
-  ];
 
   return (
-    <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div>
       {cancelled ? (
         <p
           role="status"
-          className="mb-8 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
+          className="mb-5 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
         >
           Checkout was cancelled. Your answers are saved.
         </p>
@@ -353,32 +279,21 @@ export default function PaywallScreen({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 text-balance font-display text-[clamp(34px,9vw,52px)] uppercase leading-[0.95] tracking-[0.005em] text-white outline-none"
+        className="mt-2 text-balance font-display text-[clamp(32px,8.5vw,44px)] uppercase leading-[0.98] tracking-[0.005em] text-white outline-none"
       >
-        Unlock your Performance Blueprint.
+        Your 8-week plan is ready to build
       </h1>
-      <p className="mt-4 text-[15px] leading-relaxed text-white/70 sm:text-[16px]">
-        A personalized eight-week training plan, built from your results,
-        training background and goals.
+      <p className="mt-3 text-[15px] leading-relaxed text-white/70">
+        Built from your {snapshot.display.hybridScore} Hybrid Score and your answers.
       </p>
 
-      {preview.status === "failed" ? null : (
-        <section aria-labelledby="paywall-week-one" aria-busy={preview.status === "loading"} className="mt-8">
-          <WeekOneHeading />
-          {preview.status === "ready" ? <preview.Week preview={preview.preview} /> : <WeekOneSkeleton />}
-          <LockedWeeks />
-        </section>
-      )}
-
-      <section
-        ref={priceRef}
-        aria-label="Price"
-        className="mt-6 rounded-2xl border border-white/15 bg-[#16191F] p-5 sm:p-6"
-      >
-        <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-white">
-          {BLUEPRINT_PRICE}
-        </p>
-        <p className="mt-2 text-balance text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
+      <section aria-label="Price" className="mt-5 rounded-2xl border border-white/15 bg-[#16191F] p-5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-white">
+            {BLUEPRINT_PRICE_SHORT}
+          </p>
+          <p className="text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
+        </div>
 
         <PaymentAction
           state={payment}
@@ -390,17 +305,9 @@ export default function PaywallScreen({
           }}
           onBack={onBack}
         />
-
-        <h2 className={`mt-5 border-t border-white/[0.08] pt-4 ${KICKER_CLASS}`}>Built from</h2>
-        <dl className="mt-3 space-y-2 text-[13px]">
-          {builtFrom.map((r) => (
-            <div key={r.label} className="flex justify-between gap-4">
-              <dt className="text-white/50">{r.label}</dt>
-              <dd className="min-w-0 text-right text-white/85">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
+
+      {session ? <LookInsideCard session={session} /> : null}
 
       <section aria-labelledby="paywall-contents" className="mt-8">
         <h2 id="paywall-contents" className={KICKER_CLASS}>
@@ -425,35 +332,15 @@ export default function PaywallScreen({
         </ul>
       </section>
 
-      <button type="button" onClick={onBack} className={`${SECONDARY_BUTTON} mt-6 w-full`}>
+      <button type="button" onClick={onBack} className={`-ml-1 mt-5 inline-flex h-11 items-center px-1 text-[14px] text-white/65 underline underline-offset-4 hover:text-white ${FOCUS_RING} rounded`}>
         Back to my answers
       </button>
 
-      <p className="mt-5 text-xs leading-relaxed text-white/45">
+      <p className="mt-3 text-xs leading-relaxed text-white/45">
         Scores and the plan are calculated by Strendex. Two short passages are
         written by AI from your results and answers. Training guidance, not
         medical advice.
       </p>
-
-      {/* Phones: the price and the payment button while the main one is off
-          screen (.sticky-glass in globals.css, the result bar's style). */}
-      {ready ? (
-        <div aria-hidden={!showBar} inert={!showBar} data-shown={showBar} className="sticky-glass lg:hidden">
-          <div className="flex items-center justify-between gap-3 pl-2">
-            <div className="min-w-0">
-              <span className="block text-[18px] font-semibold leading-tight tabular-nums text-white">{BLUEPRINT_PRICE}</span>
-              <span className="block text-xs text-white/60">One-time</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => pay()}
-              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 ${FOCUS_RING}`}
-            >
-              Continue to payment
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

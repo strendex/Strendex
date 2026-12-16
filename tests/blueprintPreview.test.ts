@@ -1,6 +1,6 @@
-// The paywall's week 1 preview: POST /api/blueprint/preview. The real handler,
-// validation and plan engine run; Supabase is a fake fetch. No AI call, no
-// database write, and nothing from weeks 2–8 in the response.
+// The paywall's "A look inside" card: POST /api/blueprint/preview. The real
+// handler, validation and plan engine run; Supabase is a fake fetch. No AI
+// call, no database write, and nothing beyond the card's rows in the response.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,11 +9,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createClient } from "@supabase/supabase-js";
 
-import { LockedWeeks, PREVIEW_SKELETON_HEIGHT, WeekOne, WeekOneSkeleton } from "../app/athlete-review/components/PaywallPreview";
-import { weekView } from "../lib/blueprint/reportView";
-import { PREVIEW_ENDPOINT, fetchWeekOnePreview, interpretPreview } from "../lib/athleteReview/previewClient";
+import LookInsideCard from "../app/athlete-review/components/LookInsideCard";
+import { sampleResult } from "../lib/blueprint/devSample";
+import { PREVIEW_ENDPOINT, fetchLookInside, interpretPreview } from "../lib/athleteReview/previewClient";
 import { prepareBlueprint } from "../lib/server/blueprint/generateReport";
-import { PREVIEW_UNITS, handlePreview, unitsKey, weekOnePreview, type PreviewDeps } from "../lib/server/blueprint/preview";
+import { handlePreview, lookInside, type PreviewDeps } from "../lib/server/blueprint/preview";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { fakeBackend, frozenSnapshot, rawBenchmark, validAnswers } from "./helpers/blueprint";
 
@@ -62,7 +62,7 @@ async function fullPlan() {
 }
 
 describe("POST /api/blueprint/preview", () => {
-  it("returns week 1 of the athlete's own plan in all four unit combinations", async () => {
+  it("returns only the first session's first rows and the session count", async () => {
     const b = fakeBackend();
     let res: Response;
     try {
@@ -72,29 +72,16 @@ describe("POST /api/blueprint/preview", () => {
     }
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("cache-control"), "no-store");
-    const body = (await res.json()) as { state: string; week: ReturnType<typeof weekOnePreview> };
-    assert.equal(body.state, "ok");
-
+    const body = (await res.json()) as { state: string; session: NonNullable<ReturnType<typeof lookInside>> };
     const plan = await fullPlan();
-    for (const u of PREVIEW_UNITS) assert.deepEqual(body.week.views[unitsKey(u)], weekView(plan, 0, u));
-    assert.deepEqual(Object.keys(body.week).sort(), ["defaults", "showRun", "showWeight", "views"]);
-    assert.ok(interpretPreview(body));
-  });
+    assert.deepEqual(body, { state: "ok", session: lookInside(plan) });
 
-  it("never sends weeks 2–8: no other week's title, note or sessions", async () => {
-    const b = fakeBackend();
-    let text: string;
-    try {
-      text = await (await handlePreview(request(valid()), deps().d)).text();
-    } finally {
-      b.restore();
-    }
-    const plan = await fullPlan();
-    for (let i = 1; i < 8; i++) {
-      assert.ok(!text.includes(`"Week ${plan.weeks[i].week} ·`), `week ${i + 1} title`);
-      if (plan.weeks[i].note !== plan.weeks[0].note) assert.ok(!text.includes(JSON.stringify(plan.weeks[i].note)), `week ${i + 1} note`);
-    }
-    assert.doesNotMatch(text, /atAGlance|"weeks"|"paces"|"guidance"|"prompt"|"facts"/);
+    // The whole response, key by key: nothing else leaves the server.
+    assert.deepEqual(Object.keys(body.session).sort(), ["day", "items", "kind", "totalSessions"]);
+    assert.ok(body.session.items.length >= 1 && body.session.items.length <= 3);
+    for (const item of body.session.items) assert.deepEqual(Object.keys(item).sort(), ["name", "spec"]);
+    assert.equal(body.session.totalSessions, plan.weeks.flatMap((w) => w.days).filter((d) => d.kind !== "rest").length);
+    assert.deepEqual(interpretPreview(body), body.session);
   });
 
   it("makes no AI call and writes nothing: the only reads are the dataset and the rate limit", async () => {
@@ -155,7 +142,7 @@ describe("the preview client", () => {
       inputs: { bodyweightKg: 90, benchKg: 110, squatKg: 150, deadliftKg: 190, enduranceSeconds: 6900, runDistance: "half", runSeconds: 6900, unitSystem: "kg" },
       benchmark: { datasetVersionId: "d", scoreVersion: "s" },
     } as never;
-    const ok = await fetchWeekOnePreview(snapshot, validAnswers(), {
+    const ok = await fetchLookInside(snapshot, validAnswers(), {
       fetchImpl: async (url, init) => {
         assert.equal(url, PREVIEW_ENDPOINT);
         assert.deepEqual(Object.keys(JSON.parse(String(init.body))).sort(), ["answers", "benchmark"]);
@@ -166,36 +153,82 @@ describe("the preview client", () => {
     for (const fetchImpl of [
       async () => new Response(JSON.stringify({ state: "unavailable" }), { status: 503 }),
       async () => new Response("nonsense", { status: 200 }),
+      async () => new Response(JSON.stringify({ state: "ok", session: { day: "Monday", kind: "lift", items: [], totalSessions: 48 } }), { status: 200 }),
       async () => {
         throw new TypeError("offline");
       },
     ]) {
-      assert.equal(await fetchWeekOnePreview(snapshot, validAnswers(), { fetchImpl }), null);
+      assert.equal(await fetchLookInside(snapshot, validAnswers(), { fetchImpl }), null);
     }
   });
 });
 
-describe("the paywall preview", () => {
-  it("renders week 1 with the report's own week panel and the units switch", async () => {
-    const preview = weekOnePreview(await fullPlan());
-    const html = renderToStaticMarkup(createElement(WeekOne, { preview }));
-    assert.ok(html.includes(preview.views["kg-km"].title));
-    assert.match(html, /aria-haspopup|kg · km|Units/);
+describe("the first session's rows", () => {
+  it("writes lifts as sets × reps · weight, in the entered unit", () => {
+    assert.deepEqual(lookInside(sampleResult("a").plan), {
+      day: "Monday",
+      kind: "lift",
+      items: [
+        { name: "Bench press", spec: "4 × 5–8 · 77.5 kg" },
+        { name: "Squat", spec: "3 × 5 · 110 kg" },
+      ],
+      totalSessions: 48,
+    });
+    assert.deepEqual(lookInside(sampleResult("b").plan)?.items, [
+      { name: "Squat", spec: "4 × 5–8 · 245 lb" },
+      { name: "Bench press", spec: "3 × 5 · 175 lb" },
+    ]);
   });
 
-  it("the skeleton reserves a fixed height, and the locked weeks are static filler with no lime", () => {
-    const skeleton = renderToStaticMarkup(createElement(WeekOneSkeleton));
-    assert.match(skeleton, new RegExp(`height:${PREVIEW_SKELETON_HEIGHT}px`));
-    const locked = renderToStaticMarkup(createElement(LockedWeeks));
-    assert.match(locked, /Weeks 2–8 open after payment/);
-    assert.match(locked, /aria-hidden="true"/);
-    assert.doesNotMatch(locked, /DFFF00|bp-lime/);
+  it("stops at three rows", () => {
+    const f = lookInside(sampleResult("f").plan)!;
+    assert.deepEqual(f.items.map((i) => i.name), ["Squat", "Bench press", "Deadlift"]);
+    assert.equal(f.totalSessions, 8);
   });
 
-  it("the paywall keeps the payment button in place and collapses a failed preview", () => {
+  it("writes a run as distance · pace, and a lift with no weight by feel", () => {
+    const plan = structuredClone(sampleResult("a").plan);
+    plan.weeks[0].days = plan.weeks[0].days.filter((d) => d.kind === "run");
+    const easy = lookInside(plan)!;
+    assert.equal(easy.kind, "run");
+    assert.equal(easy.day, "Tuesday");
+    assert.deepEqual(easy.items, [
+      { name: "Easy run", spec: "about 7.5 km · 5:45–6:10 /km" },
+      { name: "Time", spec: "45 min, no stopping" },
+    ]);
+    plan.weeks[0].days.shift();
+    assert.deepEqual(lookInside(plan)!.items, [
+      { name: "Warm-up", spec: "10 min easy" },
+      { name: "Main set", spec: "2 × 8 min at 4:45–4:55 /km" },
+      { name: "Between", spec: "3 min easy jog" },
+    ]);
+
+    const unentered = structuredClone(sampleResult("a").plan);
+    unentered.weeks[0].days.find((d) => d.lift)!.lift!.sets[0].weight = null;
+    assert.equal(lookInside(unentered)!.items[0].spec, "4 × 5–8 · 2–3 reps in reserve");
+  });
+});
+
+describe("the look-inside card", () => {
+  const render = (session: Parameters<typeof LookInsideCard>[0]["session"]) =>
+    renderToStaticMarkup(createElement(LookInsideCard, { session }));
+
+  it("names the day and kind, fades only the third row, and counts the other sessions", () => {
+    const html = render(lookInside(sampleResult("c").plan)!);
+    assert.match(html.replace(/<!-- -->/g, ""), /A look inside: Week 1, Monday/);
+    assert.match(html, /bp-lift\)\][^>]*>Lifting</);
+    const rows = html.match(/<li[^>]*>/g)!;
+    assert.deepEqual(rows.map((r) => r.includes("opacity-45")), [false, false, true]);
+    assert.match(html.replace(/<!-- -->/g, ""), /\+ 47 more sessions with exact weights, runs and paces/);
+    assert.doesNotMatch(html, /<button|aria-haspopup/, "no units menu");
+    assert.match(render({ day: "Tuesday", kind: "run", items: [{ name: "Easy run", spec: "x" }], totalSessions: 8 }), /bp-run\)\][^>]*>Running</);
+  });
+
+  it("sits below the price card and renders only once loaded, so nothing above it moves", () => {
     const source = read("../app/athlete-review/components/PaywallScreen.tsx");
-    assert.match(source, /preview\.status === "failed" \? null/);
-    assert.match(source, /window\.scrollBy\(0, after - before\)/);
-    assert.match(source, /className="sticky-glass lg:hidden"/);
+    assert.match(source, /\{session \? <LookInsideCard session=\{session\} \/> : null\}/);
+    assert.ok(source.indexOf("<PaymentAction") < source.indexOf("<LookInsideCard"));
+    assert.ok(source.indexOf("<LookInsideCard") < source.indexOf("BLUEPRINT_DELIVERABLES.map"));
+    assert.doesNotMatch(source, /sticky-glass|LockedWeeks|Skeleton/);
   });
 });

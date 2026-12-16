@@ -1,4 +1,4 @@
-// POST /api/blueprint/preview: week 1 of the plan for the paywall. See
+// POST /api/blueprint/preview: the paywall's "A look inside" card. See
 // lib/server/blueprint/preview.ts. Needs no switch and no Stripe or OpenAI key.
 
 import { NextResponse } from "next/server";

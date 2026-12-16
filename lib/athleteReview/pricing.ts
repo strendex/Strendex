@@ -11,5 +11,8 @@
 
 export const BLUEPRINT_PRICE = "US$5.00";
 
+/** The same price as the paywall's price card writes it. */
+export const BLUEPRINT_PRICE_SHORT = "US$5";
+
 /** The terms shown with the price. */
-export const BLUEPRINT_PRICE_TERMS = "One-time payment · tax included · no subscription";
+export const BLUEPRINT_PRICE_TERMS = "one-time · tax included";
