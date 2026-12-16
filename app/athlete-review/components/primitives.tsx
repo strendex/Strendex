@@ -8,7 +8,7 @@
 // explicit "Clear" control instead (see AssessmentStep).
 
 import { useEffect, type KeyboardEvent, type ReactNode } from "react";
-import { useKeyboardInset } from "@/components/KeyboardDock";
+import { DOCKED_BAR, dockedStyle, useKeyboardInset } from "@/components/KeyboardDock";
 import { keepFieldVisible } from "@/lib/ui/screen";
 
 export const FOCUS_RING =
@@ -508,13 +508,15 @@ export function StepNavButtons({
     {docked ? <div aria-hidden="true" className="h-44" /> : null}
     <div
       data-action-bar
-      // Keep the field focused while Continue is pressed: the keyboard would
-      // otherwise close and move the button before the tap lands.
+      // Keep the field focused while Continue is pressed: its blur would undock
+      // the button before the tap lands.
       onMouseDown={docked ? (e) => e.preventDefault() : undefined}
       className={`${
-        docked ? "fixed inset-x-0 pb-3" : "sticky bottom-0 -mx-4 mt-10 pb-[max(12px,env(safe-area-inset-bottom))]"
-      } z-10 transition-none border-t border-white/[0.08] bg-[#0E1014] px-4 pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0`}
-      style={docked ? { bottom: keyboard } : undefined}
+        docked
+          ? `${DOCKED_BAR} pb-3`
+          : "sticky bottom-0 -mx-4 mt-10 pb-[max(12px,env(safe-area-inset-bottom))] transition-none"
+      } z-10 border-t border-white/[0.08] bg-[#0E1014] px-4 pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0`}
+      style={dockedStyle(keyboard)}
     >
       <p aria-live="polite" className={`text-xs text-white/75 ${status ? "mb-3" : "sr-only"}`}>
         {status ?? ""}

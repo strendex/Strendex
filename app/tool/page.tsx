@@ -17,7 +17,7 @@ import AthleteReviewCTA, {
 import { createResultViewTracker, scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
 import { REPS_TOO_HIGH_MESSAGE, estimatedMaxInput, parseReps } from "@/lib/scoring/oneRepMax";
 import { haptic } from "@/lib/haptics";
-import { bringIntoView, focusNextField, keepFieldVisible, showScreen } from "@/lib/ui/screen";
+import { blurField, bringIntoView, focusNextField, keepFieldVisible, showScreen } from "@/lib/ui/screen";
 import {
   EMPTY_RUN_TIME,
   boxesFromText,
@@ -509,8 +509,12 @@ export default function ToolPage() {
     flushPendingFocus();
   });
 
+  // A different step always starts at its heading, never in a field: on iOS
+  // that would reopen the keyboard and scroll to the field. `focusTarget` is
+  // for a field on the step already showing.
   function goToStep(next: Step, focusTarget: string = "step") {
-    pendingFocus.current = focusTarget;
+    if (next !== step) blurField();
+    pendingFocus.current = next === step ? focusTarget : "step";
     setStep(next);
   }
 
@@ -654,6 +658,7 @@ export default function ToolPage() {
     }
     trackAthleteReview("calculator_step_completed", { step: 4 });
 
+    blurField();
     submitting.current = true;
     setIsWorking(true);
     setStatus(null);
@@ -940,7 +945,11 @@ export default function ToolPage() {
 
             <div role="group" aria-labelledby="step-title" className="mt-5">
               <div key={step} className="screen-in">
-                  <h2 id="step-title" ref={stepHeadingRef} tabIndex={-1} className="type-h3 text-white outline-none">
+                  <h2 id="step-title" ref={stepHeadingRef} tabIndex={-1}
+                    // Sent back to fix an entry: say what is wrong with it.
+                    aria-describedby={fieldError ? `${fieldId(fieldError.field)}-error` : undefined}
+                    className="type-h3 text-white outline-none"
+                  >
                     {STEP_COPY[step].title}
                   </h2>
                   <p className="mt-1 text-base text-white/65">{STEP_COPY[step].sub}</p>

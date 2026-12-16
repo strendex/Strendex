@@ -65,7 +65,7 @@ import {
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
 import { haptic } from "@/lib/haptics";
-import { bringIntoView, showScreen } from "@/lib/ui/screen";
+import { blurField, bringIntoView, showScreen } from "@/lib/ui/screen";
 
 type Entry = "booting" | "landing" | "ready";
 
@@ -130,10 +130,14 @@ function BlueprintFlow() {
   const pendingBack = useRef<FlowView | null>(null);
 
   const go = useCallback(
-    (next: FlowView) => pushView(window.history, PATHNAME, view, next),
+    (next: FlowView) => {
+      blurField();
+      pushView(window.history, PATHNAME, view, next);
+    },
     [view],
   );
   const back = useCallback((target: FlowView) => {
+    blurField();
     if (goBackTo(window.history, PATHNAME, target) === "back") pendingBack.current = target;
   }, []);
 
