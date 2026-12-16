@@ -63,10 +63,10 @@ function Deliverables({ className = "" }: { className?: string }) {
 // ─── Landing: no usable result ───────────────────────────────────────────────
 
 export const EXPIRED_MESSAGE =
-  "Your last result expired after 24 hours. Recalculate your free score to continue — any answers you started are kept.";
+  "Your last result expired after 24 hours. Recalculate your score to continue — any answers you started are kept.";
 
 const HOW_IT_WORKS = [
-  { title: "Get your free Hybrid Score", detail: "Bodyweight, three lifts and one run." },
+  { title: "Get your Hybrid Score", detail: "Bodyweight, three lifts and one run." },
   { title: "Add your training and goals", detail: "Five steps on your background, training, goals and recovery." },
   { title: "Get your Blueprint", detail: "A personalized eight-week training plan." },
 ];
@@ -86,8 +86,8 @@ export function LandingState({ notice }: { notice?: string } = {}) {
         <Kicker>Performance Blueprint</Kicker>
         <h1 data-screen-heading tabIndex={-1} className={`mt-4 outline-none ${DISPLAY_H1}`}>Start with your Hybrid Score.</h1>
         <p className="mt-5 max-w-[46ch] text-base leading-relaxed text-white/70">
-          Your Blueprint is built from your own results. Get your free Hybrid
-          Score first. Your lifts, run and score carry over.
+          Your Blueprint is built from your own results. Get your Hybrid Score
+          first. Your lifts, run and score carry over.
         </p>
 
         <ol className="mt-8 space-y-4">
@@ -109,11 +109,11 @@ export function LandingState({ notice }: { notice?: string } = {}) {
 
         <div className="mt-9 max-w-sm">
           <Link href="/tool?intent=athlete-review" className={`${PRIMARY_BUTTON} w-full`}>
-            Get my free Hybrid Score
+            Get my Hybrid Score
           </Link>
           <p className="mt-4 text-center text-xs leading-relaxed text-white/45">
-            Your Hybrid Score is free, with no account required. Already
-            scored? Your result carries over in the tab you scored it in.
+            No account needed. Already scored? Your result carries over in
+            the tab you scored it in.
           </p>
           <div className="text-center">
             <MyBlueprintLink />

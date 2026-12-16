@@ -124,7 +124,7 @@ describe("homepage Performance Blueprint section renders", () => {
       "Training focus",
       "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
       "Every session for 8 weeks",
-      "Run distances and paces",
+      "Guided runs",
       "How-to tips and warm-ups",
       "Recovery, and what to do when things go wrong",
       "A week 8 retest",

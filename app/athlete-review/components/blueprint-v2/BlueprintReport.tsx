@@ -110,7 +110,7 @@ export default function BlueprintReport({
         <section className="flex flex-col gap-5">
           <SectionHead
             title="Your training, week by week"
-            lead="Pick a week. Every session shows that week's exact weights, run times, paces and distances."
+            lead="Pick a week. Lifts show that week's exact weights. Runs show what to do, by pace or by feel."
           />
           <WeekPicker week={week} onPick={setWeek} />
           <WeekPanel

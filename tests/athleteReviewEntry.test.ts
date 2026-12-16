@@ -351,20 +351,21 @@ describe("baseline stats", () => {
 });
 
 describe("landing for direct visitors", () => {
-  it("asks for a free Hybrid Score first, without claiming one is loaded", () => {
+  it("asks for a Hybrid Score first, without claiming one is loaded", () => {
     const html = renderToStaticMarkup(createElement(LandingState));
     const page = text(html);
     assert.match(page, /Start with your Hybrid Score\./);
-    assert.match(page, /Get my free Hybrid Score/);
+    assert.match(page, /Get my Hybrid Score/);
     assert.match(html, /href="\/tool\?intent=athlete-review"/);
     assert.doesNotMatch(page, /already loaded|Carried over/);
   });
 
-  it("says nothing about payment, and keeps the free Hybrid Score", () => {
+  it("says nothing about payment, and gives no hint of a price", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
     assert.doesNotMatch(page, AMOUNT);
     assert.doesNotMatch(page, /paid|bought|purchase|price|Blueprint is free/i);
-    assert.match(page, /Your Hybrid Score is free/);
+    assert.doesNotMatch(`${page} ${EXPIRED_MESSAGE}`, /\bfree\b/i);
+    assert.match(page, /No account needed\./);
     assert.match(page, /Already have a Blueprint\? Open it/);
     assert.match(page, /Five steps on your background, training, goals and recovery\./);
   });

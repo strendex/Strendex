@@ -8,11 +8,11 @@ export type BlueprintRow = { title: string; detail: string };
 export const BLUEPRINT_DELIVERABLES: readonly BlueprintRow[] = [
   {
     title: "Every session for 8 weeks",
-    detail: "Exact sets, reps and weights for every session.",
+    detail: "Sets, reps and exact weights for every lifting session.",
   },
   {
-    title: "Run distances and paces",
-    detail: "How far and how fast to run in every run session.",
+    title: "Guided runs",
+    detail: "What to do in every run session, by pace or by feel.",
   },
   {
     title: "How-to tips and warm-ups",
