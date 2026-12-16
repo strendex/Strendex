@@ -473,11 +473,11 @@ export default function ToolPage() {
   // scoring redrew three axes and left the fourth behind.
   const chartData = useMemo(() => {
     return [
-      { subject: "Bench", value: savedView?.benchBar ?? 0 },
-      { subject: "Squat", value: savedView?.squatBar ?? 0 },
-      { subject: "Deadlift", value: savedView?.deadliftBar ?? 0 },
-      { subject: "Endurance", value: saved?.result.enduranceIndex ?? 0 },
-    ];
+      { subject: "Bench", value: savedView?.benchBar ?? 0, side: "strength" },
+      { subject: "Squat", value: savedView?.squatBar ?? 0, side: "strength" },
+      { subject: "Deadlift", value: savedView?.deadliftBar ?? 0, side: "strength" },
+      { subject: "Endurance", value: saved?.result.enduranceIndex ?? 0, side: "endurance" },
+    ] as const;
   }, [savedView, saved]);
 
   const nameError = findBannedWord(displayName)
@@ -1583,7 +1583,7 @@ export default function ToolPage() {
 
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                         <div className="type-label text-white/40">Performance signature</div>
-                        <div className="mt-4 grid place-items-center rounded-2xl border border-white/10 bg-[#020203] px-2 py-4 sm:px-4">
+                        <div className="mt-4 grid place-items-center rounded-2xl border border-hairline bg-surface p-5 md:p-4">
                           <StrendexChart data={chartData} />
                         </div>
                       </div>
