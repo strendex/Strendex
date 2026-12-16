@@ -57,6 +57,7 @@ import {
   type SubmissionError,
 } from "@/lib/tool/scoreSubmission";
 import {
+  betterThanLine,
   placementLine,
   savedStatusText,
   scoreExplanation,
@@ -1460,8 +1461,8 @@ export default function ToolPage() {
                     below the tiles, and it never shows a percentage.
                   */}
                   <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile side="strength" label="Strength percentile" value={`${result.strengthPercentile.toFixed(1)}%`} note="of the reference dataset" />
-                    <StatTile side="endurance" label="Endurance percentile" value={`${result.endurancePercentile.toFixed(1)}%`} note="of the reference dataset" />
+                    <StatTile side="strength" label="Strength percentile" value={`${result.strengthPercentile.toFixed(1)}%`} note={betterThanLine(result.strengthPercentile)} />
+                    <StatTile side="endurance" label="Endurance percentile" value={`${result.endurancePercentile.toFixed(1)}%`} note={betterThanLine(result.endurancePercentile)} />
                     <StatTile
                       label="Athlete type"
                       value={result.archetype}

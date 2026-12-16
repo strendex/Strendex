@@ -122,7 +122,7 @@ describe("results page: Blueprint invitation", () => {
   it("leads with the approved copy and the athlete's own line", () => {
     assert.match(cta, />\s*Performance Blueprint\s*</);
     assert.match(cta, /Your score is the starting point\./);
-    assert.match(cta, /Get an 8-week plan built around your weaker side, your goals and your schedule\./);
+    assert.match(cta, /Get an 8-week plan built around your score, your goals and your schedule\./);
     assert.match(cta, /\{summary\}/);
     assert.match(cta, /\{copy\}/);
     assert.doesNotMatch(cta, /Athlete Review</);
