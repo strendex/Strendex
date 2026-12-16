@@ -1583,7 +1583,7 @@ export default function ToolPage() {
 
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                         <div className="type-label text-white/40">Performance signature</div>
-                        <div className="mt-4 grid place-items-center rounded-2xl border border-white/10 bg-[#020203] p-4">
+                        <div className="mt-4 grid place-items-center rounded-2xl border border-white/10 bg-[#020203] px-2 py-4 sm:px-4">
                           <StrendexChart data={chartData} />
                         </div>
                       </div>

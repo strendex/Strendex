@@ -16,7 +16,7 @@ import type { RankingsData } from "@/lib/server/rankings";
 const TIER_PILL =
   "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold tracking-widest text-zinc-300";
 const ARCHETYPE_PILL =
-  "inline-flex items-center rounded-full border border-white/10 bg-black/30 text-xs font-semibold tracking-widest text-zinc-400";
+  "inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold tracking-widest text-zinc-400";
 
 export default function RankingsView({ data }: { data: RankingsData }) {
   const [sortBy, setSortBy] = useState<LeaderboardSort>("SCORE_DESC");
@@ -30,15 +30,8 @@ export default function RankingsView({ data }: { data: RankingsData }) {
   const topThree = entries.slice(0, 3);
 
   return (
-    <main className="min-h-screen bg-[#020203] text-zinc-200 font-sans antialiased ">
-      {/* BACKGROUND */}
-      <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.05),_transparent_60%)] blur-2xl" />
-        <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:64px_64px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,transparent_0%,rgba(2,2,3,0.70)_55%,rgba(2,2,3,0.98)_100%)]" />
-      </div>
-
-      <section className="mx-auto max-w-7xl px-5 py-10 sm:px-6 sm:py-14">
+    <main className="text-zinc-200">
+      <section className="mx-auto max-w-7xl py-10 sm:py-14">
         {/* Header */}
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
@@ -76,7 +69,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
         {/* Unavailable / empty / ranked */}
         {data.status === "unavailable" ? (
-          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="mt-8 rounded-2xl border border-hairline bg-surface p-5 sm:p-6">
             <div className="text-sm text-zinc-300 font-semibold">
               Rankings are temporarily unavailable
             </div>
@@ -85,7 +78,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
             </div>
           </div>
         ) : data.total === 0 ? (
-          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="mt-8 rounded-2xl border border-hairline bg-surface p-5 sm:p-6">
             <div className="text-sm text-zinc-300 font-semibold">
               No ranked results yet
             </div>
@@ -113,17 +106,8 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                 return (
                   <div
                     key={`podium-${i}`}
-                    className={`relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-7 text-center ${
-                      isFirst
-                        ? "shadow-[0_0_40px_rgba(255,255,255,0.06)]"
-                        : ""
-                    }`}
+                    className="relative rounded-2xl border border-hairline bg-surface p-5 text-center sm:p-6"
                   >
-                    <div aria-hidden className="absolute inset-0">
-                      <div className="absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.05),_transparent_62%)] blur-2xl" />
-                      <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,transparent_0%,rgba(2,2,3,0.65)_55%,rgba(2,2,3,0.96)_100%)]" />
-                    </div>
-
                     {isFirst && (
                       <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 type-label text-zinc-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
@@ -131,7 +115,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                       </div>
                     )}
 
-                    <div className="relative z-10">
+                    <div>
                       <div className="type-label text-zinc-500">
                         Rank
                       </div>
@@ -168,8 +152,8 @@ export default function RankingsView({ data }: { data: RankingsData }) {
             </div>
 
             {/* Table */}
-            <div className="mt-10 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
-              <div className="flex flex-col items-start gap-3 border-b border-white/10 bg-black/30 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-10 overflow-hidden rounded-2xl border border-hairline bg-surface">
+              <div className="flex flex-col items-start gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-4 sm:flex-row sm:px-6 sm:items-center sm:justify-between">
                 <div>
                   <div className="type-label text-zinc-500">
                     Leaderboard
@@ -190,7 +174,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                     id="sort"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as LeaderboardSort)}
-                    className="w-full appearance-none rounded-2xl border border-white/10 bg-black/30 px-4 py-2.5 text-sm text-white outline-none transition hover:bg-white/[0.04] focus:border-white/50 focus:ring-2 focus:ring-white/15"
+                    className="w-full appearance-none rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none transition hover:bg-white/[0.04] focus:border-white/50 focus:ring-2 focus:ring-white/15"
                   >
                     <option value="SCORE_DESC">Highest score</option>
                     <option value="NEWEST">Newest</option>
@@ -251,7 +235,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
               {/* DESKTOP table — hidden below md */}
               <table className="hidden md:table w-full text-left">
-                <thead className="bg-black/40 type-label text-zinc-500">
+                <thead className="bg-white/[0.03] type-label text-zinc-500">
                   <tr>
                     <th className="px-6 py-4">Rank</th>
                     <th className="px-6 py-4">Athlete</th>
@@ -291,7 +275,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                 </tbody>
               </table>
 
-              <div className="border-t border-white/10 bg-black/30 px-6 py-4 text-center text-zinc-600 type-label">
+              <div className="border-t border-white/10 bg-white/[0.03] px-6 py-4 text-center text-zinc-500 type-label">
                 Ranked by Hybrid Score · Tied scores share a rank
               </div>
             </div>
