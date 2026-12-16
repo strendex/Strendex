@@ -28,7 +28,7 @@ describe("homepage copy", () => {
 
   it("makes only the approved time estimate, and none in the calculator intro", () => {
     // Group 2 reinstated one estimate on the homepage, by explicit decision.
-    assert.match(home, /About 2 minutes\./);
+    assert.match(home, /Takes 2 minutes\./);
     assert.doesNotMatch(home, /about a minute/i);
     assert.doesNotMatch(tool, /about a minute/i);
   });

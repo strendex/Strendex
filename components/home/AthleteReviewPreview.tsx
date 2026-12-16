@@ -37,7 +37,7 @@ export default function AthleteReviewPreview() {
               Performance Blueprint
             </p>
             <h2 className="type-h2 mt-5 text-ink">
-              Your next eight weeks, built around your performance.
+              Your next 8 weeks, built from your numbers.
             </h2>
             <p className="mt-5 max-w-[42ch] text-base leading-[1.6] text-lead">
               Your Blueprint turns your lifts, run, training background and
@@ -138,7 +138,7 @@ export default function AthleteReviewPreview() {
               Build my Blueprint
             </CtaButton>
             <p className="text-center text-xs text-subtle sm:text-left">
-              Starts with your free Hybrid Score.
+              Starts with your Hybrid Score.
             </p>
           </div>
         </Reveal>

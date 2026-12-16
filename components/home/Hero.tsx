@@ -151,9 +151,8 @@ export default function Hero() {
           {/* Mobile (below lg) gets the shorter line, so the photo keeps its
               share of the first screen. */}
           <span className="lg:hidden">
-            Enter your bodyweight, lifts and a recent run. See where you stand,
-            how your two sides compare, and what’s limiting the rest of your
-            profile.
+            Enter your lifts and a recent run. Get one score for both sides, and
+            see what’s holding you back.
           </span>
           <span className="hidden lg:inline">
             Enter your bodyweight, bench, squat, deadlift and a recent run. See
@@ -190,7 +189,7 @@ export default function Hero() {
           {...step(0.2)}
           className="mt-5 hidden max-w-[42ch] text-xs leading-[1.5] text-subtle lg:block"
         >
-          About 2 minutes. Built from your actual performance.
+          Takes 2 minutes.
         </motion.p>
       </div>
     </section>
