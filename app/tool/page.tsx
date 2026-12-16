@@ -104,8 +104,8 @@ function kgToLb(kg: number): number {
 
 const tierMeta: Record<Tier, { pill: string; glow: string }> = {
   "WORLD CLASS": {
-    pill: "border-[#DFFF00]/25 bg-[#DFFF00]/10 text-[#DFFF00]",
-    glow: "shadow-[0_0_50px_rgba(223,255,0,0.12)]",
+    pill: "border-white/15 bg-white/[0.04] text-white/80",
+    glow: "",
   },
   ELITE: {
     pill: "border-white/15 bg-white/[0.04] text-white/80",
@@ -217,12 +217,12 @@ const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
 const PRESS =
   "transition-[filter,background-color,border-color,opacity,transform,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100";
-const BTN_PRIMARY = `inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+const BTN_PRIMARY = `inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
 const BTN_SECONDARY = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
 // Phones: Continue full width with Back under it; from sm, Back sits left.
 const STEP_NAV = "mt-2 flex flex-col gap-4 sm:flex-row-reverse sm:items-center sm:gap-2";
 const INPUT =
-  "w-full rounded-2xl border bg-black/30 px-4 py-3.5 text-[16px] text-white placeholder:text-white/30 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-2";
+  "w-full rounded-2xl border bg-black/30 px-4 py-3.5 text-base text-white placeholder:text-white/30 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-2";
 const INPUT_OK = "border-white/10 focus:border-white/40 focus:ring-white/10";
 const INPUT_ERROR = "border-white/60 focus:border-white/80 focus:ring-white/15";
 
@@ -912,10 +912,10 @@ export default function ToolPage() {
     >
       {/* One line of context, then straight into the form. */}
       <div className="mb-5 sm:mb-6">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-white sm:text-3xl">
+        <h1 className="type-h1 text-white sm:text-3xl">
           Get your Hybrid Score
         </h1>
-        <p className="mt-1.5 hidden text-[15px] text-white/65 sm:block">
+        <p className="mt-1.5 hidden text-base text-white/65 sm:block">
           Your result is private unless you choose to publish it.
         </p>
       </div>
@@ -927,7 +927,7 @@ export default function ToolPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE }}
-            className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-4">
               <div className="text-sm font-medium text-white/60">Step {step} of 4</div>
@@ -967,10 +967,10 @@ export default function ToolPage() {
                   animate={{ opacity: 1, y: 0, transition: STEP_ENTER }}
                   exit={{ opacity: 0, y: -4, transition: STEP_EXIT }}
                 >
-                  <h2 id="step-title" className="text-2xl font-semibold text-white">
+                  <h2 id="step-title" className="type-h3 text-white">
                     {STEP_COPY[step].title}
                   </h2>
-                  <p className="mt-1 text-[15px] text-white/65">{STEP_COPY[step].sub}</p>
+                  <p className="mt-1 text-base text-white/65">{STEP_COPY[step].sub}</p>
 
                   <form
                     noValidate
@@ -1019,13 +1019,13 @@ export default function ToolPage() {
                               if (showRepsPicker && anyRepsLift) return;
                               setShowRepsPicker((v) => !v);
                             }}
-                            className={`rounded text-[13px] text-white/55 underline underline-offset-4 transition-colors duration-150 hover:text-white/80 ${FOCUS_RING}`}
+                            className={`rounded text-xs text-white/55 underline underline-offset-4 transition-colors duration-150 hover:text-white/80 ${FOCUS_RING}`}
                           >
                             Don&apos;t know your max?
                           </button>
                           {showRepsPicker ? (
                             <div id="reps-picker" className="mt-3">
-                              <p id="reps-picker-hint" className="text-[13px] text-white/55">
+                              <p id="reps-picker-hint" className="text-xs text-white/55">
                                 Tap the lifts you&apos;ll enter as weight × reps
                               </p>
                               <div role="group" aria-labelledby="reps-picker-hint" className="mt-2 flex flex-wrap gap-2">
@@ -1047,7 +1047,7 @@ export default function ToolPage() {
                                         clearFieldError(lift);
                                         clearFieldError(`${lift}_reps`);
                                       }}
-                                      className={`rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
+                                      className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
                                         picked
                                           ? "border-[#F5F7FA] bg-[#F5F7FA] text-[#0E1014]"
                                           : "border-[#2A2E36] text-white/65 hover:text-white/85"
@@ -1257,7 +1257,7 @@ export default function ToolPage() {
                     {step === 4 && (
                       <>
                         <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
-                          <div className="grid grid-cols-1 gap-3 text-[15px]">
+                          <div className="grid grid-cols-1 gap-3 text-base">
                             <Row label="Bodyweight" value={displayWeight > 0 ? `${Math.round(displayWeight)} ${unitLabel}` : "—"} />
                             {LIFTS.map((lift) => {
                               const max = liftMax(lift);
@@ -1382,7 +1382,7 @@ export default function ToolPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay: 0.05 }}
             aria-busy={isWorking}
-            className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
+            className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
           >
             {!result ? (
               isWorking ? <ResultLoading /> : <ResultPreview />
@@ -1439,16 +1439,16 @@ export default function ToolPage() {
                     >
                       <span className="block text-sm font-medium text-white/60">Hybrid Score</span>
                       <span className="mt-1 flex items-baseline gap-2">
-                        <span className="text-6xl font-semibold tracking-tight tabular-nums text-[#DFFF00]">
+                        <span className="type-score text-[64px] leading-none text-accent">
                           {result.hybridScore}
                         </span>
-                        <span className="text-[16px] font-medium text-white/50">/ 100</span>
+                        <span className="text-base font-medium text-white/50">/ 100</span>
                       </span>
                     </h2>
 
                     <div className="text-right">
                       <div className="text-sm text-white/55">Tier</div>
-                      <div className="mt-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold tracking-widest text-white/85">
+                      <div className="mt-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 type-label text-white/85">
                         {result.tier}
                       </div>
                     </div>
@@ -1509,8 +1509,8 @@ export default function ToolPage() {
                     below the tiles, and it never shows a percentage.
                   */}
                   <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile label="Strength percentile" value={`${result.strengthPercentile.toFixed(1)}%`} note="of the reference dataset" />
-                    <StatTile label="Endurance percentile" value={`${result.endurancePercentile.toFixed(1)}%`} note="of the reference dataset" />
+                    <StatTile side="strength" label="Strength percentile" value={`${result.strengthPercentile.toFixed(1)}%`} note="of the reference dataset" />
+                    <StatTile side="endurance" label="Endurance percentile" value={`${result.endurancePercentile.toFixed(1)}%`} note="of the reference dataset" />
                     <StatTile
                       label="Athlete type"
                       value={result.archetype}
@@ -1560,7 +1560,7 @@ export default function ToolPage() {
                       className="mt-6 scroll-mt-24 space-y-6"
                     >
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Archetype</div>
+                        <div className="type-label text-white/40">Archetype</div>
                         {archetype && archetypeInfo ? (
                           <>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1582,7 +1582,7 @@ export default function ToolPage() {
                       </div>
 
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Performance signature</div>
+                        <div className="type-label text-white/40">Performance signature</div>
                         <div className="mt-4 grid place-items-center rounded-2xl border border-white/10 bg-[#020203] p-4">
                           <StrendexChart data={chartData} />
                         </div>
@@ -1592,20 +1592,20 @@ export default function ToolPage() {
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
-                          <div className="mt-1 text-lg font-semibold text-white">Your Athlete Card</div>
+                          <div className="mt-1 type-h3 text-white">Your Athlete Card</div>
                           <div className="mt-1 text-sm text-white/60">Download your card and post it. Challenge someone to beat your score.</div>
                           </div>
 
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <button
                               onClick={downloadScorecard}
-                              className={`rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
+                              className={`whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
                             >
                               Download
                             </button>
                             <button
                               onClick={copyShareLink}
-                              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                              className="whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                             >
                               Copy link
                             </button>
@@ -1631,7 +1631,7 @@ export default function ToolPage() {
           <div style={{
             position: "absolute", top: "-60px", left: "50%", transform: "translateX(-50%)",
             width: "300px", height: "220px", borderRadius: "50%",
-            background: "radial-gradient(circle at center, rgba(223,255,0,0.16), transparent 65%)",
+            background: "radial-gradient(circle at center, rgba(255,255,255,0.06), transparent 65%)",
             filter: "blur(50px)",
           }} />
           <div style={{
@@ -1660,7 +1660,7 @@ export default function ToolPage() {
             </div>
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] ${tierMeta[tier].pill}`}
               style={{ backdropFilter: "blur(8px)" }}>
-              <span className="h-2 w-2 rounded-full bg-[#DFFF00]" />
+              <span className="h-2 w-2 rounded-full bg-white/60" />
               {result ? result.tier : "—"}
             </span>
           </div>
@@ -1686,7 +1686,7 @@ export default function ToolPage() {
             marginTop: "20px", flex: 1,
             display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
             borderRadius: "20px",
-            border: "0.5px solid rgba(223,255,0,0.12)",
+            border: "0.5px solid rgba(255,255,255,0.1)",
             background: "linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0.01) 100%)",
             position: "relative", overflow: "hidden",
             padding: "20px 0",
@@ -1694,7 +1694,7 @@ export default function ToolPage() {
             <div style={{
               position: "absolute", bottom: "-40px", left: "50%", transform: "translateX(-50%)",
               width: "200px", height: "200px", borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(223,255,0,0.1), transparent 68%)",
+              background: "radial-gradient(circle, rgba(255,255,255,0.04), transparent 68%)",
               filter: "blur(20px)", pointerEvents: "none",
             }} />
             <div style={{ fontSize: "10px", letterSpacing: "0.3em", color: "rgba(255,255,255,0.22)", textTransform: "uppercase" }}>
@@ -1704,7 +1704,6 @@ export default function ToolPage() {
       fontSize: "clamp(72px, 22vw, 100px)", fontWeight: 700, lineHeight: 0.9, letterSpacing: "-0.05em",
       color: "#DFFF00", marginTop: "10px",
       WebkitTextFillColor: "#DFFF00",
-      textShadow: "0 0 60px rgba(223,255,0,0.22)",
             }}>
               {result ? result.hybridScore : "—"}
             </div>
@@ -1719,11 +1718,11 @@ export default function ToolPage() {
             {archetype && (
               <div style={{
                 marginTop: "16px", display: "inline-flex", alignItems: "center", gap: "7px",
-                borderRadius: "999px", border: "0.5px solid rgba(223,255,0,0.2)",
-                background: "rgba(223,255,0,0.08)", padding: "11px 20px",
-                fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(240,255,170,0.95)", letterSpacing: "0.02em", lineHeight: 1,
+                borderRadius: "999px", border: "0.5px solid rgba(255,255,255,0.15)",
+                background: "rgba(255,255,255,0.05)", padding: "11px 20px",
+                fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(255,255,255,0.9)", letterSpacing: "0.02em", lineHeight: 1,
               }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#DFFF00", boxShadow: "0 0 10px rgba(223,255,0,0.6)" }} />
+                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "rgba(255,255,255,0.6)" }} />
                 {archetype}
               </div>
             )}
@@ -1753,7 +1752,7 @@ export default function ToolPage() {
           </div>
 
           {/* Footer */}
-          <div style={{ marginTop: "16px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(223,255,0,0.2), transparent)" }} />
+          <div style={{ marginTop: "16px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.12), transparent)" }} />
           <div style={{ marginTop: "12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase" }}>
       {siteLabel}
@@ -1773,8 +1772,8 @@ export default function ToolPage() {
                       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
                         <div className="flex items-center justify-between px-5 py-4">
                           <div>
-                            <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Tiers</div>
-                            <div className="mt-1 text-[16px] font-semibold text-white">Where your score sits</div>
+                            <div className="type-label text-white/40">Tiers</div>
+                            <div className="mt-1 text-base font-semibold text-white">Where your score sits</div>
                           </div>
                           {LEADERBOARD_PLACEMENT_AVAILABLE ? (
                             <Link
@@ -1788,7 +1787,7 @@ export default function ToolPage() {
 
                         <div className="border-t border-white/10">
                           <table className="w-full text-left text-sm">
-                            <thead className="bg-white/[0.03] text-[10px] uppercase tracking-widest text-white/40">
+                            <thead className="bg-white/[0.03] type-label text-white/40">
                               <tr>
                                 <th className="px-5 py-3 font-semibold">Tier</th>
                                 <th className="px-5 py-3 font-semibold">Score</th>
@@ -1847,12 +1846,12 @@ export default function ToolPage() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
             <div className="flex min-w-0 items-baseline gap-2">
               <span className="text-xs text-white/60">Hybrid Score</span>
-              <span className="text-[18px] font-semibold tabular-nums text-[#DFFF00]">{result.hybridScore}</span>
+              <span className="text-[18px] font-semibold tabular-nums text-accent">{result.hybridScore}</span>
             </div>
             <button
               type="button"
               onClick={() => startBlueprint(router, blueprintProps, "sticky")}
-              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
+              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
             >
               Build my Blueprint
             </button>
@@ -1917,8 +1916,8 @@ function UnitToggle({
 function ResultPreview() {
   return (
     <div>
-      <h2 className="text-xl font-semibold text-white">Your Hybrid Score will appear here</h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-white/65">
+      <h2 className="type-h3 text-white">Your Hybrid Score will appear here</h2>
+      <p className="mt-2 text-base leading-relaxed text-white/65">
         Complete the four steps to see:
       </p>
       <dl className="mt-4 divide-y divide-white/10 border-y border-white/10">
@@ -1962,12 +1961,15 @@ function StatTile({
   label,
   value,
   note,
+  side,
   compact = false,
   className = "",
 }: {
   label: string;
   value: string;
   note: string;
+  /** Colours the number: blue for strength, orange for endurance. */
+  side?: "strength" | "endurance";
   compact?: boolean;
   className?: string;
 }) {
@@ -1975,7 +1977,7 @@ function StatTile({
     <div className={`rounded-2xl border border-white/10 bg-black/20 p-4 ${className}`}>
       <div className="text-sm text-white/55">{label}</div>
       <div
-        className={`mt-1 font-semibold text-white ${compact ? "text-sm leading-snug" : "text-2xl tabular-nums"}`}
+        className={`mt-1 font-semibold ${side === "strength" ? "text-strength" : side === "endurance" ? "text-endurance" : "text-white"} ${compact ? "text-sm leading-snug" : "text-2xl tabular-nums"}`}
       >
         {value}
       </div>
@@ -2306,7 +2308,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-widest ${m.ring} ${m.bg}`}
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 type-label ${m.ring} ${m.bg}`}
       title={m.label}
     >
       <span className="grid place-items-center">{m.icon}</span>

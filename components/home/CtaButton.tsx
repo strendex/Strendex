@@ -55,7 +55,7 @@ export default function CtaButton({
         // own dark:bg-* rules would otherwise win.
         tone === "primary"
           ? "h-[52px] px-6 text-[16px] bg-accent font-semibold text-[#0E1014] hover:bg-accent hover:brightness-[1.06]"
-          : "h-11 px-5 text-[15px] border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink " +
+          : "h-11 px-5 text-base border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink" +
               "dark:border-white/12 dark:bg-transparent dark:hover:border-white/22 dark:hover:bg-white/[0.03]",
         className
       )}

@@ -36,10 +36,10 @@ export default function ReportView({
     <article className="blueprint-report space-y-8 sm:space-y-10">
       <header className="pt-2">
         <p className={KICKER_CLASS}>Performance Blueprint · 8-week block</p>
-        <h1 className="mt-2 font-display text-[clamp(30px,8vw,52px)] uppercase leading-[0.95] tracking-[0.005em] text-white sm:mt-3">
+        <h1 className="type-h1 mt-2 text-white sm:mt-3">
           Your Performance Blueprint
         </h1>
-        <p className="mt-2 max-w-[60ch] text-[12px] leading-relaxed text-white/50 sm:mt-3 sm:text-[13px]">
+        <p className="mt-2 max-w-[60ch] text-xs leading-relaxed text-white/50 sm:mt-3">
           Numbers are calculated by Strendex scoring. The interpretation and plan are written by AI from those
           numbers and your answers.
         </p>

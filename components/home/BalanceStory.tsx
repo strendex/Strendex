@@ -32,18 +32,18 @@ const SCALED = [
   { label: "Endurance", value: DEMO.endurancePercentile },
 ];
 
-const LABEL = "text-[11px] font-medium uppercase tracking-[0.18em] text-subtle";
+const LABEL = "type-label text-subtle";
 
 export default function BalanceStory() {
   return (
-    <Band tone="band" className="py-[clamp(48px,6vw,88px)]">
+    <Band tone="band" className="section-y">
       <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:items-center lg:gap-20">
         <Reveal>
           <div className="max-w-[34rem]">
-            <h2 className="text-balance text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.15] tracking-[-0.025em] text-ink">
+            <h2 className="type-h2 text-ink">
               Strength and endurance are usually measured separately.
             </h2>
-            <p className="mt-5 max-w-[46ch] text-[16px] leading-[1.6] text-lead">
+            <p className="mt-5 max-w-[46ch] text-base leading-[1.6] text-lead">
               A squat in kilograms and a run in minutes have no common unit.
               Strendex places each one as a percentile of the same reference
               dataset, so the two can be compared and combined.
@@ -60,8 +60,8 @@ export default function BalanceStory() {
                   key={row.label}
                   className="flex items-baseline justify-between border-b border-white/[0.07] pb-3"
                 >
-                  <span className="text-[15px] text-lead">{row.label}</span>
-                  <span className="text-[15px] font-medium tabular-nums text-ink">
+                  <span className="text-base text-lead">{row.label}</span>
+                  <span className="text-base font-medium tabular-nums text-ink">
                     {row.value}
                   </span>
                 </div>
@@ -94,8 +94,8 @@ export default function BalanceStory() {
               {SCALED.map((row, i) => (
                 <div key={row.label}>
                   <div className="flex items-baseline justify-between gap-4">
-                    <span className="text-[15px] text-ink">{row.label}</span>
-                    <span className="text-[13px] tabular-nums text-subtle">
+                    <span className="text-base text-ink">{row.label}</span>
+                    <span className="text-xs tabular-nums text-subtle">
                       {row.value}
                       {ordinal(row.value)} percentile
                     </span>
@@ -103,14 +103,14 @@ export default function BalanceStory() {
                   <Meter
                     value={row.value}
                     className="mt-3"
-                    barClassName={i === 0 ? "bg-white/60" : "bg-white/30"}
+                    barClassName={i === 0 ? "bg-strength" : "bg-endurance"}
                     delay={i * 0.08}
                   />
                 </div>
               ))}
             </div>
 
-            <p className="mt-7 text-[12px] text-subtle">
+            <p className="mt-7 text-xs text-subtle">
               Illustrative example.
             </p>
           </div>

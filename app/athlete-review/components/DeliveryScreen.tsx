@@ -20,7 +20,7 @@ import {
 import { GeneratingScreen } from "./screens";
 import { Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 import { isBlueprintV2Result } from "@/lib/blueprint/reportTypes";
-import BlueprintReportV2 from "./blueprint-v2/BlueprintReportV2";
+import BlueprintReport from "./blueprint-v2/BlueprintReport";
 import ReportView from "./ReportView";
 import SavedLinkBox from "./SavedLinkBox";
 import { accessNote } from "./report/ReportActions";
@@ -176,10 +176,10 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
         {/* A v2 report has the plan engine's plan; anything else is the original format. */}
         {isBlueprintV2Result(delivery.result) ? (
           <>
-            <BlueprintReportV2 result={delivery.result} />
+            <BlueprintReport result={delivery.result} />
             <div className="mx-auto max-w-[880px] pb-8">
               {savedLink ? <SavedLinkBox link={savedLink} /> : null}
-              <p className="mt-4 text-[13px] leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
+              <p className="mt-4 text-xs leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
             </div>
           </>
         ) : (
@@ -237,7 +237,7 @@ function Centered({
     <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
       <div role={role}>
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className="mt-3 text-xl font-semibold text-white">{title}</h1>
+        <h1 className="type-h3 mt-3 text-white">{title}</h1>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/60">{children}</p>
       </div>
       {reference ? (

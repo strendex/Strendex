@@ -12,11 +12,11 @@ import {
 } from "@/lib/leaderboard";
 import type { RankingsData } from "@/lib/server/rankings";
 
-// Neutral outline chip + lime dot — matches the athlete card we shipped.
+// Neutral outline chip + grey dot — matches the athlete card we shipped.
 const TIER_PILL =
-  "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-[10px] font-semibold tracking-widest text-zinc-300";
+  "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold tracking-widest text-zinc-300";
 const ARCHETYPE_PILL =
-  "inline-flex items-center rounded-full border border-white/10 bg-black/30 text-[10px] font-semibold tracking-widest text-zinc-400";
+  "inline-flex items-center rounded-full border border-white/10 bg-black/30 text-xs font-semibold tracking-widest text-zinc-400";
 
 export default function RankingsView({ data }: { data: RankingsData }) {
   const [sortBy, setSortBy] = useState<LeaderboardSort>("SCORE_DESC");
@@ -30,10 +30,10 @@ export default function RankingsView({ data }: { data: RankingsData }) {
   const topThree = entries.slice(0, 3);
 
   return (
-    <main className="min-h-screen bg-[#020203] text-zinc-200 font-sans antialiased selection:bg-[#DFFF00]/20">
+    <main className="min-h-screen bg-[#020203] text-zinc-200 font-sans antialiased ">
       {/* BACKGROUND */}
       <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(223,255,0,0.10),_transparent_60%)] blur-2xl" />
+        <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.05),_transparent_60%)] blur-2xl" />
         <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:64px_64px]" />
         <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,transparent_0%,rgba(2,2,3,0.70)_55%,rgba(2,2,3,0.98)_100%)]" />
       </div>
@@ -42,10 +42,10 @@ export default function RankingsView({ data }: { data: RankingsData }) {
         {/* Header */}
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="text-[10px] uppercase tracking-[0.25em] text-zinc-500">
+            <div className="type-label text-zinc-500">
               Rankings
             </div>
-            <h1 className="mt-2 text-4xl sm:text-5xl font-semibold tracking-tight text-white">
+            <h1 className="type-h1 mt-2 text-white">
               Global leaderboard
             </h1>
             <p className="mt-2 max-w-xl text-sm text-zinc-400">
@@ -76,7 +76,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
         {/* Unavailable / empty / ranked */}
         {data.status === "unavailable" ? (
-          <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
             <div className="text-sm text-zinc-300 font-semibold">
               Rankings are temporarily unavailable
             </div>
@@ -85,7 +85,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
             </div>
           </div>
         ) : data.total === 0 ? (
-          <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
             <div className="text-sm text-zinc-300 font-semibold">
               No ranked results yet
             </div>
@@ -113,26 +113,26 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                 return (
                   <div
                     key={`podium-${i}`}
-                    className={`relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-7 text-center ${
+                    className={`relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-7 text-center ${
                       isFirst
-                        ? "shadow-[0_0_40px_rgba(223,255,0,0.12)]"
+                        ? "shadow-[0_0_40px_rgba(255,255,255,0.06)]"
                         : ""
                     }`}
                   >
                     <div aria-hidden className="absolute inset-0">
-                      <div className="absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(223,255,0,0.10),_transparent_62%)] blur-2xl" />
+                      <div className="absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.05),_transparent_62%)] blur-2xl" />
                       <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,transparent_0%,rgba(2,2,3,0.65)_55%,rgba(2,2,3,0.96)_100%)]" />
                     </div>
 
                     {isFirst && (
-                      <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#DFFF00]" />
+                      <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 type-label text-zinc-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
                         Leader
                       </div>
                     )}
 
                     <div className="relative z-10">
-                      <div className="text-[10px] uppercase tracking-widest text-zinc-500">
+                      <div className="type-label text-zinc-500">
                         Rank
                       </div>
                       <div className="mt-1 text-4xl font-semibold text-white">
@@ -145,7 +145,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
                       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                         <span className={`${TIER_PILL} px-3 py-1`}>
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#DFFF00]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
                           {p.tier}
                         </span>
                         <span className={`${ARCHETYPE_PILL} px-3 py-1`}>
@@ -154,10 +154,10 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                       </div>
 
                       <div className="mt-4">
-                        <div className="text-[10px] uppercase tracking-widest text-zinc-500">
+                        <div className="type-label text-zinc-500">
                           Hybrid Score
                         </div>
-                        <div className="mt-1 font-mono text-3xl text-[#DFFF00]">
+                        <div className="mt-1 type-score text-3xl text-accent">
                           {p.score}
                         </div>
                       </div>
@@ -168,10 +168,10 @@ export default function RankingsView({ data }: { data: RankingsData }) {
             </div>
 
             {/* Table */}
-            <div className="mt-10 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.02]">
+            <div className="mt-10 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
               <div className="flex flex-col items-start gap-3 border-b border-white/10 bg-black/30 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <div className="text-[10px] uppercase tracking-widest text-zinc-500">
+                  <div className="type-label text-zinc-500">
                     Leaderboard
                   </div>
                   <div className="mt-1 text-sm text-zinc-400">
@@ -182,7 +182,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                 <div className="w-full sm:w-44">
                   <label
                     htmlFor="sort"
-                    className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-zinc-500"
+                    className="mb-1 block type-label text-zinc-500"
                   >
                     Sort
                   </label>
@@ -190,7 +190,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                     id="sort"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as LeaderboardSort)}
-                    className="w-full appearance-none rounded-2xl border border-white/10 bg-black/30 px-4 py-2.5 text-sm text-white outline-none transition hover:bg-white/[0.04] focus:border-[#DFFF00]/50 focus:ring-2 focus:ring-[#DFFF00]/10"
+                    className="w-full appearance-none rounded-2xl border border-white/10 bg-black/30 px-4 py-2.5 text-sm text-white outline-none transition hover:bg-white/[0.04] focus:border-white/50 focus:ring-2 focus:ring-white/15"
                   >
                     <option value="SCORE_DESC">Highest score</option>
                     <option value="NEWEST">Newest</option>
@@ -226,7 +226,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           <span className={`${TIER_PILL} px-2 py-0.5`}>
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#DFFF00]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
                             {p.tier}
                           </span>
                           <span className={`${ARCHETYPE_PILL} px-2 py-0.5`}>
@@ -237,10 +237,10 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
                       {/* Score */}
                       <div className="shrink-0 text-right">
-                        <div className="text-[10px] uppercase tracking-widest text-zinc-500 mb-0.5">
+                        <div className="type-label text-zinc-500 mb-0.5">
                           Score
                         </div>
-                        <div className="text-lg font-semibold text-[#DFFF00]">
+                        <div className="text-xl font-semibold text-accent">
                           {p.score}
                         </div>
                       </div>
@@ -251,7 +251,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
 
               {/* DESKTOP table — hidden below md */}
               <table className="hidden md:table w-full text-left">
-                <thead className="bg-black/40 text-[10px] uppercase tracking-widest text-zinc-500">
+                <thead className="bg-black/40 type-label text-zinc-500">
                   <tr>
                     <th className="px-6 py-4">Rank</th>
                     <th className="px-6 py-4">Athlete</th>
@@ -275,14 +275,14 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                         </td>
                         <td className="px-6 py-4">
                           <span className={`${TIER_PILL} px-3 py-1`}>
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#DFFF00]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
                             {p.tier}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-zinc-400">
                           {p.archetype}
                         </td>
-                        <td className="px-6 py-4 text-right font-mono text-[#DFFF00]">
+                        <td className="px-6 py-4 text-right font-semibold tabular-nums text-accent">
                           {p.score}
                         </td>
                       </tr>
@@ -291,7 +291,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                 </tbody>
               </table>
 
-              <div className="border-t border-white/10 bg-black/30 px-6 py-4 text-center text-xs text-zinc-600 tracking-widest uppercase">
+              <div className="border-t border-white/10 bg-black/30 px-6 py-4 text-center text-zinc-600 type-label">
                 Ranked by Hybrid Score · Tied scores share a rank
               </div>
             </div>

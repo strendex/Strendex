@@ -26,7 +26,9 @@
   --ink: #f5f7fa;         /* text primary */
   --ink-2: #ced4dd;       /* lead body copy — brighter than --muted */
   --muted: #a0a6b0;       /* tertiary: labels, captions, meta */
-  --accent: #dfff00;      /* brand accent — primary CTA + Hybrid Score ONLY */
+  --accent: #dfff00;      /* lime — primary button, Hybrid Score, logo ONLY */
+  --strength: #6e9bff;    /* strength / lifting data ONLY, never decoration */
+  --endurance: #ff9f4a;   /* endurance / running data ONLY, never decoration */
 
   /* Section tones. The steps between these are deliberately tiny (1–3%) —
      enough to give the page rhythm and depth, never enough to read as
@@ -46,18 +48,13 @@
   --space-15: 120px;
   --space-20: 160px;
 
-  /* Vertical rhythm between major sections
-     (~64–80px mobile → ~120–160px desktop) */
-  --section-gap: clamp(64px, 12vw, 160px);
+  /* Space above and below each home section: 56px phone → 96px desktop.
+     Cards: 20px padding on phones, 24px from sm (p-5 sm:p-6), 16px corners
+     (rounded-2xl). Gaps inside a section: 8, 12, 16, 24 or 32px. */
+  --section-y: clamp(56px, 7.5vw, 96px);
 
-  /* Type */
-  --text-h1: clamp(40px, 8vw, 80px);
-  --leading-body: 1.6;
-  --measure: 65ch; /* max body line length */
-
-  /* Font stacks — Anton (condensed display) + Inter (body) via next/font */
-  --font-display: var(--font-anton), "Arial Narrow", system-ui, sans-serif;
-  --font-body: var(--font-inter), system-ui, -apple-system, sans-serif;
+  /* Font stacks — Archivo (headings) + Geist (body and UI) via next/font */
+  --font-body: var(--font-geist), system-ui, -apple-system, sans-serif;
 
   /* ── shadcn / registry primitive palette, mapped to Strendex charcoal ──
      These are what components/ui/* actually read. */
@@ -78,9 +75,9 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: var(--hairline);
   --input: rgba(255, 255, 255, 0.14);
-  --ring: rgba(223, 255, 0, 0.45);
+  --ring: rgba(245, 247, 250, 0.7);
 
-  --chart-1: var(--accent);
+  --chart-1: var(--ink);
   --chart-2: #6f7683;
   --chart-3: #4a505b;
   --chart-4: #343a44;
@@ -119,7 +116,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: var(--hairline);
   --input: rgba(255, 255, 255, 0.14);
-  --ring: rgba(223, 255, 0, 0.45);
+  --ring: rgba(245, 247, 250, 0.7);
   --sidebar: var(--surface);
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--accent);
@@ -130,10 +127,10 @@
   --sidebar-ring: var(--ring);
 }
 
-/* Expose palette as Tailwind color utilities: bg-base, bg-surface,
+/* Expose palette as Tailwind color utilities: bg-canvas, bg-surface,
    bg-elevated, border-hairline, text-ink, text-subtle, text-accent … */
 @theme inline {
-  --color-base: var(--base);
+  --color-canvas: var(--base); /* not "base": text-base is a type size */
   --color-surface: var(--surface);
   --color-elevated: var(--elevated);
   --color-band: var(--band);
@@ -147,8 +144,16 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body);
-  --font-display: var(--font-anton), "Arial Narrow", sans-serif;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
   --font-heading: var(--font-body);
+
+  /* Type sizes: 16px body (text-base), 14px supporting (text-sm), 13px
+     captions (text-xs), 12px labels (type-label). Headings use type-*. */
+  --text-xs: 13px;
+  --text-xs--line-height: 1.45;
+
+  --color-strength: var(--strength);
+  --color-endurance: var(--endurance);
 
   /* shadcn `bg-muted` / `bg-accent` are hover SURFACES, not text colors —
      point them at --elevated rather than the Strendex text tokens. */
@@ -185,9 +190,75 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-2xl: 16px; /* cards */
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* ============================================================
+   TYPE — the heading scale, the label and the score.
+   Headings are Archivo Expanded in sentence case; only the home
+   hero is in capitals. Expanded letters are wide: sizes are set so
+   no word breaks at 360px. Small card titles (under 18px) are
+   Geist 600, not a heading style.
+   ============================================================ */
+@utility type-hero {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(30px, 8.2vw, 40px);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  @media (width >= 64rem) {
+    font-size: clamp(38px, 3.7vw, 52px);
+  }
+}
+@utility type-h1 {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 700;
+  font-size: clamp(28px, calc(20px + 2vw), 44px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+@utility type-h2 {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 700;
+  font-size: clamp(24px, calc(20px + 1.1vw), 34px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+@utility type-h3 {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+/* Small capitals label. */
+@utility type-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* The Hybrid Score number; set its size and colour beside it. */
+@utility type-score {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+@utility section-y {
+  padding-block: var(--section-y);
 }
 
 body {

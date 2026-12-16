@@ -74,10 +74,10 @@ function ScenarioRow({
     return (
       <li className="px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-white/50">{SCENARIO_LABEL[scenario.id]}</h3>
+          <h3 className="text-base font-semibold text-white/50">{SCENARIO_LABEL[scenario.id]}</h3>
           <Tag>Not available</Tag>
         </div>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-white/45">
+        <p className="mt-1.5 text-xs leading-relaxed text-white/45">
           {unavailableScenarioCopy(scenario, diagnosis.benchmark.run?.distance ?? null)}
         </p>
       </li>
@@ -88,15 +88,15 @@ function ScenarioRow({
   return (
     <li className={`px-5 py-5 sm:px-6 ${recommended ? "bg-white/[0.035]" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[15px] font-semibold text-white">{SCENARIO_LABEL[scenario.id]}</h3>
+        <h3 className="text-base font-semibold text-white">{SCENARIO_LABEL[scenario.id]}</h3>
         {recommended && diagnosis.bestFit ? <Tag strong>{focusTag(diagnosis.bestFit.selectedFor)}</Tag> : null}
         {largest ? <Tag>Largest modelled change</Tag> : null}
       </div>
 
-      <p className="mt-2 text-[12px] uppercase tracking-[0.12em] text-white/40">Assumes</p>
+      <p className="mt-2 type-label text-white/40">Assumes</p>
       <ul className="mt-1 space-y-0.5">
         {describeTargets(targets).map((line) => (
-          <li key={line} className="text-[14px] tabular-nums leading-snug text-white/80">
+          <li key={line} className="text-sm tabular-nums leading-snug text-white/80">
             {line}
           </li>
         ))}
@@ -104,12 +104,12 @@ function ScenarioRow({
 
       <ScoreTrack current={result.computed.hq} modelled={projected.hq} scale={scale} />
       <p className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-        <span className="text-[13px] text-white/50">Hybrid Score {result.computed.hq}</span>
+        <span className="text-xs text-white/50">Hybrid Score {result.computed.hq}</span>
         <span aria-hidden="true" className="text-white/35">→</span>
         <span className="sr-only">to</span>
-        <span className="text-[17px] font-semibold text-white">{projected.hq}</span>
-        <span className="text-[13px] font-semibold text-white/75">{formatGain(projected.hqDelta)}</span>
-        <span className="text-[12px] text-white/45">· {projected.tier}</span>
+        <span className="text-base font-semibold text-white">{projected.hq}</span>
+        <span className="text-xs font-semibold text-white/75">{formatGain(projected.hqDelta)}</span>
+        <span className="text-xs text-white/45">· {projected.tier}</span>
       </p>
     </li>
   );
@@ -145,12 +145,12 @@ export default function ScenarioComparison({ result }: { result: AthleteReviewRe
         ))}
       </ul>
       {largestDiffers ? (
-        <p className="mt-3 text-[13px] leading-relaxed text-white/60">
+        <p className="mt-3 text-xs leading-relaxed text-white/60">
           The {SCENARIO_LABEL[diagnosis.largestModelled!].toLowerCase()} shows the largest modelled change, but it
           assumes a different improvement. Your focus follows your goal and profile, not the largest number.
         </p>
       ) : null}
-      <p className="mt-3 text-[11px] leading-relaxed text-white/40">
+      <p className="mt-3 text-xs leading-relaxed text-white/40">
         Calculated by Strendex scoring, not AI. Nothing here is submitted to the leaderboard.
       </p>
     </ReportSection>

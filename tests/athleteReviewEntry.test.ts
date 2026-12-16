@@ -150,14 +150,14 @@ describe("results page: Blueprint invitation", () => {
     const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("Mobile result bar"));
     assert.match(results, /onClick=\{downloadScorecard\}/);
     assert.match(results, /onClick=\{copyShareLink\}/);
-    assert.doesNotMatch(results, /(?<![\w/])bg-\[#DFFF00\] px/);
+    assert.doesNotMatch(results, /(?<![\w/])bg-(?:accent|\[#DFFF00\])(?![\w/-])/);
     // The mobile bar's lime "Build my Blueprint" is the same action, and only
     // shows while the inline card is off screen: never two at once.
     const bar = tool.slice(tool.indexOf("Mobile result bar"), tool.indexOf("</MotionConfig>"));
     assert.match(bar, /data-shown=\{!ctaOnScreen\}/);
     assert.match(bar, /inert=\{ctaOnScreen\}/);
     assert.match(bar, /startBlueprint\(router, blueprintProps, "sticky"\)/);
-    assert.equal(cta.match(/bg-\[#DFFF00\]/g)?.length, 1);
+    assert.equal(cta.match(/bg-accent(?![\w/-])|bg-\[#DFFF00\]/g)?.length, 1);
   });
 
   it("saves the result as soon as it shows, not only on click", () => {

@@ -23,7 +23,7 @@ import CtaButton from "./CtaButton";
 import { REVIEW_CONTENTS, REVIEW_EXAMPLE } from "./demo-data";
 import { Reveal } from "./motion";
 
-const KICKER = "text-[11px] font-medium uppercase tracking-[0.16em] text-subtle";
+const KICKER = "type-label text-subtle";
 
 export default function AthleteReviewPreview() {
   const { endurancePercentile, hybridScore, scoreDelta, limiter, focus } = REVIEW_EXAMPLE;
@@ -33,13 +33,13 @@ export default function AthleteReviewPreview() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-20 lg:gap-y-0">
         <Reveal className="lg:col-start-1 lg:row-start-1">
           <div className="max-w-[32rem]">
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-subtle">
+            <p className="type-label text-subtle">
               Performance Blueprint
             </p>
-            <h2 className="mt-5 text-balance text-[clamp(27px,3vw,38px)] font-semibold leading-[1.14] tracking-[-0.025em] text-ink">
+            <h2 className="type-h2 mt-5 text-ink">
               Your next eight weeks, built around your performance.
             </h2>
-            <p className="mt-5 max-w-[42ch] text-[16px] leading-[1.6] text-lead sm:text-[17px]">
+            <p className="mt-5 max-w-[42ch] text-base leading-[1.6] text-lead">
               Your Blueprint turns your lifts, run, training background and
               goals into a personalized eight-week training plan.
             </p>
@@ -53,16 +53,16 @@ export default function AthleteReviewPreview() {
             className="rounded-2xl border border-white/10 bg-white/[0.02] pb-6 lg:rounded-b-none lg:border-b-0"
           >
             <header className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
-              <span className="text-[12px] font-medium uppercase tracking-[0.16em] text-lead">
+              <span className="type-label text-lead">
                 Performance Blueprint
               </span>
-              <span className="rounded-md border border-white/25 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink">
+              <span className="rounded-md border border-white/25 px-2 py-1 type-label text-ink">
                 Example
               </span>
             </header>
 
             <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-              <p className="text-[13px] text-subtle">
+              <p className="text-xs text-subtle">
                 Fictional athlete. Not a real result.
               </p>
 
@@ -72,8 +72,8 @@ export default function AthleteReviewPreview() {
 
                 <Reveal y={12} delay={0.15}>
                   <div className="mt-3 flex items-baseline justify-between gap-4 rounded-xl border border-white/[0.08] px-4 py-3.5">
-                    <span className="text-[14px] text-lead">Endurance percentile</span>
-                    <span className="text-[20px] font-semibold tabular-nums text-ink">
+                    <span className="text-sm text-lead">Endurance percentile</span>
+                    <span className="text-xl font-semibold tabular-nums text-ink">
                       {endurancePercentile.from}
                       <span className="px-1.5 text-subtle" aria-hidden="true">→</span>
                       <span className="sr-only"> to </span>
@@ -94,21 +94,21 @@ export default function AthleteReviewPreview() {
                   <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-4">
                     <div className="flex items-end justify-between gap-4">
                       <div>
-                        <div className="text-[14px] text-lead">Hybrid Score</div>
+                        <div className="text-sm text-lead">Hybrid Score</div>
                         <div className="mt-1 flex items-baseline font-semibold tabular-nums">
-                          <span className="text-[22px] text-subtle">{hybridScore.from}</span>
-                          <span className="px-2 text-[18px] text-subtle" aria-hidden="true">→</span>
+                          <span className="text-2xl text-subtle">{hybridScore.from}</span>
+                          <span className="px-2 text-xl text-subtle" aria-hidden="true">→</span>
                           <span className="sr-only"> to </span>
-                          <span className="text-[40px] leading-none tracking-tight text-accent">
+                          <span className="type-score text-[40px] leading-none text-accent">
                             {hybridScore.to}
                           </span>
                         </div>
                       </div>
-                      <span className="pb-1 text-[15px] font-semibold tabular-nums text-ink">
+                      <span className="pb-1 text-base font-semibold tabular-nums text-ink">
                         +{scoreDelta} pts
                       </span>
                     </div>
-                    <p className="mt-3 text-[12px] leading-[1.5] text-subtle">
+                    <p className="mt-3 text-xs leading-[1.5] text-subtle">
                       Strength and endurance each count for half of the score.
                     </p>
                   </div>
@@ -120,11 +120,11 @@ export default function AthleteReviewPreview() {
                 <dl className="mt-6 space-y-5">
                   <div>
                     <dt className={KICKER}>What’s limiting the score</dt>
-                    <dd className="mt-1.5 text-[15px] leading-[1.55] text-ink">{limiter}</dd>
+                    <dd className="mt-1.5 text-base leading-[1.55] text-ink">{limiter}</dd>
                   </div>
                   <div>
                     <dt className={KICKER}>Training focus</dt>
-                    <dd className="mt-1.5 text-[15px] leading-[1.55] text-ink">{focus}</dd>
+                    <dd className="mt-1.5 text-base leading-[1.55] text-ink">{focus}</dd>
                   </div>
                 </dl>
               </Reveal>
@@ -137,7 +137,7 @@ export default function AthleteReviewPreview() {
             <CtaButton href="/athlete-review" tone="secondary">
               Build my Blueprint
             </CtaButton>
-            <p className="text-center text-[13px] text-subtle sm:text-left">
+            <p className="text-center text-xs text-subtle sm:text-left">
               Starts with your free Hybrid Score.
             </p>
           </div>
@@ -151,8 +151,8 @@ export default function AthleteReviewPreview() {
             <ul className="mt-2 divide-y divide-white/[0.07]">
               {REVIEW_CONTENTS.map((row) => (
                 <li key={row.title} className="py-2.5 last:pb-0">
-                  <div className="text-[14px] font-medium text-lead">{row.title}</div>
-                  <div className="mt-0.5 hidden text-[13px] leading-[1.5] text-subtle sm:block">
+                  <div className="text-sm font-medium text-lead">{row.title}</div>
+                  <div className="mt-0.5 hidden text-xs leading-[1.5] text-subtle sm:block">
                     {row.detail}
                   </div>
                 </li>

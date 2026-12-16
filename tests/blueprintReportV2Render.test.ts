@@ -74,13 +74,18 @@ describe("Blueprint v2 report markup", () => {
     assert.ok(!render("e").includes("Your running paces"));
   });
 
-  it("keeps the report's colours on its own wrapper", () => {
+  it("keeps its surfaces on its own wrapper and takes strength and endurance from the site", () => {
     const html = render("a");
     assert.match(html, /--bp-panel:#16191F/i);
     assert.match(html, /--bp-inner:#121419/i);
     assert.match(html, /--bp-track:#23272F/i);
     const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-    assert.doesNotMatch(globals, /6E9BFF|FF9F4A|--bp-/i);
+    assert.doesNotMatch(globals, /--bp-/i);
+    assert.match(globals, /--strength:\s*#6E9BFF/i);
+    assert.match(globals, /--endurance:\s*#FF9F4A/i);
+    assert.doesNotMatch(html, /6E9BFF|FF9F4A|DFFF00/i, "no second copy of the site's colours");
+    assert.match(html, /var\(--strength\)/);
+    assert.match(html, /var\(--endurance\)/);
   });
 
   it("still renders the original report format with ReportView", () => {

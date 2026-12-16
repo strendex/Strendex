@@ -128,17 +128,17 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
         props.emphasized ? "border-white/35" : "border-white/20"
       }`}
     >
-      <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/55">
+      <div className="type-label text-white/55">
         Performance Blueprint
       </div>
 
       <h3
         id="athlete-review-cta-heading"
-        className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white"
+        className="type-h3 mt-3 text-white"
       >
         Your score is the starting point.
       </h3>
-      <p className="mt-2 text-[16px] leading-relaxed text-white/80">
+      <p className="mt-2 text-base leading-relaxed text-white/80">
         Build a training plan around your strengths, weaknesses and goals.
       </p>
       <p className="mt-4 border-t border-white/10 pt-4 text-sm leading-relaxed text-white/65">
@@ -148,11 +148,11 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
       <button
         type="button"
         onClick={handleClick}
-        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
+        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
       >
         Build my Blueprint
       </button>
-      <p className="mt-3 text-center text-[13px] leading-relaxed text-white/60">
+      <p className="mt-3 text-center text-xs leading-relaxed text-white/60">
         Your score, lifts and run carry over.
       </p>
     </section>

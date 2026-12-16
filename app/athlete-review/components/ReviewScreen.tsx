@@ -31,7 +31,7 @@ function SectionCard({
             type="button"
             onClick={onEdit}
             aria-label={`Edit ${title.toLowerCase()}`}
-            className={`-mr-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-white/60 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+            className={`-mr-2 rounded-lg px-2 py-2 text-xs font-semibold text-white/60 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
           >
             Edit
           </button>
@@ -126,7 +126,7 @@ export default function ReviewScreen({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 text-[22px] font-semibold leading-tight text-white outline-none sm:text-2xl"
+        className="type-h3 mt-3 text-white outline-none"
       >
         Check your answers
       </h1>

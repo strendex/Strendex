@@ -24,7 +24,7 @@ function SegmentRow<T extends string>({
   const id = useId();
   return (
     <div className="flex items-center justify-between gap-4">
-      <span id={id} className="text-[13px] text-[var(--bp-ink2)]">
+      <span id={id} className="text-xs text-[var(--bp-ink2)]">
         {label}
       </span>
       <div role="group" aria-labelledby={id} className="inline-flex rounded-full bg-[var(--bp-inner)] p-[3px]">
@@ -34,8 +34,8 @@ function SegmentRow<T extends string>({
             type="button"
             aria-pressed={value === o}
             onClick={() => onChange(o)}
-            className={`cursor-pointer rounded-full border-0 px-[14px] py-[6px] font-[inherit] text-[13px] font-semibold ${FOCUS} ${
-              value === o ? "bg-[var(--bp-ink)] text-[var(--bp-on-lime)]" : "bg-transparent text-[var(--bp-ink2)]"
+            className={`cursor-pointer rounded-full border-0 px-[14px] py-[6px] font-[inherit] text-xs font-semibold ${FOCUS} ${
+              value === o ? "bg-[var(--bp-ink)] text-[var(--bp-on-light)]" : "bg-transparent text-[var(--bp-ink2)]"
             }`}
           >
             {o}
@@ -96,7 +96,7 @@ export function UnitsMenu({
         aria-controls={panelId}
         aria-label={`Units: ${label}`}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex cursor-pointer items-center gap-[6px] rounded-full border border-[var(--bp-tab-line)] bg-[var(--bp-panel)] px-[14px] py-[6px] font-[inherit] text-[13px] text-[var(--bp-ink2)] ${FOCUS}`}
+        className={`inline-flex cursor-pointer items-center gap-[6px] rounded-full border border-[var(--bp-tab-line)] bg-[var(--bp-panel)] px-[14px] py-[6px] font-[inherit] text-xs text-[var(--bp-ink2)] ${FOCUS}`}
       >
         {label}
         <svg

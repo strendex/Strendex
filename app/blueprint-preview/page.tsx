@@ -9,7 +9,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import BlueprintReportV2 from "@/app/athlete-review/components/blueprint-v2/BlueprintReportV2";
+import BlueprintReport from "@/app/athlete-review/components/blueprint-v2/BlueprintReport";
 import { SAMPLE_IDS, sampleResult, type SampleId } from "@/lib/blueprint/devSample";
 import { previewAllowed } from "@/lib/blueprint/previewAccess";
 
@@ -28,5 +28,5 @@ export default async function BlueprintPreviewPage({
   if (!previewAllowed(process.env)) notFound();
   const { athlete } = await searchParams;
   const id: SampleId = typeof athlete === "string" && (SAMPLE_IDS as readonly string[]).includes(athlete) ? (athlete as SampleId) : "a";
-  return <BlueprintReportV2 result={sampleResult(id)} />;
+  return <BlueprintReport result={sampleResult(id)} />;
 }
