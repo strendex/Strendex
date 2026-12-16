@@ -38,7 +38,6 @@ export const BASE_ANSWERS: AssessmentAnswers = {
   programming: "structured",
   consistency: "very",
   primaryGoal: "strength",
-  timeline: "8_12w",
   priorityLift: "bench",
   daysAvailable: 6,
   sleepHours: "7_8",

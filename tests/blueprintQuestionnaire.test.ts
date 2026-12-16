@@ -43,6 +43,7 @@ import {
   weeklyRunVolumePromptLabel,
   type WeeklyRunVolume,
 } from "../lib/athleteReview/runVolume";
+import { buildCheckoutRequest } from "../lib/athleteReview/checkoutClient";
 import {
   clearAnswers,
   loadAnswers,
@@ -66,13 +67,39 @@ const COMPLETE: AssessmentAnswers = {
   programming: "structured",
   consistency: "mostly",
   primaryGoal: "raise_score",
-  timeline: "8_12w",
   daysAvailable: 5,
   sleepHours: "7_8",
   sleepQuality: "good",
   stress: "moderate",
   recovery: "good",
   mainConstraint: "time",
+};
+
+const SNAPSHOT: Omit<ResultSnapshotV1, "v" | "savedAt"> = {
+  inputs: {
+    bodyweightKg: 82,
+    benchKg: 100,
+    squatKg: 140,
+    deadliftKg: 180,
+    enduranceSeconds: 3000,
+    runDistance: "5k",
+    runTimeText: "22:30",
+    runSeconds: 1350,
+    unitSystem: "lb",
+  },
+  benchmark: { datasetVersionId: "8bd76e2f-4cfb-47f0-8407-e5b812a6709d", scoreVersion: "2.0.0" },
+  display: {
+    hybridScore: 61,
+    strengthPercentile: 72.4,
+    endurancePercentile: 54.1,
+    strengthIndex: 70,
+    enduranceIndex: 55,
+    tier: "ADVANCED",
+    archetype: "STRENGTH-LEANING HYBRID",
+    rank: null,
+    totalAthletes: null,
+    betterThanPercent: null,
+  },
 };
 
 /** Numeric endpoints of a label: "6.2–12.4 mi" → [6.2, 12.4]; "Under 10 km" → [10]. */
@@ -192,13 +219,50 @@ describe("inline validation", () => {
   });
 
   it("follows conditional questions and ignores optional ones", () => {
-    assert.deepEqual(missingRequired(3, { primaryGoal: "strength", timeline: "8_12w" }), ["priorityLift"]);
-    assert.deepEqual(missingRequired(3, { primaryGoal: "raise_score", timeline: "8_12w" }), []);
+    assert.deepEqual(missingRequired(3, { primaryGoal: "strength" }), ["priorityLift"]);
+    assert.deepEqual(missingRequired(3, { primaryGoal: "raise_score" }), []);
     assert.deepEqual(missingRequired(5, {}), []);
   });
 
   it("counts zero sessions as an answer", () => {
     assert.deepEqual(missingRequired(2, { ...COMPLETE, strengthSessions: 0 }), []);
+  });
+});
+
+describe("the retired target timeline question", () => {
+  it("is not asked, required or offered", () => {
+    assert.ok(!QUESTIONS.some((q) => (q.id as string) === "timeline"));
+    assert.ok(validateAnswers(COMPLETE).ok);
+    const html = renderToStaticMarkup(
+      createElement(AssessmentStep, {
+        step: 3,
+        answers: {},
+        unitSystem: "kg",
+        runUnit: "km",
+        missing: [],
+        onChange: () => {},
+        onRunUnitChange: () => {},
+        onContinue: () => {},
+      }),
+    );
+    assert.match(html, /Primary goal/);
+    assert.doesNotMatch(html, /timeline|No fixed deadline|\d months|\d weeks/i);
+    assert.deepEqual(missingRequired(3, {}), ["primaryGoal"]);
+  });
+
+  it("ignores an old answer, whatever its value, and still refuses other unknown fields", () => {
+    for (const timeline of ["4_6w", "8_12w", "3_6m", "6_12m", "none", "junk", 7, null]) {
+      const r = validateAnswers({ ...COMPLETE, timeline });
+      assert.ok(r.ok, String(timeline));
+      if (r.ok) assert.deepEqual(r.answers, COMPLETE);
+    }
+    assert.equal(validateAnswers({ ...COMPLETE, timeline: "none", other: "x" }).ok, false);
+  });
+
+  it("answers saved in the browser with a timeline are complete, and it is not sent on", () => {
+    const saved = { ...COMPLETE, timeline: "3_6m" } as Partial<AssessmentAnswers>;
+    for (const step of [1, 2, 3, 4, 5] as const) assert.deepEqual(missingRequired(step, saved), []);
+    assert.deepEqual(buildCheckoutRequest({ v: 1, savedAt: 0, ...SNAPSHOT }, saved).answers, COMPLETE);
   });
 });
 
@@ -233,9 +297,9 @@ describe("selection behaviour", () => {
   }
 
   it("an answered optional choice gets an explicit Clear control; required ones do not", () => {
-    const html = step3({ primaryGoal: "raise_score", secondaryGoal: "balance", timeline: "8_12w" });
+    const html = step3({ primaryGoal: "raise_score", secondaryGoal: "balance" });
     assert.match(html, /aria-label="Clear secondary goal"/);
-    assert.doesNotMatch(html, /aria-label="Clear primary goal"|aria-label="Clear target timeline"/);
+    assert.doesNotMatch(html, /aria-label="Clear primary goal"/);
     assert.doesNotMatch(step3({ primaryGoal: "raise_score" }), /aria-label="Clear secondary goal"/);
   });
 
@@ -247,7 +311,7 @@ describe("selection behaviour", () => {
   it("short-option questions use two columns on phones; long ones stay single-column", () => {
     const compact = QUESTIONS.filter((q) => q.compact).map((q) => q.id);
     assert.deepEqual(compact, [
-      "ageRange", "trainingYears", "sessionDuration", "consistency", "timeline",
+      "ageRange", "trainingYears", "sessionDuration", "consistency",
       "priorityLift", "sleepHours", "sleepQuality", "stress", "recovery",
     ]);
     for (const q of QUESTIONS.filter((x) => x.compact)) {
@@ -593,33 +657,6 @@ describe("entry state: the carried-over snapshot and saved answers", () => {
     delete g.window;
   });
   beforeEach(() => store.clear());
-
-  const SNAPSHOT: Omit<ResultSnapshotV1, "v" | "savedAt"> = {
-    inputs: {
-      bodyweightKg: 82,
-      benchKg: 100,
-      squatKg: 140,
-      deadliftKg: 180,
-      enduranceSeconds: 3000,
-      runDistance: "5k",
-      runTimeText: "22:30",
-      runSeconds: 1350,
-      unitSystem: "lb",
-    },
-    benchmark: { datasetVersionId: "8bd76e2f-4cfb-47f0-8407-e5b812a6709d", scoreVersion: "2.0.0" },
-    display: {
-      hybridScore: 61,
-      strengthPercentile: 72.4,
-      endurancePercentile: 54.1,
-      strengthIndex: 70,
-      enduranceIndex: 55,
-      tier: "ADVANCED",
-      archetype: "STRENGTH-LEANING HYBRID",
-      rank: null,
-      totalAthletes: null,
-      betterThanPercent: null,
-    },
-  };
 
   it("reports a direct visit as missing", () => {
     assert.deepEqual(readSnapshot(), { status: "missing" });

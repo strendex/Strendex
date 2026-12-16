@@ -35,7 +35,6 @@ const P1: AssessmentAnswers = {
   programming: "self_planned",
   consistency: "very",
   primaryGoal: "raise_score",
-  timeline: "8_12w",
   daysAvailable: 4,
   sleepHours: "7_8",
   sleepQuality: "fair",

@@ -92,7 +92,6 @@ export type AssessmentAnswers = {
   // Step 3 — goals
   primaryGoal: GoalOption;
   secondaryGoal?: GoalOption;
-  timeline: "4_6w" | "8_12w" | "3_6m" | "6_12m" | "none";
   targetHybridScore?: number; // only if primaryGoal === "raise_score"
   priorityLift?: PriorityLift; // only if primaryGoal === "strength"
   targetLiftValue?: number; // optional, athlete's display unit

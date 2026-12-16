@@ -7,7 +7,7 @@
 // validateAnswers. None of this goes to Stripe, URLs or logs.
 
 import { validateBenchmark, type ValidatedBenchmark } from "@/lib/athleteReview/benchmarkValidation";
-import { validateAnswers } from "@/lib/athleteReview/questions";
+import { validateAnswers, withoutRetiredAnswers } from "@/lib/athleteReview/questions";
 import type { AssessmentAnswers } from "@/lib/athleteReview/types";
 
 export const SNAPSHOT_SCHEMA_VERSION = 1;
@@ -52,12 +52,14 @@ export function buildSnapshot(benchmarkRaw: unknown, answersRaw: unknown): Snaps
 /**
  * A stored snapshot, read back for generation. It goes through the same rules it
  * was sold under and must come out identical, so a report can never be built
- * from anything but exactly what was frozen. Null means it did not: the rules
- * changed under a paid order, or the row is not what this code stored.
+ * from anything but exactly what was frozen. The one exception is a question
+ * since retired: its answer is ignored, and the stored row is left alone. Null
+ * means it did not: the rules changed under a paid order, or the row is not what
+ * this code stored.
  */
 export function readStoredSnapshot(version: unknown, stored: unknown): BlueprintSnapshot | null {
   if (version !== SNAPSHOT_SCHEMA_VERSION) return null;
-  if (!isRecord(stored) || !isRecord(stored.benchmark)) return null;
+  if (!isRecord(stored) || !isRecord(stored.benchmark) || !isRecord(stored.answers)) return null;
 
   const b = stored.benchmark;
   const run = isRecord(b.run) ? b.run : null;
@@ -76,7 +78,8 @@ export function readStoredSnapshot(version: unknown, stored: unknown): Blueprint
     },
     stored.answers,
   );
-  return rebuilt.ok && rebuilt.canonical === canonicalJson(stored) ? rebuilt.snapshot : null;
+  const expected = canonicalJson({ ...stored, answers: withoutRetiredAnswers(stored.answers) });
+  return rebuilt.ok && rebuilt.canonical === expected ? rebuilt.snapshot : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

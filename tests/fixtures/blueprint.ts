@@ -60,7 +60,6 @@ export const FIXTURE_ANSWERS: AssessmentAnswers = {
   programming: "self_planned",
   consistency: "mostly",
   primaryGoal: "raise_score",
-  timeline: "8_12w",
   daysAvailable: 5,
   sleepHours: "7_8",
   sleepQuality: "good",

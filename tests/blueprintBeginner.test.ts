@@ -33,7 +33,6 @@ const P3: AssessmentAnswers = {
   programming: "no_plan",
   consistency: "inconsistent",
   primaryGoal: "athleticism",
-  timeline: "8_12w",
   daysAvailable: 3,
   sleepHours: "5_6",
   sleepQuality: "poor",

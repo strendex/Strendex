@@ -201,21 +201,6 @@ export const QUESTIONS: QuestionDef[] = [
     excludeValue: (a) => a.primaryGoal ?? null,
   },
   {
-    id: "timeline",
-    compact: true,
-    step: 3,
-    kind: "options",
-    label: "Target timeline",
-    required: true,
-    options: [
-      { value: "4_6w", label: "4–6 weeks" },
-      { value: "8_12w", label: "8–12 weeks" },
-      { value: "3_6m", label: "3–6 months" },
-      { value: "6_12m", label: "6–12 months" },
-      { value: "none", label: "No fixed deadline" },
-    ],
-  },
-  {
     id: "targetHybridScore",
     step: 3,
     kind: "number",
@@ -494,6 +479,17 @@ export function optionLabel(
 
 // ---- Server-side validation ----
 
+/**
+ * Questions no longer asked. Saved answers, open tabs and paid orders can still
+ * carry them, so they are ignored, whatever their value, instead of refused.
+ */
+const RETIRED_ANSWER_IDS: ReadonlySet<string> = new Set(["timeline"]);
+
+/** The answers without any retired question. */
+export function withoutRetiredAnswers(answers: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(answers).filter(([id]) => !RETIRED_ANSWER_IDS.has(id)));
+}
+
 function sanitizeFreeText(raw: unknown, maxLength: number): string | null {
   if (typeof raw !== "string") return null;
   const cleaned = raw
@@ -515,7 +511,7 @@ export function validateAnswers(
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { ok: false, error: "Assessment answers must be an object." };
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = withoutRetiredAnswers(raw as Record<string, unknown>);
 
   const knownIds = new Set<string>(QUESTIONS.map((q) => q.id));
   for (const key of Object.keys(obj)) {

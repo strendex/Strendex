@@ -810,6 +810,32 @@ describe("a score version change cannot silently strand a paid order", () => {
     for (const stored of sold) assert.ok(readStoredSnapshot(1, stored), JSON.stringify(stored));
   });
 
+  it("an order sold with the retired timeline answer generates, ignores it, and keeps its row", async () => {
+    for (const timeline of ["4_6w", "8_12w", "3_6m", "6_12m", "none"]) {
+      const h = harness();
+      const current = h.order.snapshot as { answers: Record<string, unknown> };
+      const sold = { ...current, answers: { ...current.answers, timeline } };
+      h.order.snapshot = sold as never;
+      const before = JSON.stringify(sold);
+      assert.deepEqual(readStoredSnapshot(1, sold), current, timeline);
+      const b = fakeBackend();
+      try { await runOnce(h); } finally { b.restore(); }
+      assert.equal(h.order.report?.status, "complete", timeline);
+      assert.equal(JSON.stringify(h.order.snapshot), before, "the stored row is untouched");
+    }
+  });
+
+  it("only the retired answer is forgiven: any other difference still refuses the row", () => {
+    const good = frozenSnapshot() as unknown as { benchmark: object; answers: Record<string, unknown> };
+    const answers = { ...good.answers, timeline: "3_6m" };
+    assert.ok(readStoredSnapshot(1, { ...good, answers }));
+    assert.equal(readStoredSnapshot(1, { ...good, answers: { ...answers, extra: "x" } }), null);
+    assert.equal(readStoredSnapshot(1, { ...good, answers, extra: "x" }), null);
+    assert.equal(readStoredSnapshot(1, { ...good, answers, timeline: "3_6m" }), null);
+    assert.equal(readStoredSnapshot(1, { ...good, answers: { ...answers, holdingBack: "  spaced  " } }), null);
+    assert.equal(readStoredSnapshot(1, { ...good, answers: null }), null);
+  });
+
   it("whatever free text was sold can be read back: cleaning it twice changes nothing", () => {
     const base = { ...validAnswers(), mainConstraint: "injury" };
     const chunks = ["a", " ", "\t", "\n", "\u0000", "\u200b", "\u00a0", "é", "👍", "\u2028", "x".repeat(50), " ".repeat(30), "<b>", "\\", '"'];

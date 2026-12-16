@@ -95,7 +95,6 @@ export type AiTextFacts = {
   athlete: {
     goal: string;
     secondaryGoal: string | null;
-    timeline: string;
     trainingYears: string;
     background: string;
     programming: string;
@@ -332,7 +331,6 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
   const athlete: AiTextFacts["athlete"] = {
     goal: label("primaryGoal", answers.primaryGoal),
     secondaryGoal: answers.secondaryGoal ? label("secondaryGoal", answers.secondaryGoal) : null,
-    timeline: label("timeline", answers.timeline),
     trainingYears: label("trainingYears", answers.trainingYears),
     background: label("background", answers.background),
     programming: label("programming", answers.programming),
