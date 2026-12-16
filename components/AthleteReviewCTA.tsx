@@ -127,7 +127,8 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
         Your score is the starting point.
       </h3>
       <p className="mt-2 text-base leading-relaxed text-white/80">
-        Build a training plan around your strengths, weaknesses and goals.
+        Get an 8-week plan built around your weaker side, your goals and your
+        schedule.
       </p>
       <p className="mt-4 border-t border-white/10 pt-4 text-sm leading-relaxed text-white/65">
         <span className="font-semibold text-white">{summary}</span> {copy}
@@ -141,7 +142,7 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
         Build my Blueprint
       </button>
       <p className="mt-3 text-center text-xs leading-relaxed text-white/60">
-        Your score, lifts and run carry over.
+        Your numbers carry over.
       </p>
     </section>
   );

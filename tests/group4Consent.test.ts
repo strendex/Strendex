@@ -164,7 +164,7 @@ describe("opt-in publication: calculator wiring", () => {
   it("the checkbox starts unticked and sends the choice", () => {
     assert.match(source, /useState<boolean>\(false\)/);
     assert.match(source, /const \[publishToLeaderboard, setPublishToLeaderboard\] = useState<boolean>\(false\);/);
-    assert.match(source, /Include my result when public rankings open/);
+    assert.match(source, /Add me to the public rankings\./);
     assert.match(source, /checked=\{publishToLeaderboard\}/);
     assert.match(source, /visibility: submissionVisibility\(publishToLeaderboard\)/);
   });

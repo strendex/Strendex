@@ -916,7 +916,7 @@ export default function ToolPage() {
           Get your Hybrid Score
         </h1>
         <p className="mt-1.5 hidden text-base text-white/65 sm:block">
-          Your result is private unless you choose to publish it.
+          Four quick steps. Your result stays private.
         </p>
       </div>
 
@@ -1261,7 +1261,7 @@ export default function ToolPage() {
                           />
                           <span>
                             <span className="block text-sm font-semibold text-white">
-                              Include my result when public rankings open
+                              Add me to the public rankings.
                             </span>
                             <span className="mt-1 block text-xs text-white/55">
                               Rankings are temporarily hidden while the athlete dataset grows. Publishing now makes your result eligible to appear when rankings open. Changing this later won&apos;t remove a result you&apos;ve already published.
@@ -1544,7 +1544,7 @@ export default function ToolPage() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
                           <div className="mt-1 type-h3 text-white">Your Athlete Card</div>
-                          <div className="mt-1 text-sm text-white/60">Download your card and post it. Challenge someone to beat your score.</div>
+                          <div className="mt-1 text-sm text-white/60">Post your card. Tag someone who thinks they&apos;d beat you.</div>
                           </div>
 
                           <div className="flex flex-col gap-2 sm:flex-row">
@@ -1867,7 +1867,7 @@ function UnitToggle({
 function ResultPreview() {
   return (
     <div>
-      <h2 className="type-h3 text-white">Your Hybrid Score will appear here</h2>
+      <h2 className="type-h3 text-white">Your score shows up here.</h2>
       <p className="mt-2 text-base leading-relaxed text-white/65">
         Complete the four steps to see:
       </p>
