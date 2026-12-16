@@ -315,7 +315,7 @@ export function ClearButton({ label, onClear }: { label: string; onClear: () => 
     <button
       type="button"
       onClick={onClear}
-      aria-label={`Clear ${label.toLowerCase()}`}
+      aria-label={`Clear answer: ${label}`}
       className={`-mr-2 h-11 rounded-lg px-2 text-xs font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
     >
       Clear

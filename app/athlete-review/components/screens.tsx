@@ -321,11 +321,9 @@ export function IntroScreen({
     <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-x-16 lg:gap-y-10">
       <header className="lg:col-start-1 lg:row-start-1">
         <Kicker>Performance Blueprint</Kicker>
-        <h1 data-screen-heading tabIndex={-1} className={`mt-2 outline-none sm:mt-4 ${DISPLAY_H1}`}>Build a plan that fits how you train.</h1>
+        <h1 data-screen-heading tabIndex={-1} className={`mt-2 outline-none sm:mt-4 ${DISPLAY_H1}`}>Now let’s build your plan.</h1>
         <p className="mt-3 max-w-[46ch] text-base leading-relaxed text-white/70 sm:mt-5">
-          Your result is already here. Add your training background, goals and
-          schedule, and your Blueprint turns them into a personalized eight-week
-          training plan.
+          Five quick steps on your training, goals and recovery.
         </p>
       </header>
 
@@ -347,7 +345,7 @@ export function IntroScreen({
           ) : null}
         </div>
         <p className="mt-3 max-w-[46ch] text-xs leading-relaxed text-white/60 lg:text-sm">
-          {resuming ? "Your answers are saved." : "Five steps on your background, training, goals and recovery."}
+          {resuming ? "Your answers are saved." : "Your result is already here."}
         </p>
         <MyBlueprintLink />
       </div>

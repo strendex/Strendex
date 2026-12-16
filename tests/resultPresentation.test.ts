@@ -232,8 +232,8 @@ describe("results page: percentile wording", () => {
 
   it("each tile uses its own percentile", () => {
     const tool = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
-    assert.match(tool, /label="Strength percentile".*note=\{betterThanLine\(result\.strengthPercentile\)\}/);
-    assert.match(tool, /label="Endurance percentile".*note=\{betterThanLine\(result\.endurancePercentile\)\}/);
+    assert.match(tool, /label="Strength percentile" value=\{wholePercent\(result\.strengthPercentile\)\} note=\{betterThanLine\(result\.strengthPercentile\)\}/);
+    assert.match(tool, /label="Endurance percentile" value=\{wholePercent\(result\.endurancePercentile\)\} note=\{betterThanLine\(result\.endurancePercentile\)\}/);
     assert.equal(tool.match(/betterThanLine\(/g)?.length, 2);
   });
 

@@ -163,14 +163,18 @@ export function placementLine(
   };
 }
 
+/** A tile's percentile: a whole number, kept between 1 and 99 so rounding never claims everyone or no one. */
+export function wholePercent(percentile: number): string {
+  return `${Math.min(99, Math.max(1, Math.round(percentile)))}%`;
+}
+
 /**
- * The line under each percentile tile: a whole number, kept between 1 and 99 so
- * rounding never claims everyone or no one.
+ * The line under each percentile tile, with the same number as the tile.
  *
  * "Better than … of athletes" is an owner decision (Ryan, Dec 16 2026) that
  * overrides the CLAUDE.md dataset rule for this line only. The explanation
  * behind "How is this calculated?" still says what the comparison group is.
  */
 export function betterThanLine(percentile: number): string {
-  return `Better than ${Math.min(99, Math.max(1, Math.round(percentile)))}% of athletes`;
+  return `Better than ${wholePercent(percentile)} of athletes`;
 }

@@ -265,8 +265,8 @@ describe("intro once a result has carried over", () => {
   it("leads with the Blueprint and the athlete's own baseline", () => {
     const page = text(intro(false));
     assert.match(page, /Performance Blueprint/);
-    assert.match(page, /Build a plan that fits how you train\./);
-    assert.match(page, /personalized eight-week training plan/);
+    assert.match(page, /Now let’s build your plan\./);
+    assert.match(page, /Five quick steps on your training, goals and recovery\./);
     assert.match(page, /Your endurance trails your strength by 18 percentile points\./);
     for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72.4%", "54.1%", "Carried over"]) {
       assert.ok(page.includes(value), value);
@@ -277,7 +277,7 @@ describe("intro once a result has carried over", () => {
 
   it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "Five steps on your background", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Now let’s build your plan.", "Five quick steps on your training, goals and recovery.", "Carried over", "Start my Blueprint", "Your result is already here.", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -314,7 +314,7 @@ describe("intro once a result has carried over", () => {
       assert.match(page, /Already have a Blueprint\? Open it/);
     }
     const page = text(intro(false));
-    assert.match(page, /Five steps/);
+    assert.match(page, /Five quick steps/);
     assert.doesNotMatch(page, /Five short steps/);
     assert.doesNotMatch(page, /checkout|pay now|card details/i);
   });

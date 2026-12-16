@@ -245,7 +245,7 @@ describe("the retired target timeline question", () => {
         onContinue: () => {},
       }),
     );
-    assert.match(html, /Primary goal/);
+    assert.match(html, /What&#x27;s your main goal\?/);
     assert.doesNotMatch(html, /timeline|No fixed deadline|\d months|\d weeks/i);
     assert.deepEqual(missingRequired(3, {}), ["primaryGoal"]);
   });
@@ -298,9 +298,9 @@ describe("selection behaviour", () => {
 
   it("an answered optional choice gets an explicit Clear control; required ones do not", () => {
     const html = step3({ primaryGoal: "raise_score", secondaryGoal: "balance" });
-    assert.match(html, /aria-label="Clear secondary goal"/);
-    assert.doesNotMatch(html, /aria-label="Clear primary goal"/);
-    assert.doesNotMatch(step3({ primaryGoal: "raise_score" }), /aria-label="Clear secondary goal"/);
+    assert.match(html, /aria-label="Clear answer: What&#x27;s your second goal\?"/);
+    assert.doesNotMatch(html, /aria-label="Clear answer: What&#x27;s your main goal\?"/);
+    assert.doesNotMatch(step3({ primaryGoal: "raise_score" }), /aria-label="Clear answer: What&#x27;s your second goal\?"/);
   });
 
   it("the km / mi switch is a full-size touch target with an unmistakable selected state", () => {
