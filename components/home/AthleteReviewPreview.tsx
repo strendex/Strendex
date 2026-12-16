@@ -40,8 +40,8 @@ export default function AthleteReviewPreview() {
               Your next 8 weeks, built from your numbers.
             </h2>
             <p className="mt-5 max-w-[42ch] text-base leading-[1.6] text-lead">
-              Your Blueprint turns your lifts, run, training background and
-              goals into a personalized eight-week training plan.
+              Your lifts, run, training history and goals, turned into an
+              8-week plan with exact weights and guided runs.
             </p>
           </div>
         </Reveal>

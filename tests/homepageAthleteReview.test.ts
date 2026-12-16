@@ -114,7 +114,7 @@ describe("homepage Performance Blueprint section renders", () => {
 
   it("leads with the outcome headline and the short support line", () => {
     assert.match(text, /Your next 8 weeks, built from your numbers\./);
-    assert.match(text, /Your Blueprint turns your lifts, run, training background and goals into a personalized eight-week training plan\./);
+    assert.match(text, /Your lifts, run, training history and goals, turned into an 8-week plan with exact weights and guided runs\./);
   });
 
   it("shows both findings and the rest of the report", () => {
