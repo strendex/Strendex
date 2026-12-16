@@ -217,8 +217,10 @@ const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
 const PRESS =
   "transition-[filter,background-color,border-color,opacity,transform,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100";
-const BTN_PRIMARY = `inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#DFFF00] px-4 py-3 text-sm font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
-const BTN_SECONDARY = `inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+const BTN_PRIMARY = `inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+const BTN_SECONDARY = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+// Phones: Continue full width with Back under it; from sm, Back sits left.
+const STEP_NAV = "mt-2 flex flex-col gap-4 sm:flex-row-reverse sm:items-center sm:gap-2";
 const INPUT =
   "w-full rounded-2xl border bg-black/30 px-4 py-3.5 text-[16px] text-white placeholder:text-white/30 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-2";
 const INPUT_OK = "border-white/10 focus:border-white/40 focus:ring-white/10";
@@ -1098,12 +1100,12 @@ export default function ToolPage() {
                           </div>
                         </div>
 
-                        <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => goToStep(1)} className={BTN_SECONDARY}>
-                            Back
-                          </button>
+                        <div className={STEP_NAV}>
                           <button type="submit" className={BTN_PRIMARY}>
                             Continue
+                          </button>
+                          <button type="button" onClick={() => goToStep(1)} className={BTN_SECONDARY}>
+                            Back
                           </button>
                         </div>
                       </>
@@ -1240,12 +1242,12 @@ export default function ToolPage() {
                           </p>
                         </div>
 
-                        <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => goToStep(2)} className={BTN_SECONDARY}>
-                            Back
-                          </button>
+                        <div className={STEP_NAV}>
                           <button type="submit" className={BTN_PRIMARY}>
                             Continue
+                          </button>
+                          <button type="button" onClick={() => goToStep(2)} className={BTN_SECONDARY}>
+                            Back
                           </button>
                         </div>
                       </>
@@ -1850,7 +1852,7 @@ export default function ToolPage() {
             <button
               type="button"
               onClick={() => startBlueprint(router, blueprintProps, "sticky")}
-              className={`inline-flex h-12 shrink-0 items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-sm font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
+              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
             >
               Build my Blueprint
             </button>

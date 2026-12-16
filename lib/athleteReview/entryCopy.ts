@@ -87,39 +87,7 @@ export function ctaTension(p: TensionInput): Tension {
   };
 }
 
-export type BlueprintRow = { title: string; detail: string };
-
-/**
- * What the finished Blueprint contains, in the report's own order — every row
- * maps to a real report section. The plan is a typical week plus three phases,
- * not eight separate weeks, so nothing here says "week by week".
- */
-export const BLUEPRINT_DELIVERABLES: readonly BlueprintRow[] = [
-  {
-    title: "What’s limiting your score",
-    detail: "What holds your score back, and what’s already working.",
-  },
-  {
-    title: "What-if scenarios",
-    detail: "How your score could change, calculated by Strendex scoring. Illustrations, not predictions.",
-  },
-  {
-    title: "Your training direction",
-    detail: "What to prioritize, maintain and reduce, chosen for your goal and profile.",
-  },
-  {
-    title: "Your training week",
-    detail: "Each session with its type, duration and effort, built around the days you can train.",
-  },
-  {
-    title: "Eight weeks in three phases",
-    detail: "How training changes across the block, with recovery guidance.",
-  },
-  {
-    title: "A week 8 retest",
-    detail: "What to retest, how to test it, and what progress looks like.",
-  },
-];
+export { BLUEPRINT_DELIVERABLES, type BlueprintRow } from "./contents";
 
 export type BaselineStat = { label: string; value: string };
 

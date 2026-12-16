@@ -6,6 +6,10 @@
 // Payment is offered only once the server says it is available; otherwise the
 // action stays disabled and says so. Paying happens on Stripe's page. Nothing
 // here grants access to a report.
+//
+// A short checkout page: on a 390×844 phone the whole price card, button
+// included, fits the first screen. The "A look inside" card sits below the
+// price card and appears only once it has loaded, so nothing above it moves.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -16,12 +20,13 @@ import {
   startCheckout,
   type CheckoutProblem,
 } from "@/lib/athleteReview/checkoutClient";
-import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/entryCopy";
+import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/contents";
 import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
-import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
-import { GOAL_OPTIONS } from "@/lib/athleteReview/questions";
+import { BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
+import { fetchLookInside, type LookInside } from "@/lib/athleteReview/previewClient";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
-import { KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
+import LookInsideCard from "./LookInsideCard";
+import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
 export type PaymentState =
   | { status: "checking" }
@@ -30,9 +35,9 @@ export type PaymentState =
   | { status: "starting" }
   | { status: "problem"; problem: CheckoutProblem; retry: "check" | "pay" };
 
-const PAY_BUTTON = "mt-5 w-full";
+const PAY_BUTTON = "mt-4 w-full";
 const DISABLED_BUTTON =
-  "inline-flex h-12 cursor-not-allowed items-center justify-center rounded-xl border border-dashed border-white/20 px-6 text-[15px] font-semibold text-white/50";
+  "inline-flex h-[52px] w-full cursor-not-allowed items-center justify-center rounded-[14px] border border-dashed border-white/20 px-6 text-[16px] font-semibold text-white/50";
 
 /** The payment action and its one line of status, for every state. */
 export function PaymentAction({
@@ -50,9 +55,13 @@ export function PaymentAction({
   let message = "";
 
   if (state.status === "ready") {
-    message = "You’ll complete payment on Stripe’s secure checkout page.";
     action = (
-      <button type="button" onClick={onPay} aria-describedby="checkout-status" className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}>
+      <button
+        type="button"
+        onClick={onPay}
+        aria-describedby="checkout-status"
+        className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}
+      >
         Continue to payment
       </button>
     );
@@ -128,7 +137,7 @@ export function PaymentAction({
       <p
         id="checkout-status"
         role={state.status === "problem" ? "alert" : "status"}
-        className="mt-3 min-h-5 text-[13px] leading-relaxed text-white/65"
+        className={`text-[13px] leading-relaxed text-white/65 ${message ? "mt-3" : ""}`}
       >
         {message}
       </p>
@@ -141,12 +150,11 @@ const SMALL_LINK = "rounded underline underline-offset-2 hover:text-white/80";
 /** The purchase terms, under the buy button. */
 function PurchaseTerms() {
   return (
-    <p className="mt-3 text-xs leading-relaxed text-white/45">
-      One-time {BLUEPRINT_PRICE} ·{" "}
+    <p className="mt-3 text-xs leading-relaxed text-white/55">
       <Link href="/refunds" className={SMALL_LINK}>
         14-day refund
       </Link>{" "}
-      · By continuing you agree to the{" "}
+      · Secure checkout by Stripe · By continuing you agree to the{" "}
       <Link href="/terms" className={SMALL_LINK}>
         Terms
       </Link>{" "}
@@ -245,20 +253,24 @@ export default function PaywallScreen({
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const goal = GOAL_OPTIONS.find((o) => o.value === answers.primaryGoal)?.label;
-  const days = answers.daysAvailable;
-  const builtFrom = [
-    { label: "Hybrid Score", value: String(snapshot.display.hybridScore) },
-    ...(goal ? [{ label: "Goal", value: goal }] : []),
-    ...(days ? [{ label: "Training", value: `${days} day${days === 1 ? "" : "s"} a week` }] : []),
-  ];
+  // Fetched once; until it arrives, or if it fails, the card is not there.
+  const [session, setSession] = useState<LookInside | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchLookInside(snapshot, answers, { signal: controller.signal }).then((next) => {
+      if (!controller.signal.aborted) setSession(next);
+    });
+    return () => controller.abort();
+    // The answers are complete and fixed on this screen: fetched once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div>
       {cancelled ? (
         <p
           role="status"
-          className="mb-8 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
+          className="mb-5 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/80"
         >
           Checkout was cancelled. Your answers are saved.
         </p>
@@ -267,16 +279,37 @@ export default function PaywallScreen({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 text-balance font-display text-[clamp(34px,9vw,52px)] uppercase leading-[0.95] tracking-[0.005em] text-white outline-none"
+        className="mt-2 text-balance font-display text-[clamp(32px,8.5vw,44px)] uppercase leading-[0.98] tracking-[0.005em] text-white outline-none"
       >
-        Unlock your Performance Blueprint.
+        Your 8-week plan is ready to build
       </h1>
-      <p className="mt-4 text-[15px] leading-relaxed text-white/70 sm:text-[16px]">
-        A personalized eight-week training plan, built from your results,
-        training background and goals.
+      <p className="mt-3 text-[15px] leading-relaxed text-white/70">
+        Built from your {snapshot.display.hybridScore} Hybrid Score and your answers.
       </p>
 
-      <section aria-labelledby="paywall-contents" className="mt-6">
+      <section aria-label="Price" className="mt-5 rounded-2xl border border-white/15 bg-[#16191F] p-5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-white">
+            {BLUEPRINT_PRICE_SHORT}
+          </p>
+          <p className="text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
+        </div>
+
+        <PaymentAction
+          state={payment}
+          onPay={() => pay()}
+          onRetry={() => {
+            if (payment.status !== "problem") return;
+            if (payment.retry === "check") recheck();
+            else void pay(payment.problem.action === "restart");
+          }}
+          onBack={onBack}
+        />
+      </section>
+
+      {session ? <LookInsideCard session={session} /> : null}
+
+      <section aria-labelledby="paywall-contents" className="mt-8">
         <h2 id="paywall-contents" className={KICKER_CLASS}>
           What’s included
         </h2>
@@ -299,42 +332,11 @@ export default function PaywallScreen({
         </ul>
       </section>
 
-      <section
-        aria-label="Price"
-        className="mt-8 rounded-2xl border border-white/15 bg-[#16191F] p-5 sm:p-6"
-      >
-        <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-white">
-          {BLUEPRINT_PRICE}
-        </p>
-        <p className="mt-2 text-balance text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
-
-        <PaymentAction
-          state={payment}
-          onPay={() => pay()}
-          onRetry={() => {
-            if (payment.status !== "problem") return;
-            if (payment.retry === "check") recheck();
-            else void pay(payment.problem.action === "restart");
-          }}
-          onBack={onBack}
-        />
-
-        <h2 className={`mt-5 border-t border-white/[0.08] pt-4 ${KICKER_CLASS}`}>Built from</h2>
-        <dl className="mt-3 space-y-2 text-[13px]">
-          {builtFrom.map((r) => (
-            <div key={r.label} className="flex justify-between gap-4">
-              <dt className="text-white/50">{r.label}</dt>
-              <dd className="min-w-0 text-right text-white/85">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <button type="button" onClick={onBack} className={`${SECONDARY_BUTTON} mt-4 w-full`}>
+      <button type="button" onClick={onBack} className={`-ml-1 mt-5 inline-flex h-11 items-center px-1 text-[14px] text-white/65 underline underline-offset-4 hover:text-white ${FOCUS_RING} rounded`}>
         Back to my answers
       </button>
 
-      <p className="mt-5 text-xs leading-relaxed text-white/45">
+      <p className="mt-3 text-xs leading-relaxed text-white/45">
         Scores and the plan are calculated by Strendex. Two short passages are
         written by AI from your results and answers. Training guidance, not
         medical advice.

@@ -1,6 +1,7 @@
 // Persistence for Blueprint reports. Every call is one database function, which
 // checks ownership, payment and entitlement itself: see
-// migrations/20261125_01_blueprint_reports.sql. There is no table access here.
+// migrations/20261125_01_blueprint_reports.sql and, for saved links,
+// migrations/20261211_01_blueprint_order_links.sql. There is no table access here.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,8 +25,14 @@ export type ClaimResult =
   | { outcome: "claimed"; orderId: string; claimToken: string; attempt: number; snapshot: unknown; snapshotVersion: unknown }
   | { outcome: "refused"; status: ReportStatus };
 
-/** One browser's view of one order. `orderId` null means its newest paid order. */
+/**
+ * One browser's view of one order. `orderId` null means its newest paid order.
+ * The browser that bought the order owns it, and so does any browser a saved
+ * link added to that order (and to no other).
+ */
 export type Owner = { browserTokenHash: string; livemode: boolean };
+
+export type AddBrowserOutcome = "added" | "already" | "not_found" | "full";
 
 export type FinishedReport = {
   orderId: string;
@@ -55,6 +62,8 @@ export interface ReportRepository {
   claim(owner: Owner, orderId: string, leaseSeconds: number): Promise<ClaimResult>;
   complete(finished: FinishedReport): Promise<"stored" | "already_stored" | "lost_claim">;
   fail(failed: FailedAttempt): Promise<"recorded" | "lost_claim">;
+  /** Lets one more browser open one paid order. Call only after checking the link's key. */
+  addBrowser(orderId: string, browserTokenHash: string, livemode: boolean): Promise<AddBrowserOutcome>;
 }
 
 function toStatus(data: unknown): ReportStatus {
@@ -138,6 +147,18 @@ export function createSupabaseReportRepository(supabase: SupabaseClient): Report
         p_output_tokens: f.outputTokens,
       });
       if (result !== "recorded" && result !== "lost_claim") throw new Error("unexpected fail outcome");
+      return result;
+    },
+
+    async addBrowser(orderId, browserTokenHash, livemode) {
+      const result = await call("blueprint_add_order_browser", {
+        p_order_id: orderId,
+        p_browser_token_hash: browserTokenHash,
+        p_livemode: livemode,
+      });
+      if (result !== "added" && result !== "already" && result !== "not_found" && result !== "full") {
+        throw new Error("unexpected add browser outcome");
+      }
       return result;
     },
   };

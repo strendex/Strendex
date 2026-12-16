@@ -134,10 +134,11 @@ export default function AthleteReviewPreview() {
 
         <Reveal delay={0.05} className="lg:col-start-1 lg:row-start-2 lg:mt-9">
           <div className="flex flex-col items-stretch gap-3 sm:items-start">
-            <CtaButton href="/athlete-review">Build my Blueprint</CtaButton>
+            <CtaButton href="/athlete-review" tone="secondary">
+              Build my Blueprint
+            </CtaButton>
             <p className="text-center text-[13px] text-subtle sm:text-left">
-              Starts with your free Hybrid Score. The complete Blueprint is
-              paid.
+              Starts with your free Hybrid Score.
             </p>
           </div>
         </Reveal>

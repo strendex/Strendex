@@ -12,9 +12,11 @@ import type { KeyboardEvent, ReactNode, Ref } from "react";
 export const FOCUS_RING =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
 
-export const PRIMARY_BUTTON = `inline-flex h-12 items-center justify-center rounded-xl bg-[#DFFF00] px-6 text-[15px] font-semibold text-[#0E1014] transition hover:brightness-105 ${FOCUS_RING}`;
+/** The one lime action on a screen: 52px, full width on phones, 16px semibold. */
+export const PRIMARY_BUTTON = `inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-[#DFFF00] px-6 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 ${FOCUS_RING}`;
 
-export const SECONDARY_BUTTON = `inline-flex h-12 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-[15px] font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`;
+/** Supporting actions: outline, shorter than the primary. */
+export const SECONDARY_BUTTON = `inline-flex h-11 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-[15px] font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`;
 
 /** Small uppercase label style. Apply it to a heading where the label is one. */
 export const KICKER_CLASS = "text-[11px] font-medium uppercase tracking-[0.2em] text-white/45";
@@ -480,15 +482,20 @@ export function StepNavButtons({
       <p aria-live="polite" className={`text-[13px] text-white/75 ${status ? "mb-3" : "sr-only"}`}>
         {status ?? ""}
       </p>
-      <div className="flex gap-2">
+      {/* Phones: Continue full width, Back as a text button under it. */}
+      <div className="flex flex-col gap-1 sm:flex-row-reverse sm:items-center sm:gap-2">
+        <button type="button" onClick={onContinue} className={`${PRIMARY_BUTTON} sm:flex-1`}>
+          {continueLabel}
+        </button>
         {onBack ? (
-          <button type="button" onClick={onBack} className={SECONDARY_BUTTON}>
+          <button
+            type="button"
+            onClick={onBack}
+            className={`h-11 rounded-xl px-4 text-[15px] font-medium text-white/65 transition hover:text-white sm:border sm:border-white/12 sm:bg-white/[0.03] sm:text-white sm:hover:bg-white/[0.06] ${FOCUS_RING}`}
+          >
             Back
           </button>
         ) : null}
-        <button type="button" onClick={onContinue} className={`${PRIMARY_BUTTON} flex-1`}>
-          {continueLabel}
-        </button>
       </div>
     </div>
   );

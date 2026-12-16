@@ -50,9 +50,11 @@ export default function TermsPage() {
           </li>
           <li>
             <strong className="text-white">Accessing it later:</strong> your Blueprint is linked to the browser you bought
-            it in by a cookie that lasts {ORDER_COOKIE_DAYS} days and is renewed each time you open your Blueprint. If you
-            clear your cookies, switch devices, or don’t open it for {ORDER_COOKIE_DAYS} days, you may lose access.
-            Contact us and we’ll do our best to help.
+            it in by a cookie that lasts {ORDER_COOKIE_DAYS} days and is renewed each time you open your Blueprint. You
+            also get a saved private link that opens your Blueprint in any browser. Anyone with that link can open your
+            Blueprint, so keep it private. If you clear your cookies, switch devices, or don’t open it for{" "}
+            {ORDER_COOKIE_DAYS} days and don’t have your saved link, you may lose access. Contact us and we’ll do our
+            best to help.
           </li>
           <li>
             <strong className="text-white">How it’s made:</strong> parts of your Blueprint’s text are written by an AI

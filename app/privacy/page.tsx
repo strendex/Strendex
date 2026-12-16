@@ -84,7 +84,10 @@ export default function PrivacyPage() {
         <LegalSubhead>Cookies and storage on your device</LegalSubhead>
         <p>
           Our own cookie is the order cookie described above. It’s set when you start a checkout, lasts{" "}
-          {ORDER_COOKIE_DAYS} days, and is renewed each time you come back to your Blueprint. Your browser also keeps
+          {ORDER_COOKIE_DAYS} days, and is renewed each time you come back to your Blueprint. After you pay, you can
+          also save a Blueprint link: opening it in another browser sets the same kind of order cookie there, and that
+          browser can then open that one Blueprint. Anyone with the link can open your Blueprint, so keep it private. We
+          store only a one-way fingerprint of each browser’s cookie, never the link itself. Your browser also keeps
           your questionnaire answers for the current tab, and your preferred units for the Blueprint, on your device.
           PostHog sets its own analytics cookie.
         </p>

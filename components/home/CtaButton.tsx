@@ -30,8 +30,10 @@ type CtaButtonProps = {
   placement?: "hero" | "sticky" | "final";
 };
 
+// Primary: 52px, 14px radius, 16px semibold, like every funnel primary.
+// Secondary: an outline, shorter and lighter, never the primary's size.
 const BASE =
-  "h-12 sm:h-[52px] rounded-[10px] px-6 text-[15px] tracking-[-0.005em] " +
+  "rounded-[14px] tracking-[-0.005em] " +
   "transition-[transform,background-color,border-color,color] duration-150 ease-out " +
   "hover:-translate-y-px active:translate-y-0 motion-reduce:transform-none";
 
@@ -52,8 +54,8 @@ export default function CtaButton({
         // dark: variants are explicit — <html> carries `dark`, so the recipes'
         // own dark:bg-* rules would otherwise win.
         tone === "primary"
-          ? "bg-accent font-semibold text-[#0E1014] hover:bg-accent hover:brightness-[1.06]"
-          : "border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink " +
+          ? "h-[52px] px-6 text-[16px] bg-accent font-semibold text-[#0E1014] hover:bg-accent hover:brightness-[1.06]"
+          : "h-11 px-5 text-[15px] border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink " +
               "dark:border-white/12 dark:bg-transparent dark:hover:border-white/22 dark:hover:bg-white/[0.03]",
         className
       )}

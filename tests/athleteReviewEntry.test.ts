@@ -18,7 +18,7 @@ import {
   ctaTension,
   type TensionInput,
 } from "../lib/athleteReview/entryCopy";
-import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_TERMS } from "../lib/athleteReview/pricing";
+import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "../lib/athleteReview/pricing";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "../lib/athleteReview/types";
 import { getArchetype, toCanonicalEnduranceSeconds } from "../lib/scoring/core";
 
@@ -275,7 +275,7 @@ describe("intro once a result has carried over", () => {
 
   it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "The complete Blueprint is paid.", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "Five steps on your background", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -304,11 +304,12 @@ describe("intro once a result has carried over", () => {
     }
   });
 
-  it("says the Blueprint is paid, without the amount", () => {
+  it("says nothing about payment before the paywall", () => {
     for (const resuming of [false, true]) {
       const page = text(intro(resuming));
       assert.doesNotMatch(page, AMOUNT);
-      assert.match(page, /The complete Blueprint is paid\. Your Hybrid Score stays free\./);
+      assert.doesNotMatch(page, /paid|stays free|bought|purchase|price|Blueprint is free/i);
+      assert.match(page, /Already have a Blueprint\? Open it/);
     }
     const page = text(intro(false));
     assert.match(page, /Five steps/);
@@ -357,10 +358,12 @@ describe("landing for direct visitors", () => {
     assert.doesNotMatch(page, /already loaded|Carried over/);
   });
 
-  it("says the Blueprint is paid, without the amount", () => {
+  it("says nothing about payment, and keeps the free Hybrid Score", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
     assert.doesNotMatch(page, AMOUNT);
-    assert.match(page, /The complete Blueprint is paid\./);
+    assert.doesNotMatch(page, /paid|bought|purchase|price|Blueprint is free/i);
+    assert.match(page, /Your Hybrid Score is free/);
+    assert.match(page, /Already have a Blueprint\? Open it/);
     assert.match(page, /Five steps on your background, training, goals and recovery\./);
   });
 
@@ -384,22 +387,29 @@ describe("the paywall", () => {
   const page = text(html);
   const source = flat("../app/athlete-review/components/PaywallScreen.tsx");
 
-  it("discloses the full price and terms: the price, then the purchase terms under the button", () => {
-    assert.match(page, /Unlock your Performance Blueprint\./);
+  it("is a short checkout page: headline, price card, contents, back link, in that order", () => {
     assert.equal(BLUEPRINT_PRICE, "US$5.00");
-    assert.equal(page.match(/US\$5\.00/g)?.length, 2, "the price, and the one-line purchase terms");
-    assert.equal(BLUEPRINT_PRICE_TERMS, "One-time payment · tax included · no subscription");
-    assert.ok(page.includes(BLUEPRINT_PRICE_TERMS));
-    assert.ok(page.indexOf("US$5.00") < page.indexOf("Continue to payment"), "price before the payment action");
+    assert.equal(BLUEPRINT_PRICE_SHORT, "US$5");
+    assert.equal(BLUEPRINT_PRICE_TERMS, "one-time · tax included");
+    const order = [
+      "Performance Blueprint",
+      "Your 8-week plan is ready to build",
+      "Built from your 61 Hybrid Score and your answers.",
+      "US$5 one-time · tax included",
+      "Continue to payment",
+      "14-day refund · Secure checkout by Stripe · By continuing you agree to the Terms and Privacy Policy",
+      "What’s included",
+      "Back to my answers",
+    ].map((t) => page.indexOf(t));
+    assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), order.join(" "));
+    assert.equal(page.match(/US\$5/g)?.length, 1, "the price appears once");
   });
 
-  it("puts one line of purchase terms under the buy button, linking the refund policy, terms and privacy policy", () => {
-    assert.ok(page.includes("One-time US$5.00 · 14-day refund · By continuing you agree to the Terms and Privacy Policy"));
-    const line = html.match(/<p class="mt-3 text-xs[^"]*">One-time[\s\S]*?<\/p>/)?.[0] ?? "";
+  it("links the refund policy, terms and privacy policy under the buy button", () => {
+    const line = html.slice(html.indexOf("Continue to payment"));
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
     assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
-    assert.ok(html.indexOf("Continue to payment") < html.indexOf("One-time US$5.00"), "under the button");
     assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages are written by AI/);
   });
 
@@ -419,14 +429,11 @@ describe("the paywall", () => {
     assert.doesNotMatch(render(false), /cancelled/);
   });
 
-  it("requests nothing itself: only the checkout client does", () => {
+  it("requests nothing itself: only the checkout and preview clients do", () => {
     assert.doesNotMatch(source, /[^a-zA-Z]fetch\(|\/api\/|<form|ReportView/);
   });
 
-  it("shows the athlete's own result and answers, and lists only real report sections", () => {
-    assert.match(page, /Hybrid Score 61/);
-    assert.match(page, /Goal Improve strength/);
-    assert.match(page, /Training 4 days a week/);
+  it("lists only real report sections", () => {
     for (const row of BLUEPRINT_DELIVERABLES) assert.ok(page.includes(row.title), row.title);
     assert.doesNotMatch(page, OVERCLAIM);
     assert.doesNotMatch(page, /week[- ]by[- ]week/i);
@@ -446,7 +453,20 @@ describe("one screen can ask for a paid Blueprint, and only the paywall can sell
     for (const f of files) assert.doesNotMatch(read(f), /["'`]\/api\/athlete-review/, f);
     assert.deepEqual(
       files.filter((f) => /["'`]\/api\/blueprint/.test(read(f))),
-      ["../lib/athleteReview/checkoutClient.ts", "../lib/athleteReview/deliveryClient.ts"],
+      [
+        "../lib/athleteReview/checkoutClient.ts",
+        "../lib/athleteReview/deliveryClient.ts",
+        "../lib/athleteReview/previewClient.ts",
+        "../lib/athleteReview/savedLinkClient.ts",
+      ],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/previewClient/.test(read(f))),
+      ["../app/athlete-review/components/LookInsideCard.tsx", "../app/athlete-review/components/PaywallScreen.tsx"],
+    );
+    assert.deepEqual(
+      files.filter((f) => /import [^;]*athleteReview\/savedLinkClient/.test(read(f))),
+      ["../app/athlete-review/open/OpenSavedLink.tsx"],
     );
     assert.deepEqual(
       files.filter((f) => /import [^;]*athleteReview\/deliveryClient/.test(read(f))),

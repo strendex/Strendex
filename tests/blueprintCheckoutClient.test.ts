@@ -41,7 +41,6 @@ const SNAPSHOT: ResultSnapshotV1 = {
 };
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 const store = new Map<string, string>();
 const g = globalThis as { window?: unknown };
@@ -341,17 +340,16 @@ describe("the payment action in every state", () => {
 
   it("shows the purchase terms only under a button that starts a payment", () => {
     for (const state of [{ status: "checking" }, { status: "ready" }, { status: "starting" }, { status: "unavailable" }, problem("retry"), problem("restart")] as PaymentState[]) {
-      assert.match(render(state), /One-time US\$5\.00/, JSON.stringify(state));
+      assert.match(render(state), /Secure checkout by Stripe/, JSON.stringify(state));
     }
     for (const state of [problem("none"), problem("open"), problem("answers"), problem("recalculate")]) {
-      assert.doesNotMatch(render(state), /One-time US\$5\.00/, JSON.stringify(state));
+      assert.doesNotMatch(render(state), /Secure checkout by Stripe/, JSON.stringify(state));
     }
   });
 
   it("announces progress and problems", () => {
     assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*>Opening checkout…/);
     assert.match(render(problem("retry")), /role="alert"[^>]*>What happened\./);
-    assert.match(text(render({ status: "ready" })), /You’ll complete payment on Stripe’s secure checkout page\./);
   });
 
   it("claims nothing about statements, fees or currency", () => {

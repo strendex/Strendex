@@ -976,7 +976,8 @@ describe("the delivery client", () => {
   });
 
   it("offers no retake, which would be another purchase, and keeps the report out of session recordings", () => {
-    assert.match(SOURCE, /<ReportView result=\{delivery\.result\} \/>/);
+    // No onRetake: the only props are the result and its saved link.
+    assert.match(SOURCE, /<ReportView result=\{delivery\.result\} savedLink=\{savedLink \?\? undefined\} \/>/);
     assert.match(SOURCE, /ph-no-capture/);
   });
 });

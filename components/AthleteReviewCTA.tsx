@@ -148,7 +148,7 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
       <button
         type="button"
         onClick={handleClick}
-        className="mt-5 inline-flex h-14 w-full items-center justify-center rounded-xl bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
+        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-[#DFFF00] px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
       >
         Build my Blueprint
       </button>

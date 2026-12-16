@@ -22,6 +22,8 @@ import { Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 import { isBlueprintV2Result } from "@/lib/blueprint/reportTypes";
 import BlueprintReportV2 from "./blueprint-v2/BlueprintReportV2";
 import ReportView from "./ReportView";
+import SavedLinkBox from "./SavedLinkBox";
+import { accessNote } from "./report/ReportActions";
 
 const CONFIRMING_POLL_MS = 3_000;
 /** About two minutes, then the page stops asking by itself. */
@@ -43,6 +45,8 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
   const [run, setRun] = useState<{ n: number; start: string | null }>({ n: 0, start: null });
   const started = useRef(false);
   const building = useRef(false);
+  // The order's saved link, once any read has given it.
+  const [savedLink, setSavedLink] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,6 +79,7 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
     }
 
     async function show(d: Delivery) {
+      if (d.savedLink) setSavedLink(d.savedLink);
       if (d.state === "unreachable" && failedReads < MAX_FAILED_READS && (building.current || confirmingPolls > 0)) {
         failedReads += 1;
         readLater(GENERATING_POLL_MS);
@@ -155,8 +160,11 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
       <div>
         <GeneratingScreen />
         <p className="mx-auto max-w-xs text-center text-xs leading-relaxed text-white/40">
-          This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser.
+          {savedLink
+            ? "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser or from your saved link."
+            : "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser."}
         </p>
+        {savedLink ? <SavedLinkBox link={savedLink} className="mx-auto mt-8 max-w-md" /> : null}
       </div>
     );
   }
@@ -167,9 +175,15 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
       <div className="ph-no-capture">
         {/* A v2 report has the plan engine's plan; anything else is the original format. */}
         {isBlueprintV2Result(delivery.result) ? (
-          <BlueprintReportV2 result={delivery.result} />
+          <>
+            <BlueprintReportV2 result={delivery.result} />
+            <div className="mx-auto max-w-[880px] pb-8">
+              {savedLink ? <SavedLinkBox link={savedLink} /> : null}
+              <p className="mt-4 text-[13px] leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
+            </div>
+          </>
         ) : (
-          <ReportView result={delivery.result} />
+          <ReportView result={delivery.result} savedLink={savedLink ?? undefined} />
         )}
       </div>
     );
