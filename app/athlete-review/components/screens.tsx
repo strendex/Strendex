@@ -17,6 +17,7 @@ import {
 } from "@/lib/athleteReview/entryCopy";
 import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
+import { wholePercent } from "@/lib/tool/resultPresentation";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON } from "./primitives";
 
 const DISPLAY_H1 =
@@ -212,7 +213,7 @@ function BalanceBar({
             </span>
           ) : null}
         </span>
-        <span className="text-base font-semibold tabular-nums text-white">{value.toFixed(1)}%</span>
+        <span className="text-base font-semibold tabular-nums text-white">{wholePercent(value)}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
         <div className={`h-full rounded-full ${side === "strength" ? "bg-strength" : "bg-endurance"}`} style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />

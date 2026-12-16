@@ -268,7 +268,7 @@ describe("intro once a result has carried over", () => {
     assert.match(page, /Now let’s build your plan\./);
     assert.match(page, /Five quick steps on your training, goals and recovery\./);
     assert.match(page, /Your endurance trails your strength by 18 percentile points\./);
-    for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72.4%", "54.1%", "Carried over"]) {
+    for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72%", "54%", "Carried over"]) {
       assert.ok(page.includes(value), value);
     }
     assert.doesNotMatch(page, /Athlete Review/);
@@ -295,7 +295,7 @@ describe("intro once a result has carried over", () => {
 
   it("labels the lower side factually", () => {
     const page = text(intro(false));
-    assert.match(page, /Endurance Lower side 54\.1%/);
+    assert.match(page, /Endurance Lower side 54%/);
     assert.doesNotMatch(page, /Strength Lower side/);
   });
 

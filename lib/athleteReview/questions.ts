@@ -402,7 +402,7 @@ export const STEP_META: Record<
   4: {
     kicker: "Recovery",
     title: "Recovery",
-    sub: "Recovery sets how much new training you can actually absorb.",
+    sub: "This sets how many days you train.",
   },
   5: {
     kicker: "Final",

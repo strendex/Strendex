@@ -16,6 +16,7 @@ import {
   leaderboardStanding,
   placementLine,
   scoreExplanation,
+  wholePercent,
 } from "../lib/tool/resultPresentation";
 import type { ScoreResultView } from "../lib/tool/scoreSubmission";
 
@@ -204,13 +205,14 @@ describe("results page: score explanation popover", () => {
 
   it("quotes the athlete's own endurance percentile in the worked example", () => {
     // The definition has to be anchored to a number the athlete can see on
-    // screen, or "27.5th percentile" keeps reading like a low score.
+    // screen, or "28th percentile" keeps reading like a low score.
     for (const percentile of [0, 27.5, 99.9, 100]) {
+      const shown = wholePercent(percentile);
       const text = joined(result({ endurancePercentile: percentile }));
-      assert.match(text, new RegExp(`sit above ${percentile.toFixed(1)}%`));
+      assert.match(text, new RegExp(`sit above ${shown}`));
       // Quoted twice: once as the value, once in the worked sentence.
       assert.ok(
-        text.split(`${percentile.toFixed(1)}%`).length - 1 >= 2,
+        text.split(shown).length - 1 >= 2,
         "the percentile should appear in both the value and the explanation",
       );
     }

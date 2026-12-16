@@ -47,7 +47,7 @@ export function scoreExplanation(result: ScoreResultView): string[] {
     "Your Hybrid Score (0–100) is an equal blend of your strength and endurance percentiles — half each. The score itself is not a percentile: a 75 does not mean you beat 75% of anyone.",
     "Strength looks at your bench, squat and deadlift adjusted for your bodyweight. Endurance compares the run you entered.",
     // Midrank, stated as such: ahead of, plus half of those you match.
-    `A percentile places you within a fixed comparison group: it counts everyone you beat, plus half of anyone you tie with. Your endurance ${result.endurancePercentile.toFixed(1)}% means that, measured that way, you sit above ${result.endurancePercentile.toFixed(1)}% of that group on endurance.`,
+    `A percentile places you within a fixed comparison group: it counts everyone you beat, plus half of anyone you tie with. Your endurance ${wholePercent(result.endurancePercentile)} means that, measured that way, you sit above ${wholePercent(result.endurancePercentile)} of that group on endurance.`,
     // The benchmark is fixed. No growth claim, in either branch.
     "Everyone is measured against the same fixed Strendex benchmark, so your score does not move when other athletes are added.",
     // One qualification line. It never calls a mixed set "verified" and never
@@ -163,7 +163,7 @@ export function placementLine(
   };
 }
 
-/** A tile's percentile: a whole number, kept between 1 and 99 so rounding never claims everyone or no one. */
+/** A percentile as shown to the athlete: a whole number, kept between 1 and 99 so rounding never claims everyone or no one. */
 export function wholePercent(percentile: number): string {
   return `${Math.min(99, Math.max(1, Math.round(percentile)))}%`;
 }
