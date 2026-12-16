@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import StrendexChart from "./StrendexChart";
+import RunTimeInput from "./RunTimeInput";
+import ScoreCountUp from "./ScoreCountUp";
+import KeyboardDock, { useKeyboardInset } from "@/components/KeyboardDock";
+import Spinner from "@/components/Spinner";
 import AthleteReviewCTA, {
   ATHLETE_REVIEW_CTA_ID,
   startBlueprint,
@@ -12,13 +16,23 @@ import AthleteReviewCTA, {
 } from "@/components/AthleteReviewCTA";
 import { createResultViewTracker, scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
 import { REPS_TOO_HIGH_MESSAGE, estimatedMaxInput, parseReps } from "@/lib/scoring/oneRepMax";
+import { haptic } from "@/lib/haptics";
+import { bringIntoView, focusNextField, keepFieldVisible, showScreen } from "@/lib/ui/screen";
+import {
+  EMPTY_RUN_TIME,
+  boxesFromText,
+  boxesToText,
+  fitBoxes,
+  type RunTimeBoxes,
+} from "@/lib/tool/runTimeBoxes";
 import { clearSnapshot } from "@/lib/athleteReview/snapshot";
-import { EASE, usePrefersReducedMotion } from "@/components/home/motion";
+import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
 import { toPng } from "html-to-image";
 import {
   STRENGTH_RATIO_THRESHOLDS,
+  isRunDistance,
   kilogramsToPounds,
   poundsToKilograms,
   strengthScoreFromRatio,
@@ -34,6 +48,7 @@ import {
   createSubmissionSession,
   parseRunTime,
   runTimeRangeText,
+  runTimeTooLong,
   submissionSignature,
   submitScore,
   type ScoreFormValues,
@@ -66,25 +81,6 @@ function formatSecondsToTime(totalSeconds: number): string {
   const mm = String(minutes).padStart(2, "0");
   const ss = String(seconds).padStart(2, "0");
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${minutes}:${ss}`;
-}
-
-function formatDigitsToTime(digitsRaw: string): string {
-  const digits = digitsRaw.replace(/\D/g, "").slice(0, 6);
-  if (!digits) return "";
-
-  if (digits.length <= 2) {
-    const min = Number(digits);
-    if (!Number.isFinite(min)) return "";
-    return `${min}:00`;
-  }
-
-  // Digits are laid out as typed, never clamped: "2275" stays 22:75 so
-  // parseRunTime can reject it, rather than silently becoming 22:59.
-  if (digits.length <= 4) {
-    return `${Number(digits.slice(0, -2))}:${digits.slice(-2)}`;
-  }
-
-  return `${Number(digits.slice(0, -4))}:${digits.slice(-4, -2)}:${digits.slice(-2)}`;
 }
 
 // Distance metres, the Riegel conversion, the pound/kilogram factor, getTier and
@@ -215,8 +211,7 @@ const RESULT_PREVIEW: Array<{ term: string; detail: string; placement?: true }> 
 // neutral. Focus is a visible white ring on every control.
 const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
-const PRESS =
-  "transition-[filter,background-color,border-color,opacity,transform,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100";
+const PRESS = "press";
 const BTN_PRIMARY = `inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
 const BTN_SECONDARY = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
 // Phones: Continue full width with Back under it; from sm, Back sits left.
@@ -226,20 +221,18 @@ const INPUT =
 const INPUT_OK = "border-white/10 focus:border-white/40 focus:ring-white/10";
 const INPUT_ERROR = "border-white/60 focus:border-white/80 focus:ring-white/15";
 
-/** Step changes: short, and the outgoing step leaves before the next arrives. */
-const STEP_ENTER = { duration: 0.24, ease: EASE };
-const STEP_EXIT = { duration: 0.12, ease: EASE };
-
 /**
- * Scroll `el` to just below the sticky header, but only when it is not already
- * comfortably in view — so nothing moves when it doesn't need to.
+ * A new step or result. Phones always start at its heading; on laptops the form
+ * and the result sit side by side, so the page moves only when it has to.
  */
-function bringIntoView(el: HTMLElement, reducedMotion: boolean) {
-  const rect = el.getBoundingClientRect();
-  const headerBottom =
-    document.querySelector("body > div header")?.getBoundingClientRect().bottom ?? 0;
-  if (rect.top >= headerBottom + 8 && rect.bottom <= window.innerHeight - 8) return;
-  el.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+function revealScreen(heading: HTMLElement | null) {
+  if (!heading) return;
+  if (window.matchMedia("(min-width: 1024px)").matches) {
+    heading.focus({ preventScroll: true });
+    bringIntoView(heading.closest<HTMLElement>("[data-screen-top]"));
+  } else {
+    showScreen(heading);
+  }
 }
 
 async function downloadCard(node: HTMLElement) {
@@ -262,7 +255,7 @@ async function downloadCard(node: HTMLElement) {
 // ---------- Page ----------
 
 export default function ToolPage() {
-  const reducedMotion = usePrefersReducedMotion();
+  const keyboardOpen = useKeyboardInset() > 0;
   const router = useRouter();
 
   // identity + units
@@ -291,11 +284,11 @@ export default function ToolPage() {
   const deadliftMax = liftMax("deadlift");
 
   const [runDistance, setRunDistance] = useState<RunDistance>("5k");
-  const [runTimeDigits, setRunTimeDigits] = useState<string>("");
+  const [runTime, setRunTime] = useState<RunTimeBoxes>(EMPTY_RUN_TIME);
   // Opt-in publication (Group 4). Unticked = private. Applies to the NEXT
   // submission only: it never changes or removes a result already saved.
   const [publishToLeaderboard, setPublishToLeaderboard] = useState<boolean>(false);
-  const runTimeText = formatDigitsToTime(runTimeDigits);
+  const runTimeText = boxesToText(runTime);
 
   // UX flow
   const [step, setStep] = useState<Step>(1);
@@ -351,6 +344,7 @@ export default function ToolPage() {
   // cannot produce two rows. A ref, not state, because changing it must not
   // re-render and it must never be reset by one.
   const sessionRef = useRef(createSubmissionSession());
+  const submitting = useRef(false);
 
   const [siteLabel, setSiteLabel] = useState<string>("strendex");
   const [arIntent, setArIntent] = useState<boolean>(false);
@@ -359,7 +353,7 @@ export default function ToolPage() {
   // Focus and scroll requests. Each is set by an explicit action (a step
   // button, an error, a finished request) and applied once the element it
   // targets exists — never on an ordinary edit.
-  const stepRegionRef = useRef<HTMLDivElement | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const revealResultPending = useRef(false);
@@ -388,7 +382,7 @@ export default function ToolPage() {
   const runSeconds = parsedRunTime.ok ? parsedRunTime.seconds : 0;
   // Shown under the time field only once something is typed.
   const runTimeProblem =
-    runTimeText && !parsedRunTime.ok ? parsedRunTime.error.message : null;
+    !runTimeText ? null : parsedRunTime.ok ? runTimeTooLong(parsedRunTime.seconds, runDistance) : parsedRunTime.error.message;
 
   const totalLift = bLb + sLb + dLb;
 
@@ -497,17 +491,16 @@ export default function ToolPage() {
   function flushPendingFocus() {
     const target = pendingFocus.current;
     if (!target) return;
-    const el =
-      target === "step" ? stepRegionRef.current : document.getElementById(target);
-    // Not mounted yet: the outgoing step is still animating away. This runs
-    // again once it has gone and when the incoming step starts to animate.
+    if (target === "step") {
+      pendingFocus.current = null;
+      revealScreen(stepHeadingRef.current);
+      return;
+    }
+    const el = document.getElementById(target);
     if (!el) return;
     pendingFocus.current = null;
     el.focus({ preventScroll: true });
-    bringIntoView(
-      target === "step" ? el : ((el.closest("[data-field]") as HTMLElement | null) ?? el),
-      reducedMotion,
-    );
+    bringIntoView(el.closest<HTMLElement>("[data-field]") ?? el);
   }
 
   // Same-step focus requests (an error on the step already shown) resolve on
@@ -522,15 +515,12 @@ export default function ToolPage() {
   }
 
   // After a successful save, move focus to the result's heading so it is
-  // announced, and bring it into view below the sticky header if it isn't.
+  // announced, and bring it into view below the sticky header.
   useEffect(() => {
     if (!revealResultPending.current || !saved) return;
     revealResultPending.current = false;
-    const el = resultHeadingRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    bringIntoView(document.getElementById("results") ?? el, reducedMotion);
-  }, [saved, reducedMotion]);
+    revealScreen(resultHeadingRef.current);
+  }, [saved]);
 
   useEffect(
     () => () => {
@@ -607,6 +597,7 @@ export default function ToolPage() {
       }
     }
     setFieldError(null);
+    haptic("continue");
     trackAthleteReview("calculator_step_completed", { step: from });
     goToStep((from + 1) as Step);
   }
@@ -641,7 +632,8 @@ export default function ToolPage() {
    * and a request already in flight makes this a no-op.
    */
   async function generateProfile() {
-    if (isWorking) return;
+    // The ref, not only the state: a second tap can land before a re-render.
+    if (isWorking || submitting.current) return;
 
     // The athlete's OWN numbers, unconverted. The server converts from these and
     // re-validates; a browser-side conversion is never trusted or sent.
@@ -662,6 +654,7 @@ export default function ToolPage() {
     }
     trackAthleteReview("calculator_step_completed", { step: 4 });
 
+    submitting.current = true;
     setIsWorking(true);
     setStatus(null);
     setFieldError(null);
@@ -702,6 +695,7 @@ export default function ToolPage() {
       trackAthleteReview("calculator_score_submitted", { replayed: outcome.replayed });
       // "Saved privately…" only means something once rankings exist.
       if (LEADERBOARD_PLACEMENT_AVAILABLE) flashStatus(savedStatusText(outcome.result, outcome.replayed));
+      haptic("score");
       revealResultPending.current = true;
     } catch (e: unknown) {
       // submitScore converts every expected failure into an outcome, so this is
@@ -711,6 +705,7 @@ export default function ToolPage() {
         text: e instanceof Error ? e.message : "Something went wrong.",
       });
     } finally {
+      submitting.current = false;
       setIsWorking(false);
     }
   }
@@ -729,7 +724,7 @@ export default function ToolPage() {
     setLiftMode(ALL_MAX);
     setLiftReps(NO_REPS);
     setShowRepsPicker(false);
-    setRunTimeDigits("");
+    setRunTime(EMPTY_RUN_TIME);
     // One assignment clears every scored value, because there is only one
     // place they live now.
     setSaved(null);
@@ -799,7 +794,7 @@ export default function ToolPage() {
     const sharedD = params.get("d");
 
     const sharedU = params.get("u") as UnitSystem | null;
-    const sharedDist = params.get("dist") as RunDistance | null;
+    const sharedDist = params.get("dist");
     const sharedT = params.get("t");
 
     const hasSharedStats = Boolean(sharedBw || sharedB || sharedS || sharedD || sharedT);
@@ -813,10 +808,9 @@ export default function ToolPage() {
     }
 
     if (sharedU === "lb" || sharedU === "kg") setUnitSystem(sharedU);
-    if (sharedDist && ["3mi", "5k", "10k", "half", "marathon"].includes(sharedDist)) {
-      setRunDistance(sharedDist);
-    }
-    if (sharedT) setRunTimeDigits(sharedT.replace(/\D/g, "").slice(0, 6));
+    const distance: RunDistance = isRunDistance(sharedDist) ? sharedDist : "5k";
+    setRunDistance(distance);
+    if (sharedT) setRunTime(boxesFromText(sharedT, distance) ?? EMPTY_RUN_TIME);
 
     if (sharedBw) setWeight(sharedBw);
     if (sharedB) setBench(sharedB);
@@ -879,6 +873,7 @@ export default function ToolPage() {
   // observation of a newly shown card.
   // It also gives way to the footer, so it never covers the last item on the page.
   const [ctaOnScreen, setCtaOnScreen] = useState(true);
+  const barHidden = ctaOnScreen || keyboardOpen;
   const ctaMounted = blueprintProps !== null;
   const ctaKey = saved?.result.resultId ?? null;
   useEffect(() => {
@@ -927,6 +922,7 @@ export default function ToolPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE }}
+            data-screen-top
             className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-4">
@@ -942,32 +938,9 @@ export default function ToolPage() {
             </div>
             <StepProgress step={step} />
 
-            {/*
-              The step region is the focus target when the step changes, so a
-              keyboard or screen-reader user lands on the new step's heading.
-              It stays mounted; only its contents animate.
-            */}
-            <div
-              ref={stepRegionRef}
-              tabIndex={-1}
-              role="group"
-              aria-labelledby="step-title"
-              className="mt-5 scroll-mt-24 outline-none"
-            >
-              <AnimatePresence
-                mode="wait"
-                initial={false}
-                // The incoming step renders just after this fires, hence the frame.
-                onExitComplete={() => requestAnimationFrame(flushPendingFocus)}
-              >
-                <motion.div
-                  key={step}
-                  onAnimationStart={flushPendingFocus}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0, transition: STEP_ENTER }}
-                  exit={{ opacity: 0, y: -4, transition: STEP_EXIT }}
-                >
-                  <h2 id="step-title" className="type-h3 text-white">
+            <div role="group" aria-labelledby="step-title" className="mt-5">
+              <div key={step} className="screen-in">
+                  <h2 id="step-title" ref={stepHeadingRef} tabIndex={-1} className="type-h3 text-white outline-none">
                     {STEP_COPY[step].title}
                   </h2>
                   <p className="mt-1 text-base text-white/65">{STEP_COPY[step].sub}</p>
@@ -975,6 +948,14 @@ export default function ToolPage() {
                   <form
                     noValidate
                     className="mt-5 space-y-4"
+                    onFocus={(e) => keepFieldVisible(e.target)}
+                    onKeyDown={(e) => {
+                      // The keyboard's Next / Go: the next field, or Continue.
+                      if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                      if (!(e.target instanceof HTMLInputElement) || e.target.type === "checkbox") return;
+                      e.preventDefault();
+                      if (!focusNextField(e.currentTarget, e.target)) e.currentTarget.requestSubmit();
+                    }}
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (step === 4) void generateProfile();
@@ -997,9 +978,11 @@ export default function ToolPage() {
                           error={errorFor("bodyweight")}
                         />
 
-                        <button type="submit" className={`mt-2 ${BTN_PRIMARY}`}>
-                          Continue
-                        </button>
+                        <KeyboardDock className="mt-2">
+                          <button type="submit" className={BTN_PRIMARY}>
+                            Continue
+                          </button>
+                        </KeyboardDock>
                       </>
                     )}
 
@@ -1101,9 +1084,11 @@ export default function ToolPage() {
                         </div>
 
                         <div className={STEP_NAV}>
-                          <button type="submit" className={BTN_PRIMARY}>
-                            Continue
-                          </button>
+                          <KeyboardDock>
+                            <button type="submit" className={BTN_PRIMARY}>
+                              Continue
+                            </button>
+                          </KeyboardDock>
                           <button type="button" onClick={() => goToStep(1)} className={BTN_SECONDARY}>
                             Back
                           </button>
@@ -1126,7 +1111,9 @@ export default function ToolPage() {
                               id={fieldId("run_distance")}
                               value={runDistance}
                               onChange={(e) => {
-                                setRunDistance(e.target.value as RunDistance);
+                                const next = e.target.value as RunDistance;
+                                setRunDistance(next);
+                                setRunTime((time) => fitBoxes(time, next));
                                 clearFieldError("run_distance");
                                 // The accepted time range depends on the distance.
                                 clearFieldError("run_seconds");
@@ -1158,77 +1145,29 @@ export default function ToolPage() {
 
                         <div data-field className="scroll-mt-24">
                           <label
+                            id={`${fieldId("run_seconds")}-label`}
                             htmlFor={fieldId("run_seconds")}
                             className="mb-1.5 block text-sm font-medium text-white/75"
                           >
                             Time
                           </label>
-                          <input
+                          <RunTimeInput
                             id={fieldId("run_seconds")}
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            value={runTimeText}
-                            placeholder="22:30"
-                            aria-invalid={runTimeProblem || errorFor("run_seconds") ? true : undefined}
-                            aria-describedby={[
+                            labelledBy={`${fieldId("run_seconds")}-label`}
+                            describedBy={[
                               runTimeProblem || errorFor("run_seconds") ? `${fieldId("run_seconds")}-error` : null,
                               `${fieldId("run_seconds")}-hint`,
                             ]
                               .filter(Boolean)
                               .join(" ")}
-                            onChange={(e) => {
-                              const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
-                              setRunTimeDigits(digits);
+                            invalid={Boolean(runTimeProblem || errorFor("run_seconds"))}
+                            distance={runDistance}
+                            value={runTime}
+                            onChange={(next) => {
+                              setRunTime(next);
                               clearFieldError("run_seconds");
                             }}
-                            className={`${INPUT} ${runTimeProblem || errorFor("run_seconds") ? INPUT_ERROR : INPUT_OK} tabular-nums`}
-                            onKeyDown={(e) => {
-                              const key = e.key;
-                              if (
-                                key === "Tab" ||
-                                key === "Enter" ||
-                                key === "ArrowLeft" ||
-                                key === "ArrowRight" ||
-                                key === "ArrowUp" ||
-                                key === "ArrowDown" ||
-                                key === "Home" ||
-                                key === "End" ||
-                                // Keyboard shortcuts (paste, select all, …) keep
-                                // their normal behaviour.
-                                e.metaKey ||
-                                e.ctrlKey
-                              ) {
-                                return;
-                              }
-                              const el = e.currentTarget;
-                              const allSelected = el.selectionStart === 0 && el.selectionEnd === el.value.length;
-
-                              if (key === "Backspace") {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                if (allSelected) return setRunTimeDigits("");
-                                return setRunTimeDigits((prev) => prev.slice(0, -1));
-                              }
-                              if (key === "Delete") {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                return setRunTimeDigits("");
-                              }
-                              if (/^\d$/.test(key)) {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                return setRunTimeDigits((prev) => (prev + key).slice(0, 6));
-                              }
-                              e.preventDefault();
-                            }}
-                            onPaste={(e) => {
-                              e.preventDefault();
-                              const pasted = e.clipboardData.getData("text") || "";
-                              const digits = pasted.replace(/\D/g, "").slice(0, 6);
-                              setRunTimeDigits(digits);
-                              clearFieldError("run_seconds");
-                            }}
+                            className={`${INPUT} ${runTimeProblem || errorFor("run_seconds") ? INPUT_ERROR : INPUT_OK}`}
                           />
                           {runTimeProblem || errorFor("run_seconds") ? (
                             <FieldError
@@ -1237,15 +1176,16 @@ export default function ToolPage() {
                             />
                           ) : null}
                           <p id={`${fieldId("run_seconds")}-hint`} className="mt-1.5 text-sm text-white/55">
-                            Type the digits: 2230 for 22:30, 14530 for 1:45:30. Accepted range:{" "}
-                            {runTimeRangeText(runDistance)}.
+                            Accepted range: {runTimeRangeText(runDistance)}.
                           </p>
                         </div>
 
                         <div className={STEP_NAV}>
-                          <button type="submit" className={BTN_PRIMARY}>
-                            Continue
-                          </button>
+                          <KeyboardDock>
+                            <button type="submit" className={BTN_PRIMARY}>
+                              Continue
+                            </button>
+                          </KeyboardDock>
                           <button type="button" onClick={() => goToStep(2)} className={BTN_SECONDARY}>
                             Back
                           </button>
@@ -1275,7 +1215,7 @@ export default function ToolPage() {
                             })}
                             <Row
                               label="Run"
-                              value={runTimeText.trim() ? `${DISTANCE_LABEL[runDistance]} · ${runTimeText.trim()}` : "—"}
+                              value={runTimeText ? `${DISTANCE_LABEL[runDistance]} · ${runTimeText}` : "—"}
                             />
                           </div>
                         </div>
@@ -1321,15 +1261,17 @@ export default function ToolPage() {
                         </label>
                         ) : null}
 
-                        <button
-                          type="submit"
-                          disabled={isWorking}
-                          aria-busy={isWorking}
-                          className={saved && !resultIsStale && !isWorking ? BTN_SECONDARY : BTN_PRIMARY}
-                        >
-                          {isWorking ? <Spinner /> : null}
-                          {submitLabel}
-                        </button>
+                        <KeyboardDock>
+                          <button
+                            type="submit"
+                            disabled={isWorking}
+                            aria-busy={isWorking}
+                            className={saved && !resultIsStale && !isWorking ? BTN_SECONDARY : BTN_PRIMARY}
+                          >
+                            {isWorking ? <Spinner /> : null}
+                            {submitLabel}
+                          </button>
+                        </KeyboardDock>
 
                         {/* A save confirmation describes the saved result, so it
                             gives way to the consent line once the entries change. */}
@@ -1368,8 +1310,7 @@ export default function ToolPage() {
                       </>
                     )}
                   </form>
-                </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
           </motion.div>
         </div>
@@ -1378,6 +1319,7 @@ export default function ToolPage() {
         <div className="lg:col-span-7">
           <motion.div
             id="results"
+            data-screen-top
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay: 0.05 }}
@@ -1429,7 +1371,7 @@ export default function ToolPage() {
                   key={result.resultId}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, ease: EASE }}
+                  transition={{ duration: 0.18, ease: EASE }}
                 >
                   <div className="mt-4 flex items-end justify-between gap-4">
                     <h2
@@ -1440,7 +1382,7 @@ export default function ToolPage() {
                       <span className="block text-sm font-medium text-white/60">Hybrid Score</span>
                       <span className="mt-1 flex items-baseline gap-2">
                         <span className="type-score text-[64px] leading-none text-accent">
-                          {result.hybridScore}
+                          <ScoreCountUp value={result.hybridScore} />
                         </span>
                         <span className="text-base font-medium text-white/50">/ 100</span>
                       </span>
@@ -1599,13 +1541,13 @@ export default function ToolPage() {
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <button
                               onClick={downloadScorecard}
-                              className={`whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
+                              className={`whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06] ${FOCUS_RING}`}
                             >
                               Download
                             </button>
                             <button
                               onClick={copyShareLink}
-                              className="whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                              className="whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06]"
                             >
                               Copy link
                             </button>
@@ -1838,9 +1780,9 @@ export default function ToolPage() {
           breakdown"). */}
       {blueprintProps && result ? (
         <div
-          aria-hidden={ctaOnScreen}
-          inert={ctaOnScreen}
-          data-shown={!ctaOnScreen}
+          aria-hidden={barHidden}
+          inert={barHidden}
+          data-shown={!barHidden}
           className="sticky-glass lg:hidden"
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
@@ -1986,20 +1928,6 @@ function StatTile({
   );
 }
 
-function Spinner() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0 motion-safe:animate-spin"
-      fill="none"
-    >
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function Chevron({ open }: { open: boolean }) {
   return (
     <svg
@@ -2072,6 +2000,7 @@ function TextField({
       <input
         id={id}
         type="text"
+        enterKeyHint="go"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -2116,6 +2045,7 @@ function Field({
         id={id}
         type="number"
         inputMode="decimal"
+        enterKeyHint="go"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -2186,6 +2116,7 @@ function LiftField({
           id={id}
           type="number"
           inputMode="decimal"
+          enterKeyHint={lift === "deadlift" && mode === "max" ? "go" : "next"}
           value={weight}
           placeholder={LIFT_PLACEHOLDER[lift]}
           onChange={(e) => onWeightChange(e.target.value)}
@@ -2199,6 +2130,7 @@ function LiftField({
             id={repsId}
             type="number"
             inputMode="numeric"
+            enterKeyHint={lift === "deadlift" ? "go" : "next"}
             min={1}
             max={10}
             step={1}

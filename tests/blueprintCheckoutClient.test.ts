@@ -325,7 +325,9 @@ describe("the payment action in every state", () => {
     for (const state of [{ status: "checking" }, { status: "unavailable" }, { status: "starting" }] as PaymentState[]) {
       const html = render(state);
       assert.match(html, /<button[^>]* disabled=""/, state.status);
-      assert.doesNotMatch(html, /DFFF00|bg-accent/, state.status);
+      // Working keeps the button's look, with a spinner; the others are not actions.
+      if (state.status === "starting") assert.match(html, /bg-accent[\s\S]*animate-spin/);
+      else assert.doesNotMatch(html, /DFFF00|bg-accent/, state.status);
     }
     assert.match(render({ status: "ready" }), /<button(?![^>]*disabled)[^>]*>Continue to payment<\/button>/);
     assert.match(render(problem("retry")), /<button(?![^>]*disabled)[^>]*>Try again<\/button>/);
@@ -348,7 +350,7 @@ describe("the payment action in every state", () => {
   });
 
   it("announces progress and problems", () => {
-    assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*>Opening checkout…/);
+    assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*><svg[\s\S]*<\/svg>Opening checkout…/);
     assert.match(render(problem("retry")), /role="alert"[^>]*>What happened\./);
   });
 

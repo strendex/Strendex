@@ -65,8 +65,8 @@ const EXPECTED: Record<
   RunDistance,
   { min: number; max: number; canonAtMin: number; canonAtMax: number }
 > = {
-  "3mi": { min: 660, max: 6032, canonAtMin: 3151, canonAtMax: 28797 },
-  "5k": { min: 700, max: 6260, canonAtMin: 3220, canonAtMax: 28797 },
+  "3mi": { min: 660, max: 5999, canonAtMin: 3151, canonAtMax: 28640 },
+  "5k": { min: 700, max: 5999, canonAtMin: 3220, canonAtMax: 27597 },
   "10k": { min: 1500, max: 13053, canonAtMin: 3310, canonAtMax: 28800 },
   half: { min: 3300, max: 28800, canonAtMin: 3300, canonAtMax: 28800 },
   marathon: { min: 6900, max: 43200, canonAtMin: 3309, canonAtMax: 20720 },
@@ -87,8 +87,13 @@ describe("run-time windows: exact integer-second boundaries", () => {
     });
   }
 
-  it("3mi, 5K and 10K maximums are the last second inside the 28800 s ceiling", () => {
-    for (const d of ["3mi", "5k", "10k"] as const) {
+  it("3mi and 5K end at 99:59, the longest time mm : ss holds", () => {
+    assert.equal(RUN_DISTANCES["3mi"].maxSeconds, 99 * 60 + 59);
+    assert.equal(RUN_DISTANCES["5k"].maxSeconds, 99 * 60 + 59);
+  });
+
+  it("the 10K maximum is the last second inside the 28800 s ceiling", () => {
+    for (const d of ["10k"] as const) {
       const max = RUN_DISTANCES[d].maxSeconds;
       assert.ok(toCanonicalEnduranceSeconds(max, d) <= 28800);
       assert.ok(
@@ -162,16 +167,16 @@ describe("unchanged: dataset eligibility, formulas and score version", () => {
   ["3mi", 1395, "lb", 6660, 73.3, 62.7, 74, 64, 69, "ADVANCED", "STRENGTH-LEANING HYBRID"],
   ["3mi", 3456, "kg", 16499, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
   ["3mi", 3456, "lb", 16499, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
-  ["3mi", 6032, "kg", 28797, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
-  ["3mi", 6032, "lb", 28797, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
+  ["3mi", 5999, "kg", 28640, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
+  ["3mi", 5999, "lb", 28640, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
   ["5k", 913, "kg", 4200, 66.9, 100, 68, 100, 84, "ELITE", "ENDURANCE MACHINE"],
   ["5k", 913, "lb", 4200, 73.3, 100, 74, 100, 87, "ELITE", "ENDURANCE MACHINE"],
   ["5k", 1448, "kg", 6661, 66.9, 62.7, 68, 64, 66, "ADVANCED", "BALANCED HYBRID"],
   ["5k", 1448, "lb", 6661, 73.3, 62.7, 74, 64, 69, "ADVANCED", "STRENGTH-LEANING HYBRID"],
   ["5k", 3587, "kg", 16501, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
   ["5k", 3587, "lb", 16501, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
-  ["5k", 6260, "kg", 28797, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
-  ["5k", 6260, "lb", 28797, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
+  ["5k", 5999, "kg", 27597, 66.9, 0, 68, 0, 34, "NOVICE", "STRENGTH BEAST"],
+  ["5k", 5999, "lb", 27597, 73.3, 0, 74, 0, 37, "NOVICE", "STRENGTH BEAST"],
   ["10k", 1904, "kg", 4201, 66.9, 100, 68, 100, 84, "ELITE", "ENDURANCE MACHINE"],
   ["10k", 1904, "lb", 4201, 73.3, 100, 74, 100, 87, "ELITE", "ENDURANCE MACHINE"],
   ["10k", 3019, "kg", 6661, 66.9, 62.7, 68, 64, 66, "ADVANCED", "BALANCED HYBRID"],
@@ -204,7 +209,7 @@ describe("unchanged: dataset eligibility, formulas and score version", () => {
   } as const;
   const REFERENCE = Array.from({ length: 50 }, (_, i) => i * 2 + 0.5);
 
-  it("scores every previously accepted input exactly as before", () => {
+  it("scores every input still accepted exactly as before", () => {
     const dataset = makeSnapshot(REFERENCE, REFERENCE);
     for (const [d, t, u, canon, si, ei, sp, ep, hybrid, tier, archetype] of GOLDEN) {
       const parsed = parseCanonicalBenchmark({
@@ -328,8 +333,8 @@ describe("missing required inputs never produce a ranked submission", () => {
 
 describe("distance-specific range messages", () => {
   it("names the accepted window for each distance", () => {
-    assert.equal(runTimeRangeText("3mi"), "3-mile: 11:00–1:40:32");
-    assert.equal(runTimeRangeText("5k"), "5K: 11:40–1:44:20");
+    assert.equal(runTimeRangeText("3mi"), "3-mile: 11:00–99:59");
+    assert.equal(runTimeRangeText("5k"), "5K: 11:40–99:59");
     assert.equal(runTimeRangeText("10k"), "10K: 25:00–3:37:33");
     assert.equal(runTimeRangeText("half"), "Half marathon: 55:00–8:00:00");
     assert.equal(runTimeRangeText("marathon"), "Marathon: 1:55:00–12:00:00");
@@ -340,7 +345,17 @@ describe("distance-specific range messages", () => {
     assert.equal(tooFast.ok, false);
     if (!tooFast.ok) {
       assert.equal(tooFast.error.code, "OUT_OF_RANGE");
-      assert.equal(tooFast.error.message, "5K time must be between 11:40 and 1:44:20.");
+      assert.equal(tooFast.error.message, "5K time must be between 11:40 and 99:59.");
+    }
+
+    for (const runDistance of ["3mi", "5k"] as const) {
+      const over = buildScoreRequestDraft(form({ runDistance, runSeconds: 6000, runTimeText: "100:00" }));
+      assert.equal(over.ok, false);
+      if (!over.ok) {
+        assert.equal(over.error.field, "run_seconds");
+        assert.equal(over.error.message, "Enter a time under 100 minutes.");
+      }
+      assert.equal(buildScoreRequestDraft(form({ runDistance, runSeconds: 5999, runTimeText: "99:59" })).ok, true);
     }
 
     const tooSlow = buildScoreRequestDraft(

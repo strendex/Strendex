@@ -84,7 +84,7 @@ export function LandingState({ notice }: { notice?: string } = {}) {
           </p>
         ) : null}
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className={`mt-4 ${DISPLAY_H1}`}>Start with your Hybrid Score.</h1>
+        <h1 data-screen-heading tabIndex={-1} className={`mt-4 outline-none ${DISPLAY_H1}`}>Start with your Hybrid Score.</h1>
         <p className="mt-5 max-w-[46ch] text-base leading-relaxed text-white/70">
           Your Blueprint is built from your own results. Get your free Hybrid
           Score first. Your lifts, run and score carry over.
@@ -321,7 +321,7 @@ export function IntroScreen({
     <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-x-16 lg:gap-y-10">
       <header className="lg:col-start-1 lg:row-start-1">
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className={`mt-2 sm:mt-4 ${DISPLAY_H1}`}>Build a plan that fits how you train.</h1>
+        <h1 data-screen-heading tabIndex={-1} className={`mt-2 outline-none sm:mt-4 ${DISPLAY_H1}`}>Build a plan that fits how you train.</h1>
         <p className="mt-3 max-w-[46ch] text-base leading-relaxed text-white/70 sm:mt-5">
           Your result is already here. Add your training background, goals and
           schedule, and your Blueprint turns them into a personalized eight-week
@@ -393,7 +393,9 @@ export function GeneratingScreen() {
 
   return (
     <div role="status" className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-      <Kicker>Performance Blueprint</Kicker>
+      <h1 data-screen-heading tabIndex={-1} className={`${KICKER_CLASS} outline-none`}>
+        Performance Blueprint
+      </h1>
       <div className="mt-6 space-y-2.5">
         {GENERATION_STAGES.map((label, i) => (
           <div

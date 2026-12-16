@@ -81,7 +81,6 @@ export function startBlueprint(
 
 export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
   const router = useRouter();
-  const cardRef = useRef<HTMLElement | null>(null);
   const viewedRef = useRef(false);
   const { variant, summary, copy } = ctaTension(props);
 
@@ -105,16 +104,6 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!props.emphasized) return;
-    // Let the tool page's own results scroll settle first.
-    const t = setTimeout(() => {
-      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      cardRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    }, 1100);
-    return () => clearTimeout(t);
-  }, [props.emphasized]);
-
   function handleClick() {
     startBlueprint(router, props, "inline");
   }
@@ -122,7 +111,6 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
   return (
     <section
       id={ATHLETE_REVIEW_CTA_ID}
-      ref={cardRef}
       aria-labelledby="athlete-review-cta-heading"
       className={`mt-8 rounded-2xl border bg-[#21252D] p-5 sm:p-6 ${
         props.emphasized ? "border-white/35" : "border-white/20"
@@ -148,7 +136,7 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
       <button
         type="button"
         onClick={handleClick}
-        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
+        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] press hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
       >
         Build my Blueprint
       </button>

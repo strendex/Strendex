@@ -25,6 +25,7 @@ import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import { BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
 import { fetchLookInside, type LookInside } from "@/lib/athleteReview/previewClient";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
+import Spinner from "@/components/Spinner";
 import LookInsideCard from "./LookInsideCard";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
@@ -104,11 +105,23 @@ export function PaymentAction({
         </Link>
       );
     }
+  } else if (state.status === "starting") {
+    action = (
+      <button
+        type="button"
+        disabled
+        aria-busy="true"
+        aria-describedby="checkout-status"
+        className={`${PRIMARY_BUTTON} ${PAY_BUTTON} cursor-wait gap-2`}
+      >
+        <Spinner />
+        Opening checkout…
+      </button>
+    );
   } else {
     const label = {
       checking: "Continue to payment",
       unavailable: "Payment not available yet",
-      starting: "Opening checkout…",
     }[state.status];
     if (state.status === "unavailable") {
       message =
@@ -178,7 +191,6 @@ export default function PaywallScreen({
   cancelled?: boolean;
   onBack: () => void;
 }) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [payment, setPayment] = useState<PaymentState>({ status: "checking" });
   const [checks, setChecks] = useState(0);
   // The request in flight. Set until it fails or this page is shown again, so
@@ -249,10 +261,6 @@ export default function PaywallScreen({
     setPayment({ status: "problem", problem: outcome, retry: "pay" });
   }
 
-  useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
   // Fetched once; until it arrives, or if it fails, the card is not there.
   const [session, setSession] = useState<LookInside | null>(null);
   useEffect(() => {
@@ -277,7 +285,7 @@ export default function PaywallScreen({
       ) : null}
       <Kicker>Performance Blueprint</Kicker>
       <h1
-        ref={headingRef}
+        data-screen-heading
         tabIndex={-1}
         className="type-h1 mt-2 text-white outline-none"
       >

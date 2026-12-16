@@ -7,16 +7,18 @@
 // by a click or a key press on the chosen option; optional questions get an
 // explicit "Clear" control instead (see AssessmentStep).
 
-import type { KeyboardEvent, ReactNode, Ref } from "react";
+import { useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { useKeyboardInset } from "@/components/KeyboardDock";
+import { keepFieldVisible } from "@/lib/ui/screen";
 
 export const FOCUS_RING =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
 
 /** The one lime action on a screen: 52px, full width on phones, 16px semibold. */
-export const PRIMARY_BUTTON = `inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-6 text-[16px] font-semibold text-[#0E1014] transition hover:brightness-105 ${FOCUS_RING}`;
+export const PRIMARY_BUTTON = `inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-6 text-[16px] font-semibold text-[#0E1014] press hover:brightness-105 ${FOCUS_RING}`;
 
 /** Supporting actions: outline, shorter than the primary. */
-export const SECONDARY_BUTTON = `inline-flex h-11 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-base font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`;
+export const SECONDARY_BUTTON = `inline-flex h-11 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-base font-semibold text-white press hover:bg-white/[0.06] ${FOCUS_RING}`;
 
 /** Small uppercase label style. Apply it to a heading where the label is one. */
 export const KICKER_CLASS = "type-label text-white/45";
@@ -30,13 +32,11 @@ export function StepperHeader({
   kicker,
   title,
   sub,
-  headingRef,
 }: {
   step: number;
   kicker: string;
   title: string;
   sub: string;
-  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
     <div>
@@ -63,7 +63,7 @@ export function StepperHeader({
         ))}
       </div>
       <h1
-        ref={headingRef}
+        data-screen-heading
         tabIndex={-1}
         className="type-h3 mt-6 text-white outline-none"
       >
@@ -192,6 +192,7 @@ export function OptionCards({
   value,
   compact = false,
   onChange,
+  onPick,
 }: {
   a11y: FieldA11y;
   options: ChoiceOption[];
@@ -199,6 +200,8 @@ export function OptionCards({
   /** Short labels: two columns on phones as well. */
   compact?: boolean;
   onChange: (value: string | undefined) => void;
+  /** Chosen with a tap or click, not with the keyboard. */
+  onPick?: () => void;
 }) {
   const selectedIndex = options.findIndex((o) => o.value === value);
   return (
@@ -218,7 +221,10 @@ export function OptionCards({
             role="radio"
             aria-checked={selected}
             tabIndex={tabStop(selectedIndex, i)}
-            onClick={() => onChange(opt.value)}
+            onClick={(e) => {
+              onChange(opt.value);
+              if (e.detail > 0) onPick?.();
+            }}
             onKeyDown={(e) => onRadioKeyDown(e, i, options.length, (n) => onChange(options[n].value))}
             className={`flex min-h-[52px] items-center justify-between rounded-xl border py-3 text-left transition-colors ${
               compact ? "gap-2 px-3 sm:gap-3 sm:px-4" : "gap-3 px-4"
@@ -252,12 +258,15 @@ export function CountPicker({
   max,
   value,
   onChange,
+  onPick,
 }: {
   a11y: FieldA11y;
   min: number;
   max: number;
   value: number | undefined;
   onChange: (value: number | undefined) => void;
+  /** Chosen with a tap or click, not with the keyboard. */
+  onPick?: () => void;
 }) {
   const counts: number[] = [];
   for (let i = min; i <= max; i++) counts.push(i);
@@ -279,7 +288,10 @@ export function CountPicker({
             role="radio"
             aria-checked={selected}
             tabIndex={tabStop(selectedIndex, i)}
-            onClick={() => onChange(n)}
+            onClick={(e) => {
+              onChange(n);
+              if (e.detail > 0) onPick?.();
+            }}
             onKeyDown={(e) => onRadioKeyDown(e, i, counts.length, (k) => onChange(counts[k]))}
             className={`h-12 rounded-xl border text-base tabular-nums transition-colors ${FOCUS_RING} ${
               selected
@@ -365,6 +377,7 @@ export function NumberField({
   min,
   max,
   placeholder,
+  enterKeyHint,
   onChange,
 }: {
   a11y: FieldA11y;
@@ -372,12 +385,14 @@ export function NumberField({
   min?: number;
   max?: number;
   placeholder?: string;
+  enterKeyHint?: "next" | "go";
   onChange: (value: number | undefined) => void;
 }) {
   return (
     <input
       type="number"
       inputMode="decimal"
+      enterKeyHint={enterKeyHint}
       aria-labelledby={a11y.labelledBy}
       aria-describedby={describedBy(a11y)}
       aria-invalid={a11y.invalid || undefined}
@@ -404,17 +419,20 @@ export function ShortTextField({
   value,
   maxLength,
   placeholder,
+  enterKeyHint,
   onChange,
 }: {
   a11y: FieldA11y;
   value: string | undefined;
   maxLength: number;
   placeholder?: string;
+  enterKeyHint?: "next" | "go";
   onChange: (value: string | undefined) => void;
 }) {
   return (
     <input
       type="text"
+      enterKeyHint={enterKeyHint}
       aria-labelledby={a11y.labelledBy}
       aria-describedby={describedBy(a11y)}
       aria-invalid={a11y.invalid || undefined}
@@ -463,7 +481,8 @@ export function LimitedTextArea({
 /**
  * Back / Continue. Continue is never silently disabled: pressing it with
  * unanswered questions shows what is missing instead. On phones the bar sticks
- * to the bottom of the screen so the next step is always one tap away.
+ * to the bottom of the screen so the next step is always one tap away, and
+ * sits above the on-screen keyboard, without Back, while typing.
  */
 export function StepNavButtons({
   continueLabel = "Continue",
@@ -477,8 +496,26 @@ export function StepNavButtons({
   onBack: (() => void) | null;
   onContinue: () => void;
 }) {
+  const keyboard = useKeyboardInset();
+  const docked = keyboard > 0;
+  useEffect(() => {
+    if (docked) keepFieldVisible(document.activeElement);
+  }, [docked]);
+
   return (
-    <div data-sticky-nav className="sticky bottom-0 z-10 -mx-4 mt-10 border-t border-white/[0.08] bg-[#0E1014] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+    <>
+    {/* The docked bar leaves the page; keep room to scroll the last field above it. */}
+    {docked ? <div aria-hidden="true" className="h-44" /> : null}
+    <div
+      data-action-bar
+      // Keep the field focused while Continue is pressed: the keyboard would
+      // otherwise close and move the button before the tap lands.
+      onMouseDown={docked ? (e) => e.preventDefault() : undefined}
+      className={`${
+        docked ? "fixed inset-x-0 pb-3" : "sticky bottom-0 -mx-4 mt-10 pb-[max(12px,env(safe-area-inset-bottom))]"
+      } z-10 transition-none border-t border-white/[0.08] bg-[#0E1014] px-4 pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0`}
+      style={docked ? { bottom: keyboard } : undefined}
+    >
       <p aria-live="polite" className={`text-xs text-white/75 ${status ? "mb-3" : "sr-only"}`}>
         {status ?? ""}
       </p>
@@ -487,16 +524,17 @@ export function StepNavButtons({
         <button type="button" onClick={onContinue} className={`${PRIMARY_BUTTON} sm:flex-1`}>
           {continueLabel}
         </button>
-        {onBack ? (
+        {onBack && !docked ? (
           <button
             type="button"
             onClick={onBack}
-            className={`h-11 rounded-xl px-4 text-base font-medium text-white/65 transition hover:text-white sm:border sm:border-white/12 sm:bg-white/[0.03] sm:text-white sm:hover:bg-white/[0.06] ${FOCUS_RING}`}
+            className={`h-11 rounded-xl px-4 text-base font-medium text-white/65 press hover:text-white sm:border sm:border-white/12 sm:bg-white/[0.03] sm:text-white sm:hover:bg-white/[0.06] ${FOCUS_RING}`}
           >
             Back
           </button>
         ) : null}
       </div>
     </div>
+    </>
   );
 }

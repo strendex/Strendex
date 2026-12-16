@@ -36,7 +36,7 @@ export default function ReportView({
     <article className="blueprint-report space-y-8 sm:space-y-10">
       <header className="pt-2">
         <p className={KICKER_CLASS}>Performance Blueprint · 8-week block</p>
-        <h1 className="type-h1 mt-2 text-white sm:mt-3">
+        <h1 data-screen-heading tabIndex={-1} className="type-h1 mt-2 text-white outline-none sm:mt-3">
           Your Performance Blueprint
         </h1>
         <p className="mt-2 max-w-[60ch] text-xs leading-relaxed text-white/50 sm:mt-3">

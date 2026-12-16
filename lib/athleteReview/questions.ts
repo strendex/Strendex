@@ -453,6 +453,17 @@ export function missingRequired(
     .map((q) => q.id);
 }
 
+/** The first unanswered question below `from` on this step, optional ones included. */
+export function nextUnanswered(
+  step: 1 | 2 | 3 | 4 | 5,
+  answers: Partial<AssessmentAnswers>,
+  from: string,
+): QuestionDef | null {
+  const questions = visibleQuestions(step, answers);
+  const at = questions.findIndex((q) => q.id === from);
+  return questions.slice(at + 1).find((q) => !isAnswered(q, answers)) ?? null;
+}
+
 export function isStepComplete(
   step: 1 | 2 | 3 | 4 | 5,
   answers: Partial<AssessmentAnswers>,

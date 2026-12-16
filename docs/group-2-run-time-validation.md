@@ -33,6 +33,10 @@ index of 100, the value the formula already capped at.
 | Half | 55:00 – 8:00:00 | 1:10:00 – 8:00:00 | 3300 – 28800 |
 | Marathon | 1:55:00 – 12:00:00 | 2:25:56 – 12:00:00 | 3309 – 20720 |
 
+**Update, Dec 2026 (`design/system`):** 3 mi and 5K now end at 99:59, because
+they are entered as mm : ss. Longer times are refused with "Enter a time under
+100 minutes." The other distances and the canonical window are unchanged.
+
 ## Database
 
 `migrations/20260928_01_submissions_canonical_endurance_fast_runners.sql`

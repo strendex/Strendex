@@ -138,6 +138,7 @@ describe("weekly running distance: canonical buckets", () => {
         missing: [],
         onChange: () => {},
         onRunUnitChange: () => {},
+        onContinue: () => {},
       }),
     );
     assert.match(html, /Miles are approximate/);
@@ -207,8 +208,8 @@ describe("selection behaviour", () => {
   it("clicking or pressing Space/Enter on the chosen option never clears it", () => {
     // Every choice control selects its own value; none toggles back to empty.
     assert.doesNotMatch(primitives, /selected \? undefined/);
-    assert.match(primitives, /onClick=\{\(\) => onChange\(opt\.value\)\}/);
-    assert.match(primitives, /onClick=\{\(\) => onChange\(n\)\}/);
+    assert.match(primitives, /onClick=\{\(e\) => \{\s+onChange\(opt\.value\);/);
+    assert.match(primitives, /onClick=\{\(e\) => \{\s+onChange\(n\);/);
   });
 
   it("arrow keys move and select within one tab stop per group", () => {
@@ -226,6 +227,7 @@ describe("selection behaviour", () => {
         missing: [],
         onChange: () => {},
         onRunUnitChange: () => {},
+        onContinue: () => {},
       }),
     );
   }

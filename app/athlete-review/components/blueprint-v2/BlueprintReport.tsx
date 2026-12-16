@@ -96,7 +96,7 @@ export default function BlueprintReport({
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-4 pt-6">
             <div className="text-sm text-[var(--bp-ink3)]">{INTRO_KICKER}</div>
-            <h1 className="type-h1 m-0">Your Performance Blueprint</h1>
+            <h1 data-screen-heading tabIndex={-1} className="type-h1 m-0 outline-none">Your Performance Blueprint</h1>
             <p className="m-0 max-w-[640px] text-base leading-[1.55] text-[var(--bp-ink2)]">
               {introSentence(plan)} {INTRO_REST}
             </p>

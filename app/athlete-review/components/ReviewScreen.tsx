@@ -3,7 +3,6 @@
 // Check-your-answers screen: the carried-over benchmark plus every answer, with
 // an edit link per section, then on to the paywall.
 
-import { useEffect, useRef } from "react";
 import { baselineStats } from "@/lib/athleteReview/entryCopy";
 import { optionLabel, visibleQuestions } from "@/lib/athleteReview/questions";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
@@ -100,12 +99,6 @@ export default function ReviewScreen({
   onContinue: () => void;
 }) {
   const { inputs, display } = snapshot;
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
   const benchmarkRows = [
     { label: "Hybrid Score", value: String(display.hybridScore) },
     { label: "Tier", value: display.tier },
@@ -124,7 +117,7 @@ export default function ReviewScreen({
     <div>
       <Kicker>Performance Blueprint · Check</Kicker>
       <h1
-        ref={headingRef}
+        data-screen-heading
         tabIndex={-1}
         className="type-h3 mt-3 text-white outline-none"
       >

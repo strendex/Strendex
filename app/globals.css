@@ -257,6 +257,37 @@
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
+/* Pressed state for main and secondary buttons. Replaces Tailwind's
+   `transition` on them: it covers the hover changes as well. */
+@utility press {
+  transition-property: scale, translate, filter, background-color, border-color, color, opacity;
+  transition-duration: 100ms;
+  transition-timing-function: ease-out;
+  &:active:not(:disabled) {
+    scale: 0.98;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      scale: none;
+    }
+  }
+}
+
+/* A new screen or step. No fill mode: once done it leaves no transform behind,
+   so fixed and sticky children keep working. */
+@utility screen-in {
+  animation: screen-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @utility section-y {
   padding-block: var(--section-y);
 }

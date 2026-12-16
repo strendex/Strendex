@@ -6,12 +6,14 @@
 import { useEffect, useRef } from "react";
 import {
   STEP_META,
+  nextUnanswered,
   optionLabel,
   visibleQuestions,
   type QuestionDef,
 } from "@/lib/athleteReview/questions";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type { AssessmentAnswers, UnitSystem } from "@/lib/athleteReview/types";
+import { bringIntoView, keepFieldVisible } from "@/lib/ui/screen";
 import {
   ClearButton,
   CountPicker,
@@ -72,24 +74,8 @@ function placeholderFor(q: QuestionDef, unitSystem: UnitSystem): string | undefi
 
 export const MISSING_ANSWER = "Answer this to continue.";
 
-/**
- * Keep a keyboard-focused field clear of the sticky header and, on phones, the
- * sticky Back / Continue bar. Browsers do not scroll an element that is inside
- * the viewport but covered by a sticky overlay, so nudge the page instead.
- */
-function keepFocusedFieldVisible(target: HTMLElement) {
-  const bar = document.querySelector<HTMLElement>("[data-sticky-nav]");
-  if (bar?.contains(target)) return; // the bar's own buttons are always visible
-  const rect = target.getBoundingClientRect();
-  const barTop =
-    bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().top : window.innerHeight;
-  const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-  const margin = 12;
-  if (rect.bottom > barTop - margin) {
-    window.scrollBy({ top: rect.bottom - barTop + margin });
-  } else if (rect.top < headerBottom + margin) {
-    window.scrollBy({ top: rect.top - headerBottom - margin });
-  }
+function questionElement(root: HTMLElement | null, id: string): HTMLElement | null {
+  return root?.querySelector<HTMLElement>(`[data-question="${id}"]`) ?? null;
 }
 
 export default function AssessmentStep({
@@ -100,6 +86,7 @@ export default function AssessmentStep({
   missing,
   onChange,
   onRunUnitChange,
+  onContinue,
 }: {
   step: 1 | 2 | 3 | 4 | 5;
   answers: Partial<AssessmentAnswers>;
@@ -109,21 +96,49 @@ export default function AssessmentStep({
   missing: readonly string[];
   onChange: (id: keyof AssessmentAnswers, value: AnswerValue) => void;
   onRunUnitChange: (unit: DistanceUnit) => void;
+  onContinue: () => void;
 }) {
   const meta = STEP_META[step];
   const questions = visibleQuestions(step, answers);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // The question just answered with a tap: once its answer is in (it can reveal
+  // or hide others), the next unanswered one comes into view.
+  const picked = useRef<string | null>(null);
 
-  // Each new step moves focus to its heading, so keyboard and screen-reader
-  // users start at the top of the step instead of on a stale button.
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, [step]);
+    const from = picked.current;
+    if (from === null) return;
+    picked.current = null;
+    const next = nextUnanswered(step, answers, from);
+    if (next) bringIntoView(questionElement(root.current, next.id));
+  }, [step, answers]);
+
+  /** The keyboard's Next / Go: the next unanswered question, else Continue. */
+  function onEnter(from: string) {
+    const next = nextUnanswered(step, answers, from);
+    if (!next) {
+      onContinue();
+      return;
+    }
+    const question = questionElement(root.current, next.id);
+    const field = question?.querySelector<HTMLElement>("input, textarea");
+    if (field) field.focus();
+    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    bringIntoView(question);
+  }
 
   return (
     <div
+      ref={root}
       onFocus={(e) => {
-        if (e.target instanceof HTMLElement && e.target !== headingRef.current) keepFocusedFieldVisible(e.target);
+        if (!e.target.matches("[data-screen-heading]")) keepFieldVisible(e.target);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
+        const from = e.target.closest<HTMLElement>("[data-question]")?.dataset.question;
+        if (!from) return;
+        e.preventDefault();
+        onEnter(from);
       }}
     >
       <StepperHeader
@@ -131,7 +146,6 @@ export default function AssessmentStep({
         kicker={meta.kicker}
         title={meta.title}
         sub={meta.sub}
-        headingRef={headingRef}
       />
       <div className="mt-8 space-y-9">
         {questions.map((q) => {
@@ -171,6 +185,9 @@ export default function AssessmentStep({
                   value={typeof value === "string" ? value : undefined}
                   compact={q.compact === true}
                   onChange={(v) => onChange(q.id, v)}
+                  onPick={() => {
+                    picked.current = q.id;
+                  }}
                 />
               ) : q.kind === "count" ? (
                 <CountPicker
@@ -179,6 +196,9 @@ export default function AssessmentStep({
                   max={q.max ?? 7}
                   value={typeof value === "number" ? value : undefined}
                   onChange={(v) => onChange(q.id, v)}
+                  onPick={() => {
+                    picked.current = q.id;
+                  }}
                 />
               ) : q.kind === "number" ? (
                 <NumberField
@@ -187,6 +207,7 @@ export default function AssessmentStep({
                   min={q.min}
                   max={q.max}
                   placeholder={placeholderFor(q, unitSystem)}
+                  enterKeyHint={nextUnanswered(step, answers, q.id) ? "next" : "go"}
                   onChange={(v) => onChange(q.id, v)}
                 />
               ) : q.kind === "shorttext" ? (
@@ -195,6 +216,7 @@ export default function AssessmentStep({
                   value={typeof value === "string" ? value : undefined}
                   maxLength={q.maxLength ?? 100}
                   placeholder={q.placeholder}
+                  enterKeyHint={nextUnanswered(step, answers, q.id) ? "next" : "go"}
                   onChange={(v) => onChange(q.id, v)}
                 />
               ) : (
