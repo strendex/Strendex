@@ -5,7 +5,8 @@
 // Client-safe: no React, no server imports. `fetch` is passed in by tests.
 
 import { newIdempotencyKey } from "@/lib/tool/scoreSubmission";
-import { visibleQuestions } from "./questions";
+import { confirmationsFor } from "./confirmations";
+import { STEPS, visibleQuestions } from "./questions";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "./types";
 
 export const CHECKOUT_ENDPOINT = "/api/blueprint/checkout";
@@ -61,11 +62,12 @@ export function buildCheckoutRequest(
   const { inputs, benchmark } = snapshot;
   const hasRun = inputs.enduranceSeconds !== null;
   const visible: Record<string, unknown> = {};
-  for (const step of [1, 2, 3, 4, 5] as const) {
+  for (const step of STEPS) {
     for (const q of visibleQuestions(step, answers)) {
       if (answers[q.id] !== undefined) visible[q.id] = answers[q.id];
     }
   }
+  for (const c of confirmationsFor(answers)) if (answers[c.id] === true) visible[c.id] = true;
   return {
     benchmark: {
       ...(inputs.sex ? { sex: inputs.sex } : {}),
@@ -115,8 +117,7 @@ function storage(): Storage | null {
 }
 
 /**
- * Tells questionnaires apart without storing a copy of the answers (they can
- * include an injury note). Not a security measure: a collision only earns
+ * Tells questionnaires apart without storing a copy of the answers. Not a security measure: a collision only earns
  * IDEMPOTENCY_CONFLICT, which gets a new key.
  */
 function signatureOf(request: CheckoutRequest): string {

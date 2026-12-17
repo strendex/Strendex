@@ -79,7 +79,6 @@ const BEGINNER: AthleteSpec = {
     sessionDuration: "30_45",
     daysAvailable: 3,
     mainConstraint: "injury",
-    injuryNote: "Knee aches on stairs.",
   },
 };
 const LB_LIFTER: AthleteSpec = {
@@ -453,15 +452,16 @@ describe("template and goal", () => {
   });
 
   it("uses the athlete's own lift target, otherwise the diagnosis' targets", () => {
-    const own = plan(withAnswers(REFERENCE_ATHLETE, { targetLiftValue: 110 }));
-    // 110 kg typed; in lb it is 242.51 exactly, so 245 to the nearest 5 lb. 100 kg is 220.5 lb to the half pound.
+    const own = plan(withAnswers(REFERENCE_ATHLETE, { targetLiftValue: 105 }));
+    // 105 kg typed, within the plan's 107.5; in lb it is 231.49 exactly, so 230 to the nearest 5 lb. 100 kg is 220.5 lb to the half pound.
     assert.deepEqual(own.goal.lifts[0], {
       lift: "bench",
       label: "Bench",
       current: { kg: 100, lb: 220.5 },
-      target: { kg: 110, lb: 245 },
-      targetRaw: { kg: 110, lb: 242.51 },
+      target: { kg: 105, lb: 230 },
+      targetRaw: { kg: 105, lb: 231.49 },
       source: "athlete",
+      ownTarget: null,
     });
     const input = athleteInput(REFERENCE_ATHLETE);
     const p = buildTrainingPlan(input);
@@ -474,9 +474,10 @@ describe("template and goal", () => {
     }
   });
 
-  it("shows the athlete's own run target as theirs", () => {
+  it("keeps a target for another distance beside the goal, never as the goal", () => {
     const p = plan(withAnswers(ENDURANCE, { targetEvent: "10k", targetTime: "45:00" }));
-    assert.deepEqual(p.goal.run?.target, { label: "10K", time: "45:00", source: "athlete" });
+    assert.equal(p.goal.run?.target?.source, "scenario");
+    assert.deepEqual(p.goal.run?.ownTarget, { label: "10K", time: "45:00" });
   });
 
   it("prescribes missing lifts by feel and runs by effort when nothing was entered", () => {
@@ -774,7 +775,15 @@ describe("weights in both units (one units control)", () => {
     // Fixture: sample b's whole plan as the engine built it before weights were stored in both units.
     const before = JSON.parse(readFileSync(new URL("./fixtures/blueprintPlanSampleB.lb.json", import.meta.url), "utf8"));
     assert.equal(lbAthlete.units.weightDefault, "lb");
-    assert.deepEqual(JSON.parse(JSON.stringify(planInOneUnit(lbAthlete, "lb"))), before);
+    const now = JSON.parse(JSON.stringify(planInOneUnit(lbAthlete, "lb")));
+    // Fields added since; this athlete typed no target and chose no injury.
+    assert.equal(now.flags.injury, false);
+    delete now.flags.injury;
+    for (const g of [...now.goal.lifts, now.goal.run]) {
+      assert.equal(g.ownTarget, null);
+      delete g.ownTarget;
+    }
+    assert.deepEqual(now, before);
   });
 
   it("builds the kg version of the lb athlete natively, in 2.5 kg steps on a 20 kg bar", () => {

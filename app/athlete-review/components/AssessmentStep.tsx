@@ -6,18 +6,21 @@
 import { useEffect, useRef } from "react";
 import {
   STEP_META,
+  isTooYoung,
   nextUnanswered,
   optionLabel,
   visibleQuestions,
   type QuestionDef,
+  type StepNumber,
 } from "@/lib/athleteReview/questions";
+import type { GoalProblem } from "@/lib/athleteReview/goalCheck";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type { AssessmentAnswers, UnitSystem } from "@/lib/athleteReview/types";
 import { bringIntoView, keepFieldVisible } from "@/lib/ui/screen";
+import { Under16Notice } from "./notices";
 import {
   ClearButton,
   CountPicker,
-  LimitedTextArea,
   NumberField,
   OptionCards,
   QuestionShell,
@@ -84,22 +87,27 @@ export default function AssessmentStep({
   unitSystem,
   runUnit,
   missing,
+  goalError = null,
   onChange,
   onRunUnitChange,
   onContinue,
 }: {
-  step: 1 | 2 | 3 | 4 | 5;
+  step: StepNumber;
   answers: Partial<AssessmentAnswers>;
   unitSystem: UnitSystem;
   runUnit: DistanceUnit;
   /** Required questions to flag, only after Continue was pressed. */
   missing: readonly string[];
+  /** What is wrong with the typed target, only after Continue was pressed. */
+  goalError?: GoalProblem | null;
   onChange: (id: keyof AssessmentAnswers, value: AnswerValue) => void;
   onRunUnitChange: (unit: DistanceUnit) => void;
   onContinue: () => void;
 }) {
   const meta = STEP_META[step];
-  const questions = visibleQuestions(step, answers);
+  // Under 16: only the question they answered stays, so a mis-tap can be fixed.
+  const tooYoung = isTooYoung(answers);
+  const questions = visibleQuestions(step, answers).filter((q) => !tooYoung || q.id === "ageRange");
   const root = useRef<HTMLDivElement>(null);
   // The question just answered with a tap: once its answer is in (it can reveal
   // or hide others), the next unanswered one comes into view.
@@ -109,6 +117,7 @@ export default function AssessmentStep({
     const from = picked.current;
     if (from === null) return;
     picked.current = null;
+    if (isTooYoung(answers)) return;
     const next = nextUnanswered(step, answers, from);
     if (next) bringIntoView(questionElement(root.current, next.id));
   }, [step, answers]);
@@ -152,7 +161,9 @@ export default function AssessmentStep({
           const value = answers[q.id];
           const ids = questionIds(q.id);
           const helper = helperFor(q, unitSystem, runUnit);
-          const invalid = missing.includes(q.id);
+          const error = missing.includes(q.id) ? MISSING_ANSWER : goalError?.id === q.id ? goalError.message : undefined;
+          const invalid = error !== undefined;
+          const notice = typeof value === "string" ? q.notices?.[value] : undefined;
           const a11y: FieldA11y = {
             labelledBy: ids.label,
             describedBy: [helper ? ids.help : null, invalid ? ids.error : null].filter(Boolean).join(" "),
@@ -164,7 +175,7 @@ export default function AssessmentStep({
               id={q.id}
               label={q.label}
               helper={helper}
-              error={invalid ? MISSING_ANSWER : undefined}
+              error={error}
               aside={
                 q.distanceUnitToggle ? (
                   <SegmentedToggle
@@ -219,17 +230,16 @@ export default function AssessmentStep({
                   enterKeyHint={nextUnanswered(step, answers, q.id) ? "next" : "go"}
                   onChange={(v) => onChange(q.id, v)}
                 />
-              ) : (
-                <LimitedTextArea
-                  a11y={a11y}
-                  value={typeof value === "string" ? value : undefined}
-                  maxLength={q.maxLength ?? 500}
-                  onChange={(v) => onChange(q.id, v)}
-                />
-              )}
+              ) : null}
+              {notice ? (
+                <p role="status" className="mt-3 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-white/85">
+                  {notice}
+                </p>
+              ) : null}
             </QuestionShell>
           );
         })}
+        {tooYoung ? <Under16Notice /> : null}
       </div>
     </div>
   );

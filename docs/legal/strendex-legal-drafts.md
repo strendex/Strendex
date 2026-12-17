@@ -20,7 +20,7 @@ Strendex (strendex.fit) is operated by Ryan Woods, an individual based in Ontari
 We use this to calculate your Hybrid Score and percentiles.
 
 **When you buy a Performance Blueprint**
-- Your questionnaire answers: training history, goals, schedule, sleep, stress, recovery, and any notes you type (for example, an injury or limitation).
+- Your questionnaire answers: training history, goals, schedule, sleep, stress, recovery, and what limits your training (for example, an injury). Older Blueprints may also include notes you typed.
 - A frozen copy of your results and answers at the moment you paid, so your Blueprint is built from exactly what you entered.
 - Order details: payment status, amount, and any refund or dispute status.
 - A random order ID linked to your browser by a secure cookie. We store only a scrambled (hashed) version of that cookie. [VERIFY]
@@ -36,7 +36,7 @@ We use this to calculate your Hybrid Score and percentiles.
 ### How we use AI
 Three short paragraphs in your Blueprint (the summary and "why this plan") are written by an AI model from OpenAI. Every number in your Blueprint (weights, paces, distances, scores) is calculated by Strendex, not by the AI.
 
-To write that text, we send OpenAI a summary of your plan in general terms: for example your goal, which side of your training is ahead, and how many sessions the plan has. **We never send your name, email, payment details, or anything you typed in free-text answers. If you reported an injury, we send only "yes".** [VERIFY against the facts builder and tests]
+To write that text, we send OpenAI a summary of your plan in general terms: your goal, the plan's focus and the lift it puts first, how many days you can train, which side of your training is ahead and roughly by how much, how many lifting and running sessions the plan has, how those and your weekly running compare with now, and which side would raise your Hybrid Score most. When it applies, we also say that your time or recovery is limited, that your runs start as run/walk, or that you've been training without a consistent plan. **We never send your name, email, payment details, your scores or percentiles, or whether you reported an injury.** [VERIFY against the facts builder and tests]
 
 OpenAI does not use data sent through its API to train its models by default.
 

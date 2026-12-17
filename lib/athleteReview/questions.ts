@@ -3,9 +3,15 @@
 // Pure module — no I/O.
 
 import type { AssessmentAnswers, GoalOption, UnitSystem } from "./types";
+import { CONFIRMATIONS } from "./confirmations";
+import { LIMITER_NOTICES } from "./safetyCopy";
 import { weeklyRunVolumeOptions, type DistanceUnit } from "./runVolume";
 
-export type QuestionKind = "options" | "count" | "number" | "shorttext" | "freetext";
+/** The questionnaire's steps, in order. */
+export const STEPS = [1, 2, 3, 4] as const;
+export type StepNumber = (typeof STEPS)[number];
+
+export type QuestionKind = "options" | "count" | "number" | "shorttext";
 
 export type QuestionOption = {
   value: string;
@@ -22,15 +28,17 @@ const WEEKLY_RUN_OPTIONS: QuestionOption[] = weeklyRunVolumeOptions("km").map((k
 
 export type QuestionDef = {
   id: keyof AssessmentAnswers;
-  step: 1 | 2 | 3 | 4 | 5;
+  step: StepNumber;
   kind: QuestionKind;
   label: string;
   helper?: string;
   required: boolean; // required when visible
   options?: QuestionOption[];
+  /** Said under the question when that option is chosen. */
+  notices?: Readonly<Record<string, string>>;
   min?: number; // count / number kinds
   max?: number;
-  maxLength?: number; // shorttext / freetext kinds
+  maxLength?: number; // shorttext kind
   placeholder?: string;
   showIf?: (answers: Partial<AssessmentAnswers>) => boolean;
   // For questions whose choices depend on earlier answers (secondary goal).
@@ -55,6 +63,15 @@ export const GOAL_OPTIONS: QuestionOption[] = [
 const isEnduranceGoal = (a: Partial<AssessmentAnswers>) =>
   a.primaryGoal === "endurance" || a.primaryGoal === "race_prep";
 
+/** Only a race with a set distance has a target time that can be checked. */
+const hasTimedRace = (a: Partial<AssessmentAnswers>) =>
+  isEnduranceGoal(a) &&
+  (a.targetEvent === "5k" || a.targetEvent === "10k" || a.targetEvent === "half" || a.targetEvent === "marathon");
+
+/** "Overall strength" names no lift, so there is no one weight to aim for. */
+const hasOnePriorityLift = (a: Partial<AssessmentAnswers>) =>
+  a.primaryGoal === "strength" && a.priorityLift !== undefined && a.priorityLift !== "overall";
+
 export const QUESTIONS: QuestionDef[] = [
   // ---- Step 1 · Athlete context ----
   {
@@ -63,9 +80,12 @@ export const QUESTIONS: QuestionDef[] = [
     step: 1,
     kind: "options",
     label: "How old are you?",
+    helper: "You must be 16 or older to use Strendex.",
     required: true,
     options: [
-      { value: "u18", label: "Under 18" },
+      { value: "u16", label: "Under 16" },
+      // The stored value is older than the label: it always meant "under 18".
+      { value: "u18", label: "16–17" },
       { value: "18_24", label: "18–24" },
       { value: "25_34", label: "25–34" },
       { value: "35_44", label: "35–44" },
@@ -201,18 +221,6 @@ export const QUESTIONS: QuestionDef[] = [
     excludeValue: (a) => a.primaryGoal ?? null,
   },
   {
-    id: "targetHybridScore",
-    step: 3,
-    kind: "number",
-    label: "What Hybrid Score are you aiming for?",
-    helper: "Optional",
-    required: false,
-    min: 1,
-    max: 100,
-    placeholder: "e.g. 75",
-    showIf: (a) => a.primaryGoal === "raise_score",
-  },
-  {
     id: "priorityLift",
     compact: true,
     step: 3,
@@ -237,7 +245,7 @@ export const QUESTIONS: QuestionDef[] = [
     min: 20,
     max: 1000,
     placeholder: "e.g. 225",
-    showIf: (a) => a.primaryGoal === "strength",
+    showIf: hasOnePriorityLift,
   },
   {
     id: "targetEvent",
@@ -260,11 +268,11 @@ export const QUESTIONS: QuestionDef[] = [
     step: 3,
     kind: "shorttext",
     label: "What's your target time?",
-    helper: "Optional · minutes and seconds, e.g. 22:30",
+    helper: "Optional · e.g. 22:30, or 3:30:00 for longer races",
     required: false,
     maxLength: 12,
-    placeholder: "mm:ss",
-    showIf: isEnduranceGoal,
+    placeholder: "22:30",
+    showIf: hasTimedRace,
   },
 
   // ---- Step 4 · Recovery and constraints ----
@@ -355,33 +363,12 @@ export const QUESTIONS: QuestionDef[] = [
       { value: "priorities", label: "Competing priorities" },
       { value: "unsure", label: "Unsure" },
     ],
-  },
-  {
-    id: "injuryNote",
-    step: 4,
-    kind: "freetext",
-    label: "How does it affect your training?",
-    helper:
-      "Optional. Skip private medical details — this only makes your guidance more conservative.",
-    required: false,
-    maxLength: 400,
-    showIf: (a) => a.mainConstraint === "injury",
-  },
-
-  // ---- Step 5 · Final context ----
-  {
-    id: "holdingBack",
-    step: 5,
-    kind: "freetext",
-    label: "What's holding you back right now?",
-    helper: "Optional · anything your answers above don't cover",
-    required: false,
-    maxLength: 500,
+    notices: LIMITER_NOTICES,
   },
 ];
 
 export const STEP_META: Record<
-  1 | 2 | 3 | 4 | 5,
+  StepNumber,
   { kicker: string; title: string; sub: string }
 > = {
   1: {
@@ -404,15 +391,10 @@ export const STEP_META: Record<
     title: "Recovery",
     sub: "This sets how many days you train.",
   },
-  5: {
-    kicker: "Final",
-    title: "Anything else?",
-    sub: "Optional. Then check your answers.",
-  },
 };
 
 export function visibleQuestions(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
 ): QuestionDef[] {
   return QUESTIONS.filter(
@@ -430,7 +412,7 @@ function isAnswered(q: QuestionDef, answers: Partial<AssessmentAnswers>): boolea
 
 /** Required questions on this step that are visible and still unanswered, in order. */
 export function missingRequired(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
 ): QuestionDef["id"][] {
   return visibleQuestions(step, answers)
@@ -440,7 +422,7 @@ export function missingRequired(
 
 /** The first unanswered question below `from` on this step, optional ones included. */
 export function nextUnanswered(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
   from: string,
 ): QuestionDef | null {
@@ -450,15 +432,20 @@ export function nextUnanswered(
 }
 
 export function isStepComplete(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
 ): boolean {
   return missingRequired(step, answers).length === 0;
 }
 
-/** Every required question on every step is answered. */
+/** Someone under 16 cannot use Strendex: the questionnaire stops at that answer. */
+export function isTooYoung(answers: Partial<AssessmentAnswers>): boolean {
+  return answers.ageRange === "u16";
+}
+
+/** Every required question on every step is answered, by someone old enough. */
 export function isQuestionnaireComplete(answers: Partial<AssessmentAnswers>): boolean {
-  return ([1, 2, 3, 4, 5] as const).every((step) => isStepComplete(step, answers));
+  return !isTooYoung(answers) && STEPS.every((step) => isStepComplete(step, answers));
 }
 
 /**
@@ -483,14 +470,24 @@ export function optionLabel(
  * Questions no longer asked. Saved answers, open tabs and paid orders can still
  * carry them, so they are ignored, whatever their value, instead of refused.
  */
-const RETIRED_ANSWER_IDS: ReadonlySet<string> = new Set(["timeline"]);
+const RETIRED_ANSWER_IDS: ReadonlySet<string> = new Set(["timeline", "injuryNote", "holdingBack", "targetHybridScore"]);
 
-/** The answers without any retired question. */
+/** Still asked, but no longer after this other answer: the same rule applies. */
+const RETIRED_COMBINATIONS: readonly { id: string; when: (a: Record<string, unknown>) => boolean }[] = [
+  { id: "targetLiftValue", when: (a) => a.priorityLift === "overall" },
+  { id: "targetTime", when: (a) => a.targetEvent === "hyrox" || a.targetEvent === "general" },
+];
+
+/** The answers without anything that is no longer asked. */
 export function withoutRetiredAnswers(answers: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(answers).filter(([id]) => !RETIRED_ANSWER_IDS.has(id)));
+  return Object.fromEntries(
+    Object.entries(answers).filter(
+      ([id]) => !RETIRED_ANSWER_IDS.has(id) && !RETIRED_COMBINATIONS.some((r) => r.id === id && r.when(answers)),
+    ),
+  );
 }
 
-function sanitizeFreeText(raw: unknown, maxLength: number): string | null {
+function sanitizeText(raw: unknown, maxLength: number): string | null {
   if (typeof raw !== "string") return null;
   const cleaned = raw
     .replace(/[\u0000-\u001f\u007f]/g, " ")
@@ -513,7 +510,7 @@ export function validateAnswers(
   }
   const obj = withoutRetiredAnswers(raw as Record<string, unknown>);
 
-  const knownIds = new Set<string>(QUESTIONS.map((q) => q.id));
+  const knownIds = new Set<string>([...QUESTIONS, ...CONFIRMATIONS].map((q) => q.id));
   for (const key of Object.keys(obj)) {
     if (!knownIds.has(key)) {
       return { ok: false, error: "Assessment contains unexpected fields." };
@@ -563,13 +560,22 @@ export function validateAnswers(
       }
       out[q.id] = q.kind === "count" ? Math.round(n) : n;
     } else {
-      // shorttext / freetext
-      const cleaned = sanitizeFreeText(value, q.maxLength ?? 500);
+      // shorttext
+      const cleaned = sanitizeText(value, q.maxLength ?? 500);
       if (typeof value === "string" && value.length > (q.maxLength ?? 500) * 2) {
         return { ok: false, error: `Answer for "${q.id}" is too long.` };
       }
       if (cleaned !== null) out[q.id] = cleaned;
     }
+  }
+
+  // A tick may be missing here; checkout is what insists on it (saleCheck.ts).
+  for (const c of CONFIRMATIONS) {
+    if (obj[c.id] === undefined) continue;
+    if (obj[c.id] !== true || !c.when(out as Partial<AssessmentAnswers>)) {
+      return { ok: false, error: `Unexpected answer for "${c.id}".` };
+    }
+    out[c.id] = true;
   }
 
   return { ok: true, answers: out as AssessmentAnswers };

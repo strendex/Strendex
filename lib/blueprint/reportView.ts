@@ -11,7 +11,7 @@ import { DAY_LONG, LIFT_NAME, LIFT_SHORT, joinWords, textIn } from "./copy";
 import { WEIGHT_UNITS, convertWeight, formatWeight, roundToStep, warmUpSets } from "./loads";
 import { formatClock } from "./paces";
 import type { BlueprintV2Result, RecoveryAnswers } from "./reportTypes";
-import type { DayName, LiftId, PaceRange, PaceZone, PlanDay, ReportUnits, RunUnit, TrainingPlan, WeightUnit } from "./types";
+import type { DayName, GoalLift, GoalRun, LiftId, PaceRange, PaceZone, PlanDay, ReportUnits, RunUnit, TrainingPlan, WeightUnit } from "./types";
 
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -95,7 +95,7 @@ export type GoalView = {
   big: string;
   caption: string;
   rows: { label: string; value: string }[];
-  /** Said when the plan sets a run time but its week 8 only repeats an easy loop. */
+  /** The athlete's own target when it is not the goal shown, and when week 8 only repeats an easy loop. */
   note: string | null;
 };
 
@@ -103,6 +103,21 @@ export type GoalView = {
 function aRun(label: string): string {
   if (label === "3 miles") return "a 3-mile run";
   return `a ${/^\d/.test(label) ? label : lower(label)}`;
+}
+
+const NEXT_STEP = "That’s further than 8 weeks, so this is the next step.";
+const NOT_THIS_PLAN = "This plan doesn’t set or test that.";
+
+/** What became of a target the athlete typed that is not the goal shown above it. */
+function ownTargetNote(goal: GoalLift | GoalRun | null, unit: WeightUnit): string | null {
+  if (!goal?.ownTarget) return null;
+  if ("lift" in goal) {
+    return `Your own target is ${formatWeight(goal.ownTarget[unit], unit)}. ${goal.target ? NEXT_STEP : NOT_THIS_PLAN}`;
+  }
+  const { label, time } = goal.ownTarget;
+  if (label === goal.benchmark.label) return `Your own target is ${time}. ${goal.target ? NEXT_STEP : NOT_THIS_PLAN}`;
+  const article = /^(?:8|11|18):/.test(time) ? "an" : "a";
+  return `Your own target is ${article} ${time} ${/^\d/.test(label) ? label : lower(label)}. ${NOT_THIS_PLAN}`;
 }
 
 export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null {
@@ -151,10 +166,11 @@ export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null 
       value: run.target && run.target.label === run.benchmark.label ? `${run.benchmark.time} → ${run.target.time}` : `hold ${run.benchmark.time}, ${test}`,
     });
   }
-  const note =
+  const loopNote =
     run && easyLoopCheck && (bigIsRun || run.target !== null)
       ? `Your week 8 check is an easy loop, not ${aRun((run.target ?? run.benchmark).label)}.`
       : null;
+  const note = [ownTargetNote(bigIsRun ? run : bigLift, unit), loopNote].filter(Boolean).join(" ") || null;
   return { big, caption, rows, note };
 }
 

@@ -71,7 +71,8 @@ export type PriorityLift = "bench" | "squat" | "deadlift" | "overall";
 
 export type AssessmentAnswers = {
   // Step 1 — athlete context
-  ageRange: "u18" | "18_24" | "25_34" | "35_44" | "45_54" | "55p";
+  /** "u16" never reaches an order. "u18" is shown as 16–17. */
+  ageRange: "u16" | "u18" | "18_24" | "25_34" | "35_44" | "45_54" | "55p";
   trainingYears: "u1" | "1_2" | "3_5" | "6_9" | "10p";
   background:
     | "strength"
@@ -94,11 +95,10 @@ export type AssessmentAnswers = {
   // Step 3 — goals
   primaryGoal: GoalOption;
   secondaryGoal?: GoalOption;
-  targetHybridScore?: number; // only if primaryGoal === "raise_score"
   priorityLift?: PriorityLift; // only if primaryGoal === "strength"
-  targetLiftValue?: number; // optional, athlete's display unit
+  targetLiftValue?: number; // optional, athlete's display unit; never with "overall"
   targetEvent?: "5k" | "10k" | "half" | "marathon" | "hyrox" | "general";
-  targetTime?: string; // optional, "mm:ss" style text
+  targetTime?: string; // optional, "mm:ss" or "h:mm:ss"; races with a set distance only
 
   // Step 4 — recovery + constraints
   daysAvailable: number; // 1–7
@@ -116,10 +116,11 @@ export type AssessmentAnswers = {
     | "equipment"
     | "priorities"
     | "unsure";
-  injuryNote?: string; // ≤400 chars, only if mainConstraint === "injury"
 
-  // Step 5 — final context
-  holdingBack?: string; // ≤500 chars
+  // Paywall — boxes ticked before paying (confirmations.ts)
+  guardianAgrees?: true;
+  injuryAccepted?: true;
+  equipmentAccepted?: true;
 };
 
 export type ScenarioId = "endurance_push" | "strength_push" | "balanced";

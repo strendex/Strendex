@@ -1,4 +1,4 @@
-// Dev-only: runs the REAL model on the v2 text request (bp-v2.4) for ten
+// Dev-only: runs the REAL model on the v2 text request (bp-v2.5) for ten
 // fictional athletes and prints what it wrote, for a person to review. Not
 // imported by the app. Each call is a paid OpenAI request.
 //
@@ -156,7 +156,7 @@ async function main() {
     console.log(`=== ${athlete.id}: ${athlete.title}`);
     console.log(`focus: ${f.plan.focus} (chosen because ${f.plan.chosenBecause}) · priority lift: ${f.plan.priorityLift ?? "none"}`);
     console.log(`scores: ${f.scores.leadingSide} leads (gap ${f.insights.gap}) · strength ${f.scores.strengthPercentile} / endurance ${f.scores.endurancePercentile}`);
-    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest · injury ${f.athlete.injury}`);
+    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest`);
     console.log(`storyline: ${f.storyline.length ? f.storyline.map((s) => JSON.stringify(s)).join(" then ") : "(none: goal and focus only)"}`);
 
     let text: BlueprintAiText | null = null;

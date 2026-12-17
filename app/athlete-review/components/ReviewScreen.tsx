@@ -4,12 +4,13 @@
 // an edit link per section, then on to the paywall.
 
 import { baselineStats } from "@/lib/athleteReview/entryCopy";
-import { STEP_META, optionLabel, visibleQuestions } from "@/lib/athleteReview/questions";
+import { STEPS, STEP_META, optionLabel, visibleQuestions, type StepNumber } from "@/lib/athleteReview/questions";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
   ResultSnapshotV1,
 } from "@/lib/athleteReview/types";
+import { PlanAssumptions } from "./notices";
 import { FOCUS_RING, Kicker, PRIMARY_BUTTON } from "./primitives";
 
 function SectionCard({
@@ -49,7 +50,7 @@ function SectionCard({
 }
 
 function answerRows(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
   unitSystem: "lb" | "kg",
   runUnit: DistanceUnit,
@@ -64,9 +65,6 @@ function answerRows(
         display = `${weeklyRunVolumeLabel(band, "mi")} (${weeklyRunVolumeLabel(band, "km")})`;
       } else if (q.kind === "options") {
         display = optionLabel(q, value, q.distanceUnitToggle ? runUnit : unitSystem);
-      } else if (q.kind === "freetext") {
-        const text = String(value);
-        display = text.length > 60 ? `${text.slice(0, 60)}…` : text;
       } else if (q.id === "targetLiftValue") {
         display = `${value} ${unitSystem}`;
       } else {
@@ -78,7 +76,7 @@ function answerRows(
 }
 
 /** Named exactly as the steps are, so "Edit" leads somewhere recognisable. */
-const STEP_SECTIONS = ([1, 2, 3, 4, 5] as const).map((step) => ({ title: STEP_META[step].title, step }));
+const STEP_SECTIONS = STEPS.map((step) => ({ title: STEP_META[step].title, step }));
 
 export default function ReviewScreen({
   snapshot,
@@ -90,7 +88,7 @@ export default function ReviewScreen({
   snapshot: ResultSnapshotV1;
   answers: Partial<AssessmentAnswers>;
   runUnit: DistanceUnit;
-  onEditStep: (step: 1 | 2 | 3 | 4 | 5) => void;
+  onEditStep: (step: StepNumber) => void;
   onContinue: () => void;
 }) {
   const { inputs, display } = snapshot;
@@ -100,13 +98,6 @@ export default function ReviewScreen({
     { label: "Athlete type", value: display.archetype },
     ...baselineStats(inputs),
   ];
-
-  // Hide the free-text section entirely when nothing was written.
-  const visibleSections = STEP_SECTIONS.filter(
-    ({ step }) =>
-      step !== 5 ||
-      visibleQuestions(5, answers).some((q) => answers[q.id] !== undefined),
-  );
 
   return (
     <div>
@@ -124,7 +115,7 @@ export default function ReviewScreen({
 
       <div className="mt-6 space-y-3">
         <SectionCard title="Your result" rows={benchmarkRows} />
-        {visibleSections.map(({ title, step }) => (
+        {STEP_SECTIONS.map(({ title, step }) => (
           <SectionCard
             key={step}
             title={title}
@@ -133,6 +124,8 @@ export default function ReviewScreen({
           />
         ))}
       </div>
+
+      <PlanAssumptions className="mt-6" />
 
       <p className="mt-6 text-xs leading-relaxed text-white/65">
         The Performance Blueprint provides informational training guidance and

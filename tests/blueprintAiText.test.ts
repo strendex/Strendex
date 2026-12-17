@@ -48,7 +48,8 @@ import { prepareBlueprint, writeAiText } from "../lib/server/blueprint/generateR
 import { hashBrowserToken } from "../lib/server/payments/browserSession";
 import { reserveReviewAttempt } from "../lib/server/reviewCap";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
-import { FakeReports, MODEL_TEXT, MODEL_TEXT_INJURY, fakeBackend, frozenSnapshot, rawBenchmark, validAnswers } from "./helpers/blueprint";
+import { readStoredSnapshot } from "../lib/server/payments/questionnaire";
+import { FakeReports, MODEL_TEXT, fakeBackend, frozenSnapshot, rawBenchmark, validAnswers } from "./helpers/blueprint";
 
 function factsFor(id: SampleId): AiTextFacts {
   const { input } = buildAthlete(SAMPLE_ATHLETES[id].spec);
@@ -191,7 +192,7 @@ describe("the storyline", () => {
     assert.deepEqual(kinds("d"), ["running_volume"]);
     assert.deepEqual(kinds("e"), ["safety", "session_change"]);
     assert.deepEqual(kinds("f"), ["running_volume"]);
-    assert.deepEqual(factsFor("e").storyline[0], { kind: "safety", injury: true, recoveryLimited: false, runWalk: true });
+    assert.deepEqual(factsFor("e").storyline[0], { kind: "safety", recoveryLimited: false, runWalk: true });
     assert.deepEqual(factsFor("b").storyline[0], { kind: "session_change", lifting: { now: 4, plan: 2 }, running: null });
   });
 
@@ -201,7 +202,6 @@ describe("the storyline", () => {
       base,
       { runWalk: true, runningAtStart: "more_than_now" },
       {
-        athlete: { ...base.athlete, injury: true },
         insights: {
           ...base.insights,
           structure: "no_consistent_plan",
@@ -210,7 +210,7 @@ describe("the storyline", () => {
       },
     );
     assert.deepEqual(all.storyline.map((s) => s.kind), ["safety", "session_change"]);
-    const noSafety = variant(all, { runWalk: false }, { athlete: { ...base.athlete, injury: false } });
+    const noSafety = variant(all, { runWalk: false });
     assert.deepEqual(noSafety.storyline.map((s) => s.kind), ["session_change", "score_lever"]);
     const late = variant(noSafety, {}, { insights: { ...noSafety.insights, goalVsScore: null, sessionChange: base.insights.sessionChange } });
     assert.deepEqual(late.storyline.map((s) => s.kind), ["running_volume", "structure"]);
@@ -241,7 +241,7 @@ describe("what the model is sent", () => {
     for (const id of SAMPLE_IDS) {
       const f = factsFor(id);
       const sent = JSON.parse(buildAiTextInput(f).user.replace(/^FACTS:\n/, ""));
-      assert.deepEqual(Object.keys(sent).sort(), ["citableNumbers", "focus", "goal", "injury", "scores", "storyline"], id);
+      assert.deepEqual(Object.keys(sent).sort(), ["citableNumbers", "focus", "goal", "scores", "storyline"], id);
       assert.deepEqual(Object.keys(sent.scores).sort(), ["gap", "leadingSide", "trailingSide"], id);
       assert.deepEqual(sent.storyline, f.storyline, id);
       const json = JSON.stringify(sent);
@@ -265,27 +265,31 @@ describe("what the model is sent", () => {
     assert.deepEqual(factsFor("c").citableNumbers, [2, 4, 5, 6]);
   });
 
-  it("says only yes or no about an injury: the athlete's note and other free text never reach the facts or the request", async () => {
+  it("says nothing about an injury, and an older order's free text never reaches the facts or the request", async () => {
     const e = factsFor("e");
-    assert.equal(modelFacts(e).injury, true);
-    const note = SAMPLE_ATHLETES.e.spec.answers!.injuryNote!;
+    assert.equal(SAMPLE_ATHLETES.e.spec.answers!.mainConstraint, "injury", "fixture: e chose the injury answer");
     const { system, user } = buildAiTextInput(e);
-    for (const word of ["knee", "stairs", "walks", note]) assert.ok(!`${system}\n${user}`.includes(word), word);
+    assert.doesNotMatch(user, /injur|limitation|constraint|pain/i);
     assert.doesNotMatch(system, /injuryNote|holdingBack/);
 
     // The real path: a stored snapshot with both free-text answers, through prepareBlueprint and the request.
     const answers = { ...validAnswers(), mainConstraint: "injury", ...FREE_TEXT } as Partial<AssessmentAnswers>;
-    const snapshot = frozenSnapshot(rawBenchmark(), answers);
-    assert.ok(snapshot.answers.injuryNote && snapshot.answers.holdingBack, "fixture: the snapshot holds both");
+    const sold = { ...frozenSnapshot(rawBenchmark()), answers };
+    const snapshot = readStoredSnapshot(1, JSON.parse(JSON.stringify(sold)))!;
+    assert.ok(snapshot, "an order sold with both notes is still readable");
     const client = createClient("https://stub-project.supabase.co", "stub-service-role", { auth: { persistSession: false, autoRefreshToken: false } });
-    const b = fakeBackend({ modelText: MODEL_TEXT_INJURY });
+    const b = fakeBackend({ modelText: MODEL_TEXT });
     try {
       const prepared = await prepareBlueprint(snapshot, createSupabaseScoreRepository(client));
       assert.ok(prepared.ok);
-      assert.equal(prepared.prepared.facts.athlete.injury, true);
+      assert.doesNotMatch(JSON.stringify(prepared.prepared.facts), /injur/i);
       const written = await writeAiText(prepared.prepared, { apiKey: "stub-openai", settings: aiTextModelSettings(undefined) });
       assert.ok(written.ok, JSON.stringify(written));
       const sent = JSON.stringify(b.state.openaiBody);
+      // The same request, word for word, as for someone who chose another limiter.
+      const other = await prepareBlueprint({ ...snapshot, answers: { ...snapshot.answers, mainConstraint: "unsure" } }, createSupabaseScoreRepository(client));
+      assert.ok(other.ok);
+      assert.deepEqual(Object.keys(modelFacts(prepared.prepared.facts)), Object.keys(modelFacts(other.prepared.facts)));
       const kept = JSON.stringify(prepared.prepared);
       for (const word of FREE_WORDS) {
         assert.ok(!sent.includes(word), `request: ${word}`);
@@ -307,8 +311,8 @@ describe("what the model is sent", () => {
 // ---- The prompt -------------------------------------------------------------------
 
 describe("the prompt", () => {
-  it("is version bp-v2.4 and asks for the summary and why only", () => {
-    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v2.4");
+  it("is version bp-v2.5 and asks for the summary and why only", () => {
+    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v2.5");
     assert.deepEqual(AI_TEXT_JSON_SCHEMA.required, ["summary", "why"]);
     assert.equal(AI_TEXT_JSON_SCHEMA.additionalProperties, false);
     assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`Never use these words or phrases: ${BANNED_PHRASES.join(", ")}.`));
@@ -316,7 +320,7 @@ describe("the prompt", () => {
     assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(`two or three sentences, ${AI_TEXT_WORDS.why.min} to ${AI_TEXT_WORDS.why.max} words`));
     assert.match(AI_TEXT_SYSTEM_PROMPT, /One sentence for each storyline insight/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /No sentence may restate the summary/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /do not name a body part or guess/);
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /Do not mention injury, pain or any limitation\. Strendex shows its own note about that\./);
     assert.doesNotMatch(AI_TEXT_SYSTEM_PROMPT, /summaryLead/);
   });
 
@@ -354,7 +358,7 @@ describe("the validator", () => {
   it("accepts a good text and every sample's template text", () => {
     assert.deepEqual(validateAiText(GOOD, b), { ok: true, text: GOOD });
     assert.ok(validateAiText(MODEL_TEXT, b).ok);
-    assert.ok(validateAiText(MODEL_TEXT_INJURY, e).ok);
+    assert.ok(validateAiText(MODEL_TEXT, e).ok);
     for (const id of SAMPLE_IDS) assert.deepEqual(validateAiText(textOf(sampleResult(id).aiText), factsFor(id)).ok, true, id);
   });
 
@@ -436,9 +440,9 @@ describe("the validator", () => {
     ["injury prevention", { ...GOOD, why: why("It prevents injury.") }, "medical_claim"],
     ["injury-proofing", { ...GOOD, why: why("It is injury-proof.") }, "medical_claim"],
     ["risk reduction", { ...GOOD, why: why("It will reduce the risk of injury.") }, "medical_claim"],
-    ["an injury nobody reported", { ...GOOD, why: why("It respects your injury.") }, "invented_injury"],
-    ["an injury without a referral", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. Go gently and keep every session easy enough that you finish it feeling fresh." }, "missing_referral", e],
-    ["an injury referral without when", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. A doctor or physiotherapist can tell you more about it before you start the plan." }, "missing_referral", e],
+    ["an injury", { ...GOOD, why: why("It respects your injury.") }, "mentions_injury"],
+    ["a false claim to work around an injury, even for someone who has one", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. Go gently and keep every session easy enough that you finish it feeling fresh." }, "mentions_injury", e],
+    ["the same with a referral", { ...MODEL_TEXT, why: "The week follows your goal and the time you have, and it works around your injury or limitation. A doctor or physiotherapist can tell you more about it before you start the plan." }, "mentions_injury", e],
     ["a distance", { ...GOOD, why: why("Run 24 km.") }, "units_or_paces"],
     ["a citable number as a distance", { ...GOOD, why: why("Run 4 km.") }, "units_or_paces"],
     ["a weight", { ...GOOD, summary: "Your squat comes first twice a week, aimed at 140 kg, with running steady." }, "units_or_paces"],
@@ -496,7 +500,7 @@ describe("the template text", () => {
     assert.deepEqual(sampleResult("e").aiText, {
       summaryLead: "A lifter who is newer to running.",
       summary: "This plan builds your running with run/walk sessions first and keeps your lifting steady alongside it.",
-      why: "Your running trails your lifting, so the plan gives it the most work. Runs start as run/walk. You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist.",
+      why: "Your running trails your lifting, so the plan gives it the most work. Runs start as run/walk, so your running builds gently; pace can come later. Running grows from 0 times a week to 2, added gently.",
     });
   });
 
@@ -514,7 +518,7 @@ describe("the template text", () => {
         for (const chosenBecause of ["goal", "lower_side", "close_profile", "only_option", "no_scenario"] as const) {
           for (const builds of ["lifting", "running", "both"] as const) {
             for (const runningAtStart of ["less_than_now", "about_the_same", "more_than_now", "new_to_running", "no_running", "set_by_time"] as const) {
-              for (const injury of [false, true]) {
+              for (const scoreLever of ["running", "both"] as const) {
                 for (const limitedBy of [[], ["recovery"], ["time"]] as AiTextFacts["plan"]["limitedBy"][]) {
                   for (const priorityLift of [null, "deadlift"]) {
                     for (const [runWalk, extra] of [[false, 0], [true, 1], [false, 2]] as const) {
@@ -524,7 +528,7 @@ describe("the template text", () => {
                         ...base.insights,
                         gap,
                         structure: extra === 1 ? "no_consistent_plan" : "has_a_plan",
-                        goalVsScore: extra === 2 ? { planFollows: chosenBecause, biggestScoreLever: (["running", "lifting", "both"] as const)[injury ? 0 : 2] } : null,
+                        goalVsScore: extra === 2 ? { planFollows: chosenBecause, biggestScoreLever: scoreLever } : null,
                         sessionChange: {
                           lifting: extra === 1 ? { now: 6, plan: 3, change: "fewer" } : { now: 3, plan: 3, change: "same" },
                           running: extra === 0 ? { now: 1, plan: 4, change: "more" } : extra === 2 ? { now: 5, plan: 2, change: "fewer" } : { now: 2, plan: 2, change: "same" },
@@ -533,7 +537,7 @@ describe("the template text", () => {
                       const f = variant(
                         base,
                         { chosenBecause, builds, holdsSteady, runningAtStart, limitedBy, priorityLift, runWalk },
-                        { scores: { ...base.scores, leadingSide, trailingSide }, athlete: { ...base.athlete, injury }, insights },
+                        { scores: { ...base.scores, leadingSide, trailingSide }, insights },
                       );
                       const text = writeTemplateText(f);
                       const r = validateAiText(textOf(text), f);
@@ -580,7 +584,7 @@ describe("a v2 report is built and stored for every sample athlete", () => {
     const order = reports.add({ browserTokenHash: owner.browserTokenHash, snapshot });
     const claim = await reports.claim(owner, order.id, 360);
     assert.ok(claim.outcome === "claimed");
-    const b = fakeBackend({ openai, modelText: id === "e" ? MODEL_TEXT_INJURY : MODEL_TEXT });
+    const b = fakeBackend({ openai, modelText: MODEL_TEXT });
     try {
       await runGeneration(claim, {
         reports, datasets: createSupabaseScoreRepository(client), reserveAttempt: () => reserveReviewAttempt(client, 100),
@@ -603,11 +607,11 @@ describe("a v2 report is built and stored for every sample athlete", () => {
       assert.deepEqual([report.computed, report.diagnosis, report.scenarios], [sample.computed, sample.diagnosis, sample.scenarios]);
       assert.deepEqual(report.recoveryAnswers, sample.recoveryAnswers);
       assert.equal(report.aiText.summaryLead, sample.aiText.summaryLead);
-      assert.deepEqual(textOf(report.aiText), id === "e" ? MODEL_TEXT_INJURY : MODEL_TEXT);
+      assert.deepEqual(textOf(report.aiText), MODEL_TEXT);
       assert.deepEqual([report.meta.aiTextSource, report.meta.promptVersion, order.report?.attempts], ["model", AI_TEXT_PROMPT_VERSION, 1]);
       const json = JSON.stringify(report);
       assert.ok(!json.includes("injuryNote") && !json.includes("holdingBack"));
-      if (id === "e") assert.ok(!json.includes(SAMPLE_ATHLETES.e.spec.answers!.injuryNote!));
+      assert.equal(report.plan.flags.injury, id === "e", "only e chose the injury answer");
       assert.ok(Buffer.byteLength(json) < MAX_REPORT_BYTES, `${Buffer.byteLength(json)} bytes`);
       const html = renderToStaticMarkup(createElement(BlueprintReport, { result: report }));
       assert.ok(html.includes(report.aiText.summaryLead!) && html.includes(report.aiText.summary!));

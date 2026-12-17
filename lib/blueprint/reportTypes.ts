@@ -30,8 +30,8 @@ export type BlueprintAiText = {
 };
 
 /**
- * Only the answers the report reads. The full questionnaire holds free text
- * (injury note, "what's holding you back") that the page never needs.
+ * Only the answers the report reads. Older orders also hold notes the athlete
+ * typed, which are never copied here.
  */
 export type RecoveryAnswers = Pick<AssessmentAnswers, "sleepHours" | "sleepQuality" | "stress" | "recovery">;
 

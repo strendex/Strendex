@@ -78,8 +78,6 @@ export function answersFor(overrides: Partial<AssessmentAnswers> = {}): Assessme
   } else if (!a.targetEvent) {
     a.targetEvent = "general";
   }
-  if (a.primaryGoal !== "raise_score") delete a.targetHybridScore;
-  if (a.mainConstraint !== "injury") delete a.injuryNote;
   for (const k of Object.keys(a)) if (a[k] === undefined) delete a[k];
   return a as AssessmentAnswers;
 }
@@ -210,7 +208,7 @@ export const SAMPLE_ATHLETES: Record<SampleId, { title: string; spec: AthleteSpe
     },
   },
   e: {
-    title: "Beginner with an injury note, no running background, 3 days",
+    title: "Beginner with an injury, no running background, 3 days",
     spec: {
       unit: "kg",
       bodyweight: 75,
@@ -222,7 +220,7 @@ export const SAMPLE_ATHLETES: Record<SampleId, { title: string; spec: AthleteSpe
         primaryGoal: "athleticism", trainingYears: "u1", background: "general", consistency: "inconsistent",
         programming: "no_plan", strengthSessions: 1, enduranceSessions: 0, weeklyRunVolume: "none",
         sessionDuration: "30_45", daysAvailable: 3, mainConstraint: "injury",
-        injuryNote: "Left knee aches on stairs after long walks.", sleepHours: "6_7", sleepQuality: "inconsistent",
+        sleepHours: "6_7", sleepQuality: "inconsistent",
       },
     },
   },

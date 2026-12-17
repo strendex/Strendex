@@ -47,7 +47,9 @@ export function validAnswers(): Partial<AssessmentAnswers> {
   for (const q of QUESTIONS) {
     if (q.showIf && !q.showIf(out as Partial<AssessmentAnswers>)) continue;
     if (!q.required) continue;
-    if (q.kind === "options") {
+    // An ordinary adult: the first option would be someone under 16, who cannot buy.
+    if (q.id === "ageRange") out[q.id] = "25_34";
+    else if (q.kind === "options") {
       const excluded = q.excludeValue?.(out as Partial<AssessmentAnswers>);
       out[q.id] = q.options!.find((o) => o.value !== excluded)!.value;
     } else if (q.kind === "count" || q.kind === "number") out[q.id] = q.min ?? 1;
@@ -66,18 +68,12 @@ export function frozenSnapshot(
 }
 
 /**
- * A valid model reply for the harness athlete (validAnswers: no injury). It
- * names no number and no side, so it suits any athlete without an injury.
+ * A valid model reply for the harness athlete (validAnswers). It names
+ * no number and no side, so it suits any athlete, an injured one included.
  */
 export const MODEL_TEXT = {
   summary: "This plan gives you a clear week to follow and builds steadily toward a test at the end.",
   why: "The week follows your goal and the time you have. Each session has a clear job, and the plan keeps the rest of your training steady so you can recover between hard days and finish the block ready to test.",
-};
-
-/** The same, for an athlete who reported an injury: it must point them to a professional. */
-export const MODEL_TEXT_INJURY = {
-  ...MODEL_TEXT,
-  why: "The week follows your goal and the time you have, and it works around your injury or limitation. If anything hurts, stop and see a doctor or physiotherapist before you carry on with the plan.",
 };
 
 export type OpenAIMode =

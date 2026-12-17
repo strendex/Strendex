@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { RECALCULATE_MESSAGE } from "@/lib/athleteReview/benchmarkValidation";
+import { saleProblem } from "@/lib/athleteReview/saleCheck";
 import { getClientIp } from "@/lib/clientIp";
 import { logError, logWarn } from "@/lib/server/logging";
 import type { RateLimitDecision } from "@/lib/server/rateLimit";
@@ -159,6 +160,10 @@ export async function handleCheckout(req: Request, deps: CheckoutDeps) {
   if (!built.ok) {
     return errorResponse(built.code, built.message, built.code === "RECALCULATE" ? 409 : 400);
   }
+  // Who may buy, and targets that make sense. Not part of buildSnapshot, which
+  // also reads back orders sold before these rules.
+  const notForSale = saleProblem(built.snapshot.answers, built.snapshot.benchmark);
+  if (notForSale) return errorResponse("INVALID_ANSWERS", notForSale, 400);
 
   // From here on every response carries the cookie, so a retry after any
   // failure comes from the same browser identity.

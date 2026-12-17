@@ -20,13 +20,16 @@ import {
   startCheckout,
   type CheckoutProblem,
 } from "@/lib/athleteReview/checkoutClient";
+import { confirmationsFor, type ConfirmationId } from "@/lib/athleteReview/confirmations";
 import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/contents";
 import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import { BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
 import { fetchLookInside, type LookInside } from "@/lib/athleteReview/previewClient";
+import { PAYWALL_ASSUMPTIONS } from "@/lib/athleteReview/safetyCopy";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
 import Spinner from "@/components/Spinner";
 import LookInsideCard from "./LookInsideCard";
+import { ConfirmationBox, confirmationDomId } from "./notices";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
 export type PaymentState =
@@ -193,6 +196,10 @@ export default function PaywallScreen({
 }) {
   const [payment, setPayment] = useState<PaymentState>({ status: "checking" });
   const [checks, setChecks] = useState(0);
+  // The boxes this athlete must tick. Asked again each time the paywall opens.
+  const confirmations = confirmationsFor(answers);
+  const [ticked, setTicked] = useState<Partial<Record<ConfirmationId, true>>>({});
+  const [showUnticked, setShowUnticked] = useState(false);
   // The request in flight. Set until it fails or this page is shown again, so
   // repeated clicks cannot send a second one.
   const inFlight = useRef<AbortController | null>(null);
@@ -239,11 +246,17 @@ export default function PaywallScreen({
 
   async function pay(newAttempt = false) {
     if (inFlight.current) return;
+    const unticked = confirmations.find((c) => !ticked[c.id]);
+    if (unticked) {
+      setShowUnticked(true);
+      document.getElementById(confirmationDomId(unticked.id))?.focus();
+      return;
+    }
     const controller = new AbortController();
     inFlight.current = controller;
     setPayment({ status: "starting" });
 
-    const outcome = await startCheckout(snapshot, answers, { newAttempt, signal: controller.signal });
+    const outcome = await startCheckout(snapshot, { ...answers, ...ticked }, { newAttempt, signal: controller.signal });
     if (controller.signal.aborted) return;
     if (outcome.kind === "redirect") {
       window.location.assign(outcome.url);
@@ -303,6 +316,29 @@ export default function PaywallScreen({
           </p>
           <p className="text-sm text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
         </div>
+
+        <p className="mt-3 text-sm leading-relaxed text-white/85">{PAYWALL_ASSUMPTIONS}</p>
+        {confirmations.length > 0 ? (
+          <div className="mt-3 space-y-2">
+            {confirmations.map((c) => (
+              <ConfirmationBox
+                key={c.id}
+                confirmation={c}
+                checked={ticked[c.id] === true}
+                error={showUnticked && !ticked[c.id]}
+                disabled={payment.status === "starting"}
+                onChange={(on) =>
+                  setTicked((prev) => {
+                    const next = { ...prev };
+                    if (on) next[c.id] = true;
+                    else delete next[c.id];
+                    return next;
+                  })
+                }
+              />
+            ))}
+          </div>
+        ) : null}
 
         <PaymentAction
           state={payment}

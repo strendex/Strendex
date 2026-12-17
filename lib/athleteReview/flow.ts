@@ -27,7 +27,11 @@
 // The record lives in history.state, which browsers keep across a refresh, so
 // nothing is lost when the page reloads.
 
-export type StepN = 1 | 2 | 3 | 4 | 5;
+import type { StepNumber } from "./questions";
+
+export type StepN = StepNumber;
+
+const LAST_STEP: StepN = 4;
 
 export type FlowView =
   | { phase: "intro" }
@@ -43,7 +47,7 @@ const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 
 /** Where Continue goes from a step. Editing from the check screen returns to it. */
 export function continueTarget(step: StepN, editing: boolean): FlowView {
-  if (editing || step === 5) return { phase: "review" };
+  if (editing || step === LAST_STEP) return { phase: "review" };
   return { phase: "assessment", step: (step + 1) as StepN, editing: false };
 }
 
@@ -56,10 +60,18 @@ export function backTarget(step: StepN, editing: boolean): FlowView {
 
 /**
  * The view that may actually show. The check screen and the paywall need a
- * complete questionnaire, however the athlete reached their URL.
+ * complete questionnaire, however the athlete reached their URL. `blockedStep`
+ * is the step holding an answer that cannot go further: 1 for someone under 16,
+ * who sees nothing past it, or 3 for a target that does not make sense.
  */
-export function allowedView(view: FlowView, questionnaireComplete: boolean): FlowView {
+export function allowedView(
+  view: FlowView,
+  questionnaireComplete: boolean,
+  blockedStep: StepN | null = null,
+): FlowView {
   const needsComplete = view.phase === "review" || view.phase === "paywall";
+  const pastBlock = needsComplete || (view.phase === "assessment" && blockedStep === 1 && view.step > 1);
+  if (blockedStep !== null && pastBlock) return { phase: "assessment", step: blockedStep, editing: false };
   return needsComplete && !questionnaireComplete ? { phase: "intro" } : view;
 }
 
@@ -78,7 +90,9 @@ export function viewFromSearch(search: string | URLSearchParams): FlowView {
   const step = params.get("step");
   if (step === "check") return { phase: "review" };
   if (step === "get") return { phase: "paywall" };
-  if (step !== null && /^[1-5]$/.test(step)) {
+  // The questionnaire once had a fifth step: its links open the check screen.
+  if (step === "5") return { phase: "review" };
+  if (step !== null && /^[1-4]$/.test(step)) {
     return { phase: "assessment", step: Number(step) as StepN, editing: params.get("edit") === "1" };
   }
   // Stripe's return URLs (lib/server/payments/checkout.ts), which carry no step.

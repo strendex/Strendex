@@ -39,8 +39,8 @@ export default function PrivacyPage() {
         <LegalSubhead>When you buy a Performance Blueprint</LegalSubhead>
         <ul className={LEGAL_LIST}>
           <li>
-            Your questionnaire answers: age range, training history, goals, schedule, sleep, stress, recovery, and any
-            notes you type (for example, an injury or limitation).
+            Your questionnaire answers: age range, training history, goals, schedule, sleep, stress, recovery, and what
+            limits your training (for example, an injury). Older Blueprints may also include notes you typed.
           </li>
           <li>
             A frozen copy of your results and answers at the moment you paid, so your Blueprint is built from exactly
@@ -102,12 +102,14 @@ export default function PrivacyPage() {
           can’t produce suitable text, Strendex writes those passages itself.
         </p>
         <p>
-          To write that text, we send OpenAI a summary of your plan in general terms: your goal, the plan’s focus, which
-          side of your training is ahead, how many lifting and running sessions the plan has and how that compares with
-          now, which side would raise your Hybrid Score most, and whether the plan starts carefully.{" "}
+          To write that text, we send OpenAI a summary of your plan in general terms: your goal, the plan’s focus and
+          the lift it puts first, how many days you can train, which side of your training is ahead and roughly by how
+          much, how many lifting and running sessions the plan has, how those and your weekly running compare with now,
+          and which side would raise your Hybrid Score most. When it applies, we also say that your time or recovery is
+          limited, that your runs start as run/walk, or that you’ve been training without a consistent plan.{" "}
           <strong className="text-white">
-            We never send your name, email, payment details, your scores or percentiles, or anything you typed in
-            free-text answers. If you reported an injury, we send only “yes”.
+            We never send your name, email, payment details, your scores or percentiles, or whether you
+            reported an injury.
           </strong>
         </p>
         <p>OpenAI does not use data sent through its API to train its models by default.</p>

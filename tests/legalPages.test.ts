@@ -41,8 +41,9 @@ describe("the legal pages", () => {
       "An optional display name, saved with your result. It appears on the leaderboard only if you choose to publish your result.",
       "We store only a scrambled (hashed) version of that code, never the code itself.",
       "Your order records don’t include your name, email address or card details.",
-      "If you reported an injury, we send only “yes”.",
-      "We never send your name, email, payment details, your scores or percentiles, or anything you typed in free-text answers.",
+      "We never send your name, email, payment details, your scores or percentiles, or whether you reported an injury.",
+      "how many days you can train",
+      "When it applies, we also say that your time or recovery is limited, that your runs start as run/walk, or that you’ve been training without a consistent plan.",
       "Supabase: database (servers in Canada)",
       "PostHog: analytics (USA)",
       "Your sex (male or female), bodyweight, lifts (bench, squat, deadlift)",
@@ -55,7 +56,7 @@ describe("the legal pages", () => {
     ]) {
       assert.ok(page.includes(claim), claim);
     }
-    assert.doesNotMatch(page, /age range and sex|Three short paragraphs|Leaderboard data currently includes simulated|keeps it with the events|until we clear them/i);
+    assert.doesNotMatch(page, /age range and sex|Three short paragraphs|Leaderboard data currently includes simulated|keeps it with the events|we send only “yes”|any notes you type|until we clear them/i);
   });
 
   it("the terms describe the reference dataset, not the leaderboard, as a model built from public data", () => {

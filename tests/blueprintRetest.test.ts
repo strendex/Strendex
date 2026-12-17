@@ -41,7 +41,6 @@ const P1: AssessmentAnswers = {
   stress: "moderate",
   recovery: "good",
   mainConstraint: "time",
-  holdingBack: "Work and two kids leave me about four hours a week. My running has always been an afterthought.",
 };
 const P1_LIMITS = planLimits(P1);
 const LIFTS = ["Bench", "Squat", "Deadlift"];
@@ -303,7 +302,7 @@ describe("lift retests never assume a one-rep max", () => {
 });
 
 describe("beginner, injury and recovery limits", () => {
-  const P3: AssessmentAnswers = { ...P1, trainingYears: "u1", consistency: "inconsistent", sleepHours: "5_6", stress: "high", mainConstraint: "recovery", holdingBack: undefined };
+  const P3: AssessmentAnswers = { ...P1, trainingYears: "u1", consistency: "inconsistent", sleepHours: "5_6", stress: "high", mainConstraint: "recovery" };
 
   it("new, injured or recovery-limited athletes get the lighter rep check", () => {
     for (const a of [P3, { ...P1, mainConstraint: "injury" as const }, { ...P1, sleepQuality: "poor" as const }, { ...P1, trainingYears: "1_2" as const }]) {

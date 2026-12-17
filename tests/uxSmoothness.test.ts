@@ -123,10 +123,10 @@ describe("next unanswered question", () => {
   });
 
   it("includes a question the answer has just revealed", () => {
-    const shown = visibleQuestions(3, { primaryGoal: "raise_score" }).map((q) => q.id);
-    assert.ok(shown.includes("targetHybridScore"));
-    const before = shown[shown.indexOf("targetHybridScore") - 1];
-    assert.equal(nextUnanswered(3, { primaryGoal: "raise_score" }, before)?.id, "targetHybridScore");
+    const shown = visibleQuestions(3, { primaryGoal: "strength" }).map((q) => q.id);
+    assert.ok(shown.includes("priorityLift"));
+    const before = shown[shown.indexOf("priorityLift") - 1];
+    assert.equal(nextUnanswered(3, { primaryGoal: "strength" }, before)?.id, "priorityLift");
   });
 });
 

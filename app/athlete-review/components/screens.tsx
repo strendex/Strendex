@@ -16,6 +16,7 @@ import {
   type Tension,
 } from "@/lib/athleteReview/entryCopy";
 import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
+import { BARBELL_LINE } from "@/lib/athleteReview/safetyCopy";
 import type { ResultSnapshotV1 } from "@/lib/athleteReview/types";
 import { wholePercent } from "@/lib/tool/resultPresentation";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON } from "./primitives";
@@ -68,7 +69,7 @@ export const EXPIRED_MESSAGE =
 
 const HOW_IT_WORKS = [
   { title: "Get your Hybrid Score", detail: "Bodyweight, three lifts and one run." },
-  { title: "Add your training and goals", detail: "Five quick steps on your training, goals and recovery." },
+  { title: "Add your training and goals", detail: "Four quick steps on your training, goals and recovery." },
   { title: "Get your Blueprint", detail: "A personalized 8-week training plan." },
 ];
 
@@ -90,6 +91,7 @@ export function LandingState({ notice }: { notice?: string } = {}) {
           Your Blueprint is built from your own results. Get your Hybrid Score
           first. Your lifts, run and score carry over.
         </p>
+        <p className="mt-2 text-sm text-white/65">{BARBELL_LINE}</p>
 
         <ol className="mt-8 space-y-4">
           {HOW_IT_WORKS.map((s, i) => (
@@ -324,8 +326,9 @@ export function IntroScreen({
         <Kicker>Performance Blueprint</Kicker>
         <h1 data-screen-heading tabIndex={-1} className={`mt-2 outline-none sm:mt-4 ${DISPLAY_H1}`}>Now let’s build your plan.</h1>
         <p className="mt-3 max-w-[46ch] text-base leading-relaxed text-white/70 sm:mt-5">
-          Five quick steps on your training, goals and recovery.
+          Four quick steps on your training, goals and recovery.
         </p>
+        <p className="mt-2 text-sm text-white/65">{BARBELL_LINE}</p>
       </header>
 
       <CompactSummary snapshot={snapshot} tension={tension} />

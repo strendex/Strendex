@@ -41,7 +41,6 @@ const P2: AssessmentAnswers = {
   stress: "low",
   recovery: "good",
   mainConstraint: "programming",
-  holdingBack: "I have never followed a real strength program and I do not want to lose my running.",
 };
 const P2_LIMITS = planLimits(P2);
 /** p2's benchmark as the server described it in that run. */

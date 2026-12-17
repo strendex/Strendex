@@ -119,13 +119,13 @@ function benchmark() {
   };
 }
 
-/** Every required answer, plus the injury free text, which must stay private. */
+/** Every required answer, from an adult who chose the injury answer and ticked its box. */
 function answers(overrides: Record<string, unknown> = {}): Partial<AssessmentAnswers> {
   const out: Record<string, unknown> = {};
   for (const q of QUESTIONS) {
     if (q.showIf && !q.showIf(out as Partial<AssessmentAnswers>)) continue;
     if (q.id === "mainConstraint") out[q.id] = "injury";
-    else if (q.id === "injuryNote") out[q.id] = INJURY_TEXT;
+    else if (q.id === "ageRange") out[q.id] = "25_34";
     else if (!q.required) continue;
     else if (q.kind === "options") {
       const excluded = q.excludeValue?.(out as Partial<AssessmentAnswers>);
@@ -133,7 +133,7 @@ function answers(overrides: Record<string, unknown> = {}): Partial<AssessmentAns
     } else if (q.kind === "count" || q.kind === "number") out[q.id] = q.min ?? 1;
     else out[q.id] = "Test answer";
   }
-  return { ...out, ...overrides } as Partial<AssessmentAnswers>;
+  return { ...out, injuryAccepted: true, ...overrides } as Partial<AssessmentAnswers>;
 }
 
 function body(overrides: Record<string, unknown> = {}) {
@@ -424,7 +424,7 @@ describe("questionnaire snapshot", () => {
     assert.ok(built.ok);
     assert.deepEqual(Object.keys(built.snapshot).sort(), ["answers", "benchmark"]);
     assert.equal(built.snapshot.benchmark.bodyweightKg, 90);
-    assert.equal(built.snapshot.answers.injuryNote, INJURY_TEXT);
+    assert.equal(built.snapshot.answers.injuryAccepted, true);
   });
 
   it("is the same text whatever order the browser sent the fields in", () => {
@@ -654,7 +654,7 @@ describe("POST /api/blueprint/checkout: one payable checkout per questionnaire",
   it("different answers are a different purchase", async () => {
     const { deps, orders } = checkoutDeps();
     const token = tokenFrom(await handleCheckout(checkoutRequest(body()), deps))!;
-    await handleCheckout(checkoutRequest(body({ idempotency_key: "other-goal-0002", answers: answers({ holdingBack: "Time" }) }), asBrowser(token)), deps);
+    await handleCheckout(checkoutRequest(body({ idempotency_key: "other-goal-0002", answers: answers({ daysAvailable: 4 }) }), asBrowser(token)), deps);
     assert.equal(orders.orders.length, 2);
   });
 
@@ -675,7 +675,7 @@ describe("POST /api/blueprint/checkout: one payable checkout per questionnaire",
   it("refuses an idempotency key reused for different answers", async () => {
     const { deps } = checkoutDeps();
     const token = tokenFrom(await handleCheckout(checkoutRequest(body()), deps))!;
-    const res = await handleCheckout(checkoutRequest(body({ answers: answers({ holdingBack: "Different" }) }), asBrowser(token)), deps);
+    const res = await handleCheckout(checkoutRequest(body({ answers: answers({ daysAvailable: 5 }) }), asBrowser(token)), deps);
     assert.equal(res.status, 409);
     assert.equal((await res.json()).error.code, "IDEMPOTENCY_CONFLICT");
   });
@@ -1118,7 +1118,7 @@ describe("the paywall's checkout client against the real handler", () => {
     const { deps, orders } = checkoutDeps();
     const tab = browserTab(deps);
     await tab.pay();
-    await tab.pay(clientSnapshot(), answers({ holdingBack: "Time" }));
+    await tab.pay(clientSnapshot(), answers({ daysAvailable: 4 }));
     assert.notEqual(tab.keys[0], tab.keys[1]);
     assert.equal(orders.orders.length, 2);
   });
@@ -1819,5 +1819,35 @@ describe("boundaries around the payment code", () => {
     const questionnaire = readFileSync(join(root, "lib/server/payments/questionnaire.ts"), "utf8");
     assert.match(questionnaire, /from "@\/lib\/athleteReview\/benchmarkValidation"/);
     assert.match(questionnaire, /from "@\/lib\/athleteReview\/questions"/);
+  });
+});
+
+describe("what checkout refuses to sell", () => {
+  const refuse = async (overrides: Record<string, unknown>) => {
+    const { deps, orders, calls } = checkoutDeps();
+    const res = await handleCheckout(checkoutRequest(body({ answers: answers(overrides) })), deps);
+    assert.equal(orders.orders.length, 0, "no order");
+    assert.equal(calls.length, 0, "no Stripe session");
+    assert.equal(res.status, 400);
+    const { error } = await res.json();
+    assert.equal(error.code, "INVALID_ANSWERS");
+    return error.message as string;
+  };
+
+  it("an under-16, a missing tick, and a target that makes no sense: before any order or Stripe session exists", async () => {
+    assert.match(await refuse({ ageRange: "u16" }), /aged 16 and over/);
+    assert.equal(await refuse({ ageRange: "u18" }), "A parent or guardian needs to agree first.");
+    assert.equal(await refuse({ injuryAccepted: undefined }), "Tick this box to continue.");
+    assert.match(await refuse({ primaryGoal: "strength", priorityLift: "bench", targetLiftValue: 900 }), /outside the range we accept/);
+    assert.match(await refuse({ primaryGoal: "endurance", targetEvent: "half", targetTime: "banana" }), /Enter a time like 22:30/);
+  });
+
+  it("sells to a 16-year-old whose guardian agreed, and freezes the ticks with the order", async () => {
+    const { deps, orders } = checkoutDeps();
+    const res = await handleCheckout(checkoutRequest(body({ answers: answers({ ageRange: "u18", guardianAgrees: true }) })), deps);
+    assert.equal(res.status, 200);
+    const frozen = JSON.stringify(orders.orders[0].snapshot);
+    assert.match(frozen, /"guardianAgrees":true/);
+    assert.match(frozen, /"injuryAccepted":true/);
   });
 });

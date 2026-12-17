@@ -174,12 +174,20 @@ export type GoalLift = {
   targetRaw: Weights | null;
   /** "athlete": their own targetLiftValue. "scenario": the diagnosis' best-fit target. */
   source: "athlete" | "scenario" | null;
+  /** The athlete's own target when it is further than the plan projects for eight weeks. Absent on older reports. */
+  ownTarget?: Weights | null;
 };
 
 export type GoalRun = {
   benchmark: { label: string; time: string };
   /** "athlete": their own targetTime, as typed. "scenario": the diagnosis' best-fit target. */
   target: { label: string; time: string; source: "athlete" | "scenario" } | null;
+  /**
+   * The athlete's own target when it is not the week-8 goal: further than the
+   * plan projects for eight weeks, or a race of another distance. Absent on
+   * older reports.
+   */
+  ownTarget?: { label: string; time: string } | null;
 };
 
 /**
@@ -264,5 +272,7 @@ export type TrainingPlan = {
     hardRunsAllowed: boolean;
     runTest: { kind: "time_trial"; distanceLabel: string } | { kind: "effort_check" };
     liftTest: "working_set" | "rep_check";
+    /** They chose "Injury or movement limitation": the report says the lifting is not adapted. Absent on older reports. */
+    injury?: boolean;
   };
 };

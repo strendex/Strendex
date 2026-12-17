@@ -9,6 +9,7 @@
 
 import { useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { DOCKED_BAR, dockedStyle, useKeyboardInset } from "@/components/KeyboardDock";
+import { STEPS } from "@/lib/athleteReview/questions";
 import { keepFieldVisible } from "@/lib/ui/screen";
 
 export const FOCUS_RING =
@@ -42,18 +43,18 @@ export function StepperHeader({
     <div>
       <div className="flex items-center justify-between text-xs font-medium text-white/50">
         <span className="type-label">{kicker}</span>
-        <span className="tabular-nums">Step {step} of 5</span>
+        <span className="tabular-nums">Step {step} of {STEPS.length}</span>
       </div>
       <div
         role="progressbar"
         aria-label="Blueprint questionnaire progress"
         aria-valuemin={1}
-        aria-valuemax={5}
+        aria-valuemax={STEPS.length}
         aria-valuenow={step}
-        aria-valuetext={`Step ${step} of 5: ${kicker}`}
+        aria-valuetext={`Step ${step} of ${STEPS.length}: ${kicker}`}
         className="mt-2.5 flex gap-1.5"
       >
-        {[1, 2, 3, 4, 5].map((s) => (
+        {STEPS.map((s) => (
           <div
             key={s}
             className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
@@ -442,39 +443,6 @@ export function ShortTextField({
       onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
       className={`${FIELD} ${fieldBorder(a11y.invalid)} sm:max-w-[240px]`}
     />
-  );
-}
-
-export function LimitedTextArea({
-  a11y,
-  value,
-  maxLength,
-  placeholder,
-  onChange,
-}: {
-  a11y: FieldA11y;
-  value: string | undefined;
-  maxLength: number;
-  placeholder?: string;
-  onChange: (value: string | undefined) => void;
-}) {
-  const used = value?.length ?? 0;
-  return (
-    <div>
-      <textarea
-        aria-labelledby={a11y.labelledBy}
-        aria-describedby={describedBy(a11y)}
-        value={value ?? ""}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        rows={4}
-        onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
-        className={`${FIELD} ${fieldBorder(false)} resize-none leading-relaxed`}
-      />
-      <div className="mt-1 text-right text-xs tabular-nums text-white/65" aria-hidden="true">
-        {used}/{maxLength}
-      </div>
-    </div>
   );
 }
 

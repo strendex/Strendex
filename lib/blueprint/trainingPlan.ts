@@ -8,6 +8,7 @@
 // planLimits / runningContext / retestPlanFor, applied as they are.
 
 import { retestPlanFor, runningContext } from "@/lib/athleteReview/coachingContext";
+import { goalProblem, typedLiftTarget, typedRunTarget } from "@/lib/athleteReview/goalCheck";
 import { planLimits, type PlanLimits } from "@/lib/athleteReview/planLimits";
 import { defaultDistanceUnit } from "@/lib/athleteReview/runVolume";
 import { RUN_DISTANCE_LABEL } from "@/lib/athleteReview/targets";
@@ -158,15 +159,6 @@ const TEMPLATE_BY_SCENARIO: Record<ScenarioId, TemplateId> = {
 };
 
 const SHORT_TT_DISTANCES: readonly RunDistance[] = ["3mi", "5k", "10k"];
-
-const TARGET_EVENT_LABEL: Record<NonNullable<AssessmentAnswers["targetEvent"]>, string> = {
-  "5k": "5K",
-  "10k": "10K",
-  half: "Half marathon",
-  marathon: "Marathon",
-  hyrox: "Hyrox or similar",
-  general: "General endurance",
-};
 
 const round5 = (n: number) => roundTo(n, 5);
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -512,65 +504,94 @@ function enteredKg(input: PlanInput): Record<LiftId, number | null> {
 
 const twoDp = (n: number) => Number(n.toFixed(2));
 
+/** A target to the nearest plate step; to the half unit when the step would hide the gain. */
+function showTarget(raw: number, current: number, unit: WeightUnit): number {
+  const stepped = roundToStep(raw, WEIGHT_UNITS[unit].step);
+  return stepped > current ? stepped : Math.max(current, toHalf(raw));
+}
+
+/**
+ * The week-8 goals. The cap: a goal never beats the plan's own eight-week
+ * projection (the diagnosis' best fit, +7.5% on a priority lift and about 4%
+ * off a run), because that is the progress the sessions are built for. A typed
+ * target within it is used as typed; one beyond it is kept as `ownTarget` and
+ * shown beside the goal, never as the goal. A typed target that makes no sense
+ * (goalCheck.ts) is ignored: checkout refuses those, but older orders hold some.
+ */
 function goalBlock(input: PlanInput): TrainingPlan["goal"] {
   const { diagnosis } = input;
-  const answers = input.snapshot.answers;
-  const unit = input.snapshot.benchmark.unitSystem;
+  const { answers, benchmark } = input.snapshot;
+  const unit = benchmark.unitSystem;
   const scenario = diagnosis.bestFit?.targets ?? null;
   const projected = input.scenarios.find((s) => s.id === diagnosis.bestFit?.id)?.projected ?? null;
+  const sensible = goalProblem(answers, benchmark) === null;
+  const typedLift = sensible ? typedLiftTarget(answers) : null;
+  const typedRun = sensible ? typedRunTarget(answers) : null;
+
   const lifts: GoalLift[] = diagnosis.benchmark.lifts.map((l) => {
-    const athlete =
-      answers.targetLiftValue !== undefined && answers.priorityLift === l.lift ? answers.targetLiftValue : null;
+    const typed = typedLift?.lift === l.lift ? typedLift.value : null;
     const fromScenario = scenario?.lifts.find((t) => t.lift === l.lift)?.target ?? null;
-    const raw = athlete ?? fromScenario;
+    const within = typed !== null && fromScenario !== null && typed <= fromScenario;
+    const raw = within ? typed : fromScenario;
     // In the other unit: the athlete's own target converted exactly, or the
     // scenario's projected kilograms — never the rounded target converted.
     const projectedKg = projected?.inputs[`${l.lift}Kg`] ?? null;
     const rawIn = (u: WeightUnit): number => {
       if (u === unit || raw === null) return raw!;
-      if (athlete === null && projectedKg !== null) return twoDp(convertWeight(projectedKg, "kg", u));
+      if (!within && projectedKg !== null) return twoDp(convertWeight(projectedKg, "kg", u));
       return twoDp(convertWeight(raw, unit, u));
     };
+    const current = inBothUnits((u) => (u === unit ? l.value : toHalf(enteredIn(l, input, u))));
     return {
       lift: l.lift,
       label: l.label,
-      current: inBothUnits((u) => (u === unit ? l.value : toHalf(enteredIn(l, input, u)))),
-      target: raw === null ? null : inBothUnits((u) => roundToStep(rawIn(u), WEIGHT_UNITS[u].step)),
+      current,
+      target: raw === null ? null : inBothUnits((u) => showTarget(rawIn(u), current[u], u)),
       targetRaw: raw === null ? null : inBothUnits(rawIn),
-      source: athlete !== null ? "athlete" : fromScenario !== null ? "scenario" : null,
+      source: within ? "athlete" : fromScenario !== null ? "scenario" : null,
+      ownTarget:
+        typed === null || within
+          ? null
+          : inBothUnits((u) => (u === unit ? typed : roundToStep(convertWeight(typed, unit, u), WEIGHT_UNITS[u].step))),
     };
   });
+
   const benchRun = diagnosis.benchmark.run;
   let run: GoalRun | null = null;
   if (benchRun) {
-    let target: GoalRun["target"] = null;
-    if (answers.targetTime) {
-      target = {
-        label: answers.targetEvent ? TARGET_EVENT_LABEL[answers.targetEvent] : benchRun.label,
-        time: answers.targetTime,
-        source: "athlete",
-      };
-    } else if (scenario?.run?.target) {
-      target = { label: scenario.run.label, time: scenario.run.target, source: "scenario" };
-    }
-    run = { benchmark: { label: benchRun.label, time: benchRun.time }, target };
+    const planned = scenario?.run?.target ?? null;
+    const plannedSeconds = planned === null ? null : parseClock(planned);
+    const within =
+      typedRun !== null &&
+      typedRun.distance === benchRun.distance &&
+      plannedSeconds !== null &&
+      typedRun.seconds >= plannedSeconds;
+    run = {
+      benchmark: { label: benchRun.label, time: benchRun.time },
+      target: within
+        ? { label: benchRun.label, time: formatClock(typedRun.seconds), source: "athlete" }
+        : planned !== null
+          ? { label: benchRun.label, time: planned, source: "scenario" }
+          : null,
+      ownTarget:
+        typedRun === null || within
+          ? null
+          : { label: RUN_DISTANCE_LABEL[typedRun.distance], time: formatClock(typedRun.seconds) },
+    };
   }
   return { lifts, run };
 }
 
-/** The pace the time trial starts around, and the target pace when one exists at that distance. */
-function testPace(input: PlanInput, test: RunTest): PaceRange | null {
+/**
+ * The pace the time trial starts around: from the week-8 goal, which is already
+ * capped, to the athlete's pace now. Never from a time they typed.
+ */
+function testPace(goal: GoalRun | null, test: RunTest): PaceRange | null {
   if (test.kind !== "time_trial" || test.standInFor !== null) return null;
   const km = distanceKm(test.distance);
   const current = test.seconds / km;
-  const answers = input.snapshot.answers;
-  let targetSeconds: number | null = null;
-  if (answers.targetTime && answers.targetEvent === test.distance) targetSeconds = parseClock(answers.targetTime);
-  const scenarioRun = input.diagnosis.bestFit?.targets.run;
-  if (targetSeconds === null && scenarioRun?.target && scenarioRun.distance === test.distance) {
-    targetSeconds = parseClock(scenarioRun.target);
-  }
-  const target = targetSeconds !== null && targetSeconds < test.seconds ? targetSeconds / km : current;
+  const goalSeconds = goal?.target ? parseClock(goal.target.time) : null;
+  const target = goalSeconds !== null && goalSeconds < test.seconds ? goalSeconds / km : current;
   return paceRangeFromSecPerKm(target, current);
 }
 
@@ -580,6 +601,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
   const limits = planLimits(answers);
   const running = runningContext(answers, limits, benchmark.run);
   const retest = retestPlanFor(answers, limits, diagnosis.benchmark);
+  const goal = goalBlock(input);
 
   // Template: the diagnosis' own best fit. No best fit: ENDURANCE FOCUS.
   const templateFallback = diagnosis.bestFit === null;
@@ -614,7 +636,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
   if (run) {
     const fiveK = fiveKEquivalentSeconds(run);
     const base = fiveK / FIVE_K_KM;
-    const testRange = testPace(input, test);
+    const testRange = testPace(goal.run, test);
     paces = { easy: zoneRange(base, "easy"), tempo: zoneRange(base, "tempo"), interval: zoneRange(base, "interval"), test: testRange };
     pacesOut = {
       basis: {
@@ -797,7 +819,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
       restDays: 7 - sessions,
       order,
     },
-    goal: goalBlock(input),
+    goal,
     paces: pacesOut ? { ...pacesOut, used: pacesUsed(weeks) } : null,
     guidance: guidanceText(paces !== null, repRanges, missingLifts),
     weeks,
@@ -814,6 +836,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
       hardRunsAllowed: hardRuns,
       runTest: test.kind === "time_trial" ? { kind: "time_trial", distanceLabel: test.distanceLabel } : { kind: "effort_check" },
       liftTest: retest.lifts,
+      injury: limits.injury,
     },
   };
 }

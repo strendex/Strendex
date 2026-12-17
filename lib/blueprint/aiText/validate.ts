@@ -20,8 +20,7 @@ export const AI_TEXT_ERROR_CODES = [
   "banned_phrase",
   "internal_terms",
   "medical_claim",
-  "missing_referral",
-  "invented_injury",
+  "mentions_injury",
   "units_or_paces",
   "invented_number",
   "score_mismatch",
@@ -142,9 +141,13 @@ const MEDICAL: readonly RegExp[] = [
   /\bprevent\w*\s+(?:an?\s+|any\s+|future\s+|further\s+)?injur\w*/i,
   /\breduc\w*\s+(?:the\s+|your\s+)?risk\s+of\s+(?:an?\s+)?injur\w*/i,
 ];
-const REFERRAL = /\b(?:doctor|GP|physio\w*|physical\s+therapist|medical\s+professional|health(?:care)?\s+professional|clinician)\b/i;
-const IF_IT_HURTS = /\b(?:hurts?|hurting|pain\w*)\b/i;
-const INJURY = /\binjur\w*/i;
+/**
+ * The text never speaks of an injury, pain or a limitation, or says the plan
+ * was adapted to one: the lifting is not, and the report's own fixed note says
+ * so. "Limited recovery" is allowed: it is one of the facts.
+ */
+const INJURY_TALK =
+  /\b(?:injur\w*|pain\w*|hurt\w*|aches?|aching|limitations?|aggravat\w*|doctor\w*|physio\w*|physical\s+therapist|clinician|work(?:s|ed|ing)?\s+around)\b/i;
 
 // ---- Agreement with the scores ----
 
@@ -258,11 +261,7 @@ function check(value: unknown, facts: AiTextFacts): ModelText {
   }
 
   if (MEDICAL.some((re) => re.test(all))) throw new Reject("medical_claim");
-  if (facts.athlete.injury) {
-    if (!REFERRAL.test(text.why) || !IF_IT_HURTS.test(text.why)) throw new Reject("missing_referral");
-  } else if (INJURY.test(all)) {
-    throw new Reject("invented_injury");
-  }
+  if (INJURY_TALK.test(all)) throw new Reject("mentions_injury");
 
   if (UNITS_OR_PACES.some((re) => re.test(all))) throw new Reject("units_or_paces");
   const citable = new Set(facts.citableNumbers);

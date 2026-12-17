@@ -60,17 +60,13 @@ function holdSentence(f: AiTextFacts): string {
   return "Both sides grow in small steps, so neither one crowds out the other.";
 }
 
-const INJURY =
-  "You told us about an injury or limitation, so work around anything that aggravates it, and if it hurts, stop and see a doctor or physiotherapist.";
-
 function storySentence(item: StoryItem, f: AiTextFacts): string {
   switch (item.kind) {
     case "safety": {
-      if (item.injury) return item.runWalk ? `Runs start as run/walk. ${INJURY}` : INJURY;
       if (item.runWalk && item.recoveryLimited) {
         return "Runs start as run/walk and hard efforts stay few, because your answers point to limited recovery.";
       }
-      if (item.runWalk) return "Runs start as run/walk, which builds the habit safely; pace can come later.";
+      if (item.runWalk) return "Runs start as run/walk, so your running builds gently; pace can come later.";
       return "Your answers point to limited recovery, so hard efforts stay few and rest days sit between them.";
     }
     case "session_change": {
@@ -106,14 +102,11 @@ function storySentence(item: StoryItem, f: AiTextFacts): string {
 function why(f: AiTextFacts): string {
   const [, maxSentences] = AI_TEXT_SENTENCES.why;
   const story = f.storyline.map((item) => storySentence(item, f));
-  // A run/walk start with an injury is two sentences: the injury one must stay.
-  const parts = [focusSentence(f), ...story.flatMap((s) => s.split(/(?<=\.)\s+/))];
+  const parts = [focusSentence(f), ...story];
   if (parts.length < 3) parts.push(holdSentence(f));
-  // Too long: drop the last sentence that is neither the focus nor the injury one.
+  // Too long: drop the last sentence that is not the focus.
   while (parts.length > 2 && (parts.length > maxSentences || words(parts.join(" ")) > AI_TEXT_WORDS.why.max)) {
-    const i = parts.map((p, k) => (p === INJURY || k === 0 ? -1 : k)).filter((k) => k >= 0).pop();
-    if (i === undefined) break;
-    parts.splice(i, 1);
+    parts.pop();
   }
   if (words(parts.join(" ")) < AI_TEXT_WORDS.why.min && parts.length < maxSentences) {
     parts.push("The last week is lighter, and ends with a test of what you have built.");

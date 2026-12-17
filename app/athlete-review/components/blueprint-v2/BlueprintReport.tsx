@@ -41,6 +41,7 @@ import {
   subscribeToLanguage,
   subscribeToSavedUnits,
 } from "@/lib/blueprint/unitPreference";
+import { SafetyNotes } from "./SafetyNotes";
 import { GoalCard, SummaryCard } from "./Summary";
 import {
   AfterWeek8Section,
@@ -111,6 +112,7 @@ export default function BlueprintReport({
             title="Your training, week by week"
             lead="Pick a week. Lifts show that week's exact weights. Runs show what to do, by pace or by feel."
           />
+          <SafetyNotes injury={plan.flags.injury === true} />
           <WeekPicker week={week} onPick={setWeek} />
           <WeekPanel
             view={weekView(plan, week, units)}

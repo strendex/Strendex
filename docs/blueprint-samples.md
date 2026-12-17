@@ -244,7 +244,7 @@ Week note: A lighter week, then you test your lifts and your 5K.
 - **Paces** (from 10K 48:00; 5K equivalent 1381.3 s): easy 5:55–6:20 /km — 9:30–10:10 /mi · tempo 4:50–5:00 /km — 7:50–8:05 /mi · intervals 4:35–4:40 /km — 7:20–7:35 /mi · test 4:35–4:50 /km — 7:25–7:45 /mi · used: easy, tempo, interval, test
 - **Goal:** Bench 60 kg / 132.5 lb → hold, Squat 90 kg / 198.5 lb → hold, Deadlift 110 kg / 242.5 lb → hold; run: 10K 48:00 → 10K 46:05 (scenario)
 - **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
-- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets.
 - **Day order:** Mon H · Tue E · Wed I · Thu L · Fri T · Sat - · Sun LR
 
 ### Weekly totals
@@ -478,7 +478,7 @@ Week note: A lighter week, then you test your lifts and your 5K.
   - Distance: about 5 km — about 3 mi
     1. Keep it conversational the whole way.
 
-## e. Beginner with an injury note, no running background, 3 days
+## e. Beginner with an injury, no running background, 3 days
 
 - **Template:** Endurance focus (scenario endurance_push, selected for lower_side; priority lift —)
 - **Units:** weight default kg (kg: step 2.5, bar 20; lb: step 5, bar 45); run default km. Every weight in both kg and lb, every distance in both km and mi
@@ -487,7 +487,7 @@ Week note: A lighter week, then you test your lifts and your 5K.
 - **Paces** (from 5K 34:00; 5K equivalent 2040 s): easy 8:40–9:20 /km — 14:00–15:00 /mi · tempo 7:10–7:25 /km — 11:35–11:55 /mi · intervals 6:45–6:55 /km — 10:50–11:10 /mi · test — · used: none
 - **Goal:** Bench 50 kg / 110 lb → hold, Squat 70 kg / 154.5 lb → hold, Deadlift 80 kg / 176.5 lb → hold; run: 5K 34:00 → 5K 32:38 (scenario)
 - **Guidance — paces:** Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational.
-- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets. Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.
+- **Guidance — lifting:** Before every lift session, warm up for 5 minutes: easy cardio, then bodyweight squats and hinges. Then do the ramp-up sets shown in the session before the first working set of each lift. Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep. Rest 2–3 minutes between working sets and 1–2 minutes between light sets.
 - **Day order:** Mon F · Tue - · Wed T · Thu - · Fri - · Sat LR · Sun -
 
 ### Weekly totals
@@ -516,9 +516,9 @@ Week note: A lighter week, then you test your lifts and your 5K.
 
 ### Week 1 — Find your footing (Weeks 1–2)
 
-_Lifts start at about 75–80% of your best and hold steady while running leads. You're learning your paces._
+_Lifts start at about 75–80% of your best and hold steady while running leads. You're learning the routine._
 
-Week note: Weights start at about 75–80% of your best and hold steady. Learn the routine and your paces.
+Week note: Weights start at about 75–80% of your best and hold steady. Learn the routine.
 
 - **Mon · Squat, bench + deadlift** (45 min) — _One full-body session that keeps all three lifts strong while running leads._
   - Squat: 2 sets of 5 reps at 55 kg — 2 sets of 5 reps at 120 lb

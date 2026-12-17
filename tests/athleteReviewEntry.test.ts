@@ -283,7 +283,7 @@ describe("intro once a result has carried over", () => {
     const page = text(intro(false));
     assert.match(page, /Performance Blueprint/);
     assert.match(page, /Now let’s build your plan\./);
-    assert.match(page, /Five quick steps on your training, goals and recovery\./);
+    assert.match(page, /Four quick steps on your training, goals and recovery\./);
     assert.match(page, /Your endurance trails your strength by 18 percentile points\./);
     for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72%", "54%", "Carried over"]) {
       assert.ok(page.includes(value), value);
@@ -294,7 +294,7 @@ describe("intro once a result has carried over", () => {
 
   it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Now let’s build your plan.", "Five quick steps on your training, goals and recovery.", "Carried over", "Start my Blueprint", "Your result is already here.", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Now let’s build your plan.", "Four quick steps on your training, goals and recovery.", "Carried over", "Start my Blueprint", "Your result is already here.", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -331,7 +331,7 @@ describe("intro once a result has carried over", () => {
       assert.match(page, /Already have a Blueprint\? Open it/);
     }
     const page = text(intro(false));
-    assert.match(page, /Five quick steps/);
+    assert.match(page, /Four quick steps/);
     assert.doesNotMatch(page, /Five short steps/);
     assert.doesNotMatch(page, /checkout|pay now|card details/i);
   });
@@ -347,7 +347,7 @@ describe("intro once a result has carried over", () => {
     assert.match(page, /Continue my Blueprint/);
     assert.match(page, /Your answers are saved\./);
     assert.match(page, /Start over/);
-    assert.doesNotMatch(page, /Resume review|step \d of 5/i);
+    assert.doesNotMatch(page, /Resume review|step \d of \d/i);
   });
 
   it("omits percentiles the snapshot does not have", () => {
@@ -384,7 +384,7 @@ describe("landing for direct visitors", () => {
     assert.doesNotMatch(`${page} ${EXPIRED_MESSAGE}`, /\bfree\b/i);
     assert.match(page, /No account needed\./);
     assert.match(page, /Already have a Blueprint\? Open it/);
-    assert.match(page, /Five quick steps on your training, goals and recovery\./);
+    assert.match(page, /Four quick steps on your training, goals and recovery\./);
   });
 
   it("uses valid heading markup: no block elements inside headings", () => {

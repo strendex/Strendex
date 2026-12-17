@@ -1,6 +1,6 @@
 "use client";
 
-// /athlete-review — the Performance Blueprint: landing or intro, the five-step
+// /athlete-review — the Performance Blueprint: landing or intro, the four-step
 // questionnaire, a check-your-answers screen, the paywall and the paid report.
 //
 // The paywall hands over to Stripe-hosted Checkout where the server allows it
@@ -22,9 +22,12 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type React
 import { useSearchParams } from "next/navigation";
 import {
   QUESTIONS,
+  STEPS,
   isQuestionnaireComplete,
+  isTooYoung,
   missingRequired,
   visibleQuestions,
+  withoutRetiredAnswers,
 } from "@/lib/athleteReview/questions";
 import {
   clearAnswers,
@@ -34,6 +37,7 @@ import {
   snapshotHasRunContext,
   saveAnswers,
 } from "@/lib/athleteReview/snapshot";
+import { goalProblem } from "@/lib/athleteReview/goalCheck";
 import { RECALCULATE_MESSAGE } from "@/lib/athleteReview/benchmarkValidation";
 import {
   allowedView,
@@ -48,6 +52,7 @@ import {
   type FlowView,
   type StepN,
 } from "@/lib/athleteReview/flow";
+import { isRunDistance } from "@/lib/scoring/core";
 import { defaultDistanceUnit, type DistanceUnit } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
@@ -93,6 +98,20 @@ function missingStatus(count: number): string {
   return count === 1
     ? "Answer 1 more question to continue."
     : `Answer ${count} more questions to continue.`;
+}
+
+/** The step asking for the target, and what is wrong with it. */
+const GOAL_STEP: StepN = 3;
+const GOAL_STATUS = "Check your target to continue.";
+
+function goalProblemFor(answers: Partial<AssessmentAnswers>, { inputs }: ResultSnapshotV1) {
+  return goalProblem(answers, {
+    ...inputs,
+    run:
+      isRunDistance(inputs.runDistance) && inputs.runSeconds !== null
+        ? { distance: inputs.runDistance, seconds: inputs.runSeconds }
+        : null,
+  });
 }
 
 const PATHNAME = "/athlete-review";
@@ -165,8 +184,8 @@ function BlueprintFlow() {
 
     const saved = loadAnswers();
     if (saved && Object.keys(saved.answers).length > 0) {
-      setAnswers(pruneAnswers(saved.answers));
-      setResumeStep(Math.min(5, Math.max(1, saved.step)) as StepN);
+      setAnswers(pruneAnswers(withoutRetiredAnswers(saved.answers)));
+      setResumeStep(Math.min(STEPS.length, Math.max(1, saved.step)) as StepN);
       resumedOnLoad.current = true;
     }
     setRunUnit(saved?.runUnit ?? defaultDistanceUnit(snap.inputs.unitSystem));
@@ -207,16 +226,21 @@ function BlueprintFlow() {
   // The check screen and the paywall need every step answered. A direct link,
   // or a refresh with answers cleared, goes to the intro instead; `shown` keeps
   // the gated screen from rendering for even one frame on the way.
-  const shown = allowedView(view, isQuestionnaireComplete(answers));
+  // An answer that cannot go further (under 16, or a target that makes no
+  // sense) goes to its own step.
+  const tooYoung = isTooYoung(answers);
+  const goalError = snapshot ? goalProblemFor(answers, snapshot) : null;
+  const shown = allowedView(view, isQuestionnaireComplete(answers), tooYoung ? 1 : goalError ? GOAL_STEP : null);
   const gated = entry === "ready" && shown !== view;
+  const gateSearch = viewToSearch(shown);
   useEffect(() => {
-    if (gated) goBackTo(window.history, PATHNAME, { phase: "intro" });
-  }, [gated]);
+    if (gated) goBackTo(window.history, PATHNAME, viewFromSearch(gateSearch));
+  }, [gated, gateSearch]);
 
   // Answers, the step reached and the distance unit survive a refresh.
   useEffect(() => {
     if (entry !== "ready" || gated || view.phase === "intro" || view.phase === "delivery") return;
-    saveAnswers(answers, view.phase === "assessment" ? view.step : 5, runUnit);
+    saveAnswers(answers, view.phase === "assessment" ? view.step : STEPS.length, runUnit);
   }, [entry, gated, view, answers, runUnit]);
 
   const setAnswer = useCallback(
@@ -248,7 +272,9 @@ function BlueprintFlow() {
   }
 
   function continueFromStep(step: StepN, editing: boolean) {
-    const missing = missingRequired(step, answers);
+    if (tooYoung) return;
+    const missing: string[] = missingRequired(step, answers);
+    if (step === GOAL_STEP && goalError) missing.push(goalError.id);
     if (missing.length > 0) {
       setShowErrors(true);
       // Take the athlete to the first unanswered question.
@@ -279,6 +305,7 @@ function BlueprintFlow() {
   const isEntry = shown.phase !== "delivery" && (entry === "landing" || shown.phase === "intro");
   const missing =
     showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
+  const shownGoalError = showErrors && view.phase === "assessment" && view.step === GOAL_STEP ? goalError : null;
 
   const skippingIntro = openingQuestions && shown.phase === "intro";
   // The screen being shown, by name; null while there is nothing to show yet.
@@ -330,17 +357,20 @@ function BlueprintFlow() {
           unitSystem={snapshot.inputs.unitSystem}
           runUnit={runUnit}
           missing={missing}
+          goalError={shownGoalError}
           onChange={setAnswer}
           onRunUnitChange={setRunUnit}
           onContinue={() => continueFromStep(step, editing)}
         />
         </div>
-        <StepNavButtons
-          continueLabel={editing ? "Save changes" : step === 5 ? "Check my answers" : "Continue"}
-          status={missing.length > 0 ? missingStatus(missing.length) : undefined}
-          onBack={() => back(backTarget(step, editing))}
-          onContinue={() => continueFromStep(step, editing)}
-        />
+        {tooYoung ? null : (
+          <StepNavButtons
+            continueLabel={editing ? "Save changes" : step === STEPS.length ? "Check my answers" : "Continue"}
+            status={missing.length > 0 ? missingStatus(missing.length) : shownGoalError ? GOAL_STATUS : undefined}
+            onBack={() => back(backTarget(step, editing))}
+            onContinue={() => continueFromStep(step, editing)}
+          />
+        )}
       </div>
     );
   } else if (shown.phase === "review") {

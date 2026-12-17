@@ -2,9 +2,9 @@
 // same Group 1 and Group 2 rules the review route uses, then frozen.
 //
 // Only validated fields are kept: the benchmark and the answers. No name, email
-// or IP. The optional free-text answers (injuryNote, holdingBack) are kept
-// because the report needs them; they are length-limited and cleaned by
-// validateAnswers. None of this goes to Stripe, URLs or logs.
+// or IP. The questionnaire no longer asks for free text; orders sold when it did
+// keep their notes in the stored row, and nothing reads them. None of this goes
+// to Stripe, URLs or logs.
 
 import { validateBenchmark, type ValidatedBenchmark } from "@/lib/athleteReview/benchmarkValidation";
 import { validateAnswers, withoutRetiredAnswers } from "@/lib/athleteReview/questions";

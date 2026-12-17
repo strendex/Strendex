@@ -1,4 +1,4 @@
-// The request for a v2 report's two short texts (prompt version bp-v2.4).
+// The request for a v2 report's two short texts (prompt version bp-v2.5).
 // Pure module, no I/O.
 //
 // The model writes `summary` and `why`, and nothing else: the summary's bold
@@ -9,7 +9,7 @@
 import { modelFacts, type AiTextFacts } from "./facts";
 import { AI_TEXT_WORDS, BANNED_PHRASES } from "./validate";
 
-export const AI_TEXT_PROMPT_VERSION = "bp-v2.4";
+export const AI_TEXT_PROMPT_VERSION = "bp-v2.5";
 
 const W = AI_TEXT_WORDS;
 
@@ -41,10 +41,10 @@ export const AI_TEXT_STYLE_EXAMPLES = [
     },
   },
   {
-    situation: "Endurance focus because running is the lower side, beginner. Storyline: safety (injury reported, run/walk start).",
+    situation: "Endurance focus because running is the lower side, beginner. Storyline: safety (run/walk start).",
     text: {
       summary: "Your running starts from run/walk and builds week by week, while one lift a week keeps your strength.",
-      why: "Running is the side with the most room, so it gets most of the work. Run/walk builds the habit safely; pace can come later. You told us about an injury, so work around anything that aggravates it, and if something hurts, stop and see a doctor or physiotherapist.",
+      why: "Running is the side with the most room, so it gets most of the work. Starting with run/walk lets the weeks add up gently, and pace can come later. Lifting stays light and steady, so your legs have room to adapt.",
     },
   },
 ] as const;
@@ -70,7 +70,7 @@ Write two fields:
 - why: two or three sentences, ${W.why.min} to ${W.why.max} words. One sentence for each storyline insight, said the way a coach would say it. With fewer than two insights, use the focus: what the plan builds, what it holds steady, and why that suits their goal. No sentence may restate the summary.
 
 The storyline insights:
-- safety: injury, recoveryLimited and runWalk say why the plan starts carefully.
+- safety: the plan starts carefully. recoveryLimited means their answers point to limited recovery. runWalk means the runs start as run/walk; do not guess why.
 - session_change: their lifting or running sessions a week, now and in the plan. Explain what the change buys them.
 - score_lever: the plan follows their goal or their profile, but this side would raise the Hybrid Score most. Say it plainly once, as something worth knowing for a later block, never as a criticism of their goal.
 - running_volume: their weekly running starts below or above what they do now.
@@ -106,9 +106,8 @@ Style:
 - Never promise a result. The plan works toward its goals; it does not guarantee them.
 
 Health:
-- No medical claims. Never name a condition, diagnose, or say the plan treats, heals or prevents an injury.
-- Only if FACTS.injury is true: say that the plan works around their injury or limitation, and that if it hurts they should stop and see a doctor or physiotherapist. Strendex does not know what the injury is: do not name a body part or guess.
-- If FACTS.injury is false, do not mention injury.
+- No medical claims. Never name a condition, diagnose, or say the plan treats, heals or prevents anything.
+- Do not mention injury, pain or any limitation. Strendex shows its own note about that.
 
 Return only the JSON object the schema describes.`;
 

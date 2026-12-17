@@ -5,8 +5,9 @@
 //
 // Nothing here is a weight, distance, pace, time or Hybrid Score: the report
 // switches between kg / lb and km / mi, and text stored once cannot follow that
-// switch. Nothing here is free text the athlete typed: an injury is a yes / no,
-// never the athlete's note, and "what's holding you back" is never read.
+// switch. Nothing here is text the athlete typed, and an injury is never
+// mentioned: the model is not told of one, and the report shows its own fixed
+// note instead (lib/athleteReview/safetyCopy.ts).
 //
 // The template fallback (template.ts) is written from the same storyline.
 
@@ -29,7 +30,7 @@ export type RunningVsNow =
   /** The runs are set by time only, so there is no distance to compare. */
   | "set_by_time";
 
-export type PlanLimitReason = "injury" | "time" | "recovery" | "experience";
+export type PlanLimitReason = "time" | "recovery" | "experience";
 
 export type SessionChange = "fewer" | "same" | "more";
 export type ScoreLever = "running" | "lifting" | "both";
@@ -102,8 +103,6 @@ export type AiTextFacts = {
     currentRunSessions: number;
     /** Whether their answers show they are new to a side. Never sent to the model. */
     newTo: { lifting: boolean; running: boolean };
-    mainConstraint: string;
-    injury: boolean;
   };
   insights: AiTextInsights;
   /** At most two insights, in priority order: the only ones the model is told about. */
@@ -116,7 +115,7 @@ export type Sessions = { now: number; plan: number };
 
 /** One insight the text is built around. */
 export type StoryItem =
-  | { kind: "safety"; injury: boolean; recoveryLimited: boolean; runWalk: boolean }
+  | { kind: "safety"; recoveryLimited: boolean; runWalk: boolean }
   | { kind: "session_change"; lifting: Sessions | null; running: Sessions | null }
   | { kind: "score_lever"; planFollows: AiTextFacts["plan"]["chosenBecause"]; lever: ScoreLever }
   | { kind: "running_volume"; vsNow: "less_than_now" | "more_than_now" }
@@ -142,7 +141,6 @@ export type ModelFacts = {
     timeLimited?: true;
   };
   scores: { leadingSide: AiTextFacts["scores"]["leadingSide"]; trailingSide: AiTextFacts["scores"]["trailingSide"]; gap: AiTextInsights["gap"] };
-  injury: boolean;
   storyline: StoryItem[];
 };
 
@@ -211,8 +209,8 @@ export function hasSessionChange(s: Sessions): boolean {
 export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): StoryItem[] {
   const out: StoryItem[] = [];
   const recoveryLimited = f.plan.limitedBy.includes("recovery");
-  if (f.athlete.injury || recoveryLimited || f.plan.runWalk) {
-    out.push({ kind: "safety", injury: f.athlete.injury, recoveryLimited, runWalk: f.plan.runWalk });
+  if (recoveryLimited || f.plan.runWalk) {
+    out.push({ kind: "safety", recoveryLimited, runWalk: f.plan.runWalk });
   }
   const { lifting, running } = f.insights.sessionChange;
   const liftChange = hasSessionChange(lifting) ? { now: lifting.now, plan: lifting.plan } : null;
@@ -246,7 +244,6 @@ export function modelFacts(f: Omit<AiTextFacts, "citableNumbers">): ModelFacts {
       ...(timeLimited ? { timeLimited: true as const } : {}),
     },
     scores: { leadingSide: f.scores.leadingSide, trailingSide: f.scores.trailingSide, gap: f.insights.gap },
-    injury: f.athlete.injury,
     storyline: f.storyline,
   };
 }
@@ -312,7 +309,6 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
   }
 
   const limitedBy: PlanLimitReason[] = [];
-  if (limits.injury) limitedBy.push("injury");
   if (answers.mainConstraint === "time") limitedBy.push("time");
   if (limits.recoveryLimited) limitedBy.push("recovery");
   if (limits.newToTraining) limitedBy.push("experience");
@@ -359,8 +355,6 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     currentLiftSessions: answers.strengthSessions,
     currentRunSessions: answers.enduranceSessions,
     newTo: newToSides(answers),
-    mainConstraint: label("mainConstraint", answers.mainConstraint),
-    injury: limits.injury,
   };
 
   const largest = diagnosis.largestModelled;

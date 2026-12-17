@@ -27,11 +27,13 @@ import {
 import { readableAnswers } from "../lib/athleteReview/prompt";
 import {
   QUESTIONS,
+  STEPS,
   isQuestionnaireComplete,
   missingRequired,
   optionLabel,
   validateAnswers,
   visibleQuestions,
+  type StepNumber,
 } from "../lib/athleteReview/questions";
 import {
   KM_PER_MILE,
@@ -221,7 +223,7 @@ describe("inline validation", () => {
   it("follows conditional questions and ignores optional ones", () => {
     assert.deepEqual(missingRequired(3, { primaryGoal: "strength" }), ["priorityLift"]);
     assert.deepEqual(missingRequired(3, { primaryGoal: "raise_score" }), []);
-    assert.deepEqual(missingRequired(5, {}), []);
+    assert.deepEqual(missingRequired(4, { ...COMPLETE }), []);
   });
 
   it("counts zero sessions as an answer", () => {
@@ -261,7 +263,7 @@ describe("the retired target timeline question", () => {
 
   it("answers saved in the browser with a timeline are complete, and it is not sent on", () => {
     const saved = { ...COMPLETE, timeline: "3_6m" } as Partial<AssessmentAnswers>;
-    for (const step of [1, 2, 3, 4, 5] as const) assert.deepEqual(missingRequired(step, saved), []);
+    for (const step of STEPS) assert.deepEqual(missingRequired(step, saved), []);
     assert.deepEqual(buildCheckoutRequest({ v: 1, savedAt: 0, ...SNAPSHOT }, saved).answers, COMPLETE);
   });
 });
@@ -328,9 +330,9 @@ describe("selection behaviour", () => {
 });
 
 describe("step targets", () => {
-  it("continues forward, and to the check screen after step 5", () => {
+  it("continues forward, and to the check screen after the last step", () => {
     assert.deepEqual(continueTarget(1, false), { phase: "assessment", step: 2, editing: false });
-    assert.deepEqual(continueTarget(5, false), { phase: "review" });
+    assert.deepEqual(continueTarget(4, false), { phase: "review" });
   });
 
   it("goes back a step, and from step 1 to the intro", () => {
@@ -347,7 +349,7 @@ describe("step targets", () => {
     const views: FlowView[] = [
       { phase: "intro" },
       { phase: "assessment", step: 3, editing: false },
-      { phase: "assessment", step: 5, editing: true },
+      { phase: "assessment", step: 4, editing: true },
       { phase: "review" },
     ];
     for (const v of views) assert.deepEqual(viewFromSearch(viewToSearch(v)), v);
@@ -416,7 +418,7 @@ class FakeHistory implements HistoryLike {
 
 const P = "/athlete-review";
 const INTRO: FlowView = { phase: "intro" };
-const step = (n: 1 | 2 | 3 | 4 | 5, editing = false): FlowView => ({ phase: "assessment", step: n, editing });
+const step = (n: StepNumber, editing = false): FlowView => ({ phase: "assessment", step: n, editing });
 
 describe("browser history: regression sequences", () => {
   it("step 2 → refresh → on-page Back → on-page Back → browser Back leaves the questionnaire", () => {
@@ -560,7 +562,7 @@ describe("the paywall needs a complete questionnaire", () => {
   it("is complete only when every visible required question is answered", () => {
     assert.equal(isQuestionnaireComplete(COMPLETE), true);
     assert.equal(isQuestionnaireComplete({}), false);
-    for (const step of [1, 2, 3, 4, 5] as const) {
+    for (const step of STEPS) {
       for (const q of visibleQuestions(step, COMPLETE)) {
         if (!q.required) continue;
         const missing = { ...COMPLETE, [q.id]: undefined };
@@ -617,8 +619,8 @@ describe("the paywall needs a complete questionnaire", () => {
   it("Back returns to the check screen, and browser back and forward retrace it", () => {
     const h = new FakeHistory("/");
     h.linkTo(P);
-    pushView(h, P, INTRO, step(5));
-    pushView(h, P, step(5), CHECK);
+    pushView(h, P, INTRO, step(4));
+    pushView(h, P, step(4), CHECK);
     pushView(h, P, CHECK, PAYWALL);
     assert.deepEqual(h.view(), PAYWALL);
     assert.equal(goBackTo(h, P, CHECK), "back");
@@ -627,12 +629,12 @@ describe("the paywall needs a complete questionnaire", () => {
     assert.deepEqual(h.view(), PAYWALL);
     h.back();
     h.back();
-    assert.deepEqual(h.view(), step(5));
+    assert.deepEqual(h.view(), step(4));
   });
 
   it("the page renders the gated view, and saves answers on every step through the paywall", () => {
     const page = read("../app/athlete-review/page.tsx").replace(/\s+/g, " ");
-    assert.match(page, /const shown = allowedView\(view, isQuestionnaireComplete\(answers\)\);/);
+    assert.match(page, /const shown = allowedView\(view, isQuestionnaireComplete\(answers\), tooYoung \? 1 : goalError \? GOAL_STEP : null\);/);
     assert.match(page, /shown\.phase === "paywall"/);
     assert.doesNotMatch(page, /[^n]view\.phase === "(paywall|review)"/);
     assert.match(page, /if \(entry !== "ready" \|\| gated \|\| view\.phase === "intro" \|\| view\.phase === "delivery"\) return; saveAnswers\(/);

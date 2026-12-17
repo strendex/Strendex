@@ -49,7 +49,7 @@ export function formatClock(totalSeconds: number): string {
 /** "mm:ss" or "h:mm:ss" to seconds; null when the text is not a time. */
 export function parseClock(text: string): number | null {
   const m = text.trim().match(/^(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)$/);
-  if (!m) return null;
+  if (!m || (m[1] && Number(m[2]) > 59)) return null;
   const seconds = (m[1] ? Number(m[1]) * 3600 : 0) + Number(m[2]) * 60 + Number(m[3]);
   return seconds > 0 ? seconds : null;
 }

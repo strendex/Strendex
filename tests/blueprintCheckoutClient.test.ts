@@ -98,7 +98,8 @@ describe("checkout request", () => {
   });
 
   it("drops answers to hidden questions, and is the same whatever order answers were given in", () => {
-    const withHidden = { ...FIXTURE_ANSWERS, mainConstraint: "time" as const, injuryNote: "left over" };
+    const withHidden = { ...FIXTURE_ANSWERS, mainConstraint: "time" as const, injuryNote: "left over", injuryAccepted: true as const };
+    assert.equal("injuryAccepted" in buildCheckoutRequest(SNAPSHOT, withHidden).answers, false);
     assert.equal("injuryNote" in buildCheckoutRequest(SNAPSHOT, withHidden).answers, false);
     const reversed = Object.fromEntries(Object.entries(FIXTURE_ANSWERS).reverse());
     assert.equal(JSON.stringify(buildCheckoutRequest(SNAPSHOT, reversed)), JSON.stringify(buildCheckoutRequest(SNAPSHOT, FIXTURE_ANSWERS)));
@@ -118,7 +119,7 @@ describe("purchase attempt key", () => {
 
   it("is a key the server accepts, and stores no answers", () => {
     const note = "Private knee note";
-    const key = attemptKeyFor(buildCheckoutRequest(SNAPSHOT, { ...FIXTURE_ANSWERS, holdingBack: note }));
+    const key = attemptKeyFor(buildCheckoutRequest(SNAPSHOT, { ...FIXTURE_ANSWERS, holdingBack: note } as typeof FIXTURE_ANSWERS));
     assert.match(key, IDEMPOTENCY_KEY.pattern);
     assert.ok(key.length >= IDEMPOTENCY_KEY.minLength && key.length <= IDEMPOTENCY_KEY.maxLength);
     assert.equal([...store.values()].join().includes(note), false);

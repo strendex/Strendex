@@ -47,7 +47,7 @@ import { SOLD_SCORE_VERSIONS, canSellBlueprint, prepareBlueprint } from "../lib/
 import { REPORT_STATES, createSupabaseReportRepository } from "../lib/server/blueprint/reportRepository";
 import { SECURE_COOKIE_NAME, hashBrowserToken } from "../lib/server/payments/browserSession";
 import { loadDeliveryConfig, loadGenerationConfig, type DeliveryConfig } from "../lib/server/payments/config";
-import { buildSnapshot, readStoredSnapshot, type BlueprintSnapshot } from "../lib/server/payments/questionnaire";
+import { readStoredSnapshot, type BlueprintSnapshot } from "../lib/server/payments/questionnaire";
 import { reserveReviewAttempt } from "../lib/server/reviewCap";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { RETIRED_REVIEW_MESSAGE } from "../lib/server/retiredRoute";
@@ -837,28 +837,30 @@ describe("a score version change cannot silently strand a paid order", () => {
     }
   });
 
-  it("only the retired answer is forgiven: any other difference still refuses the row", () => {
+  it("only retired answers are forgiven: any other difference still refuses the row", () => {
     const good = frozenSnapshot() as unknown as { benchmark: object; answers: Record<string, unknown> };
     const answers = { ...good.answers, timeline: "3_6m" };
     assert.ok(readStoredSnapshot(1, { ...good, answers }));
     assert.equal(readStoredSnapshot(1, { ...good, answers: { ...answers, extra: "x" } }), null);
     assert.equal(readStoredSnapshot(1, { ...good, answers, extra: "x" }), null);
     assert.equal(readStoredSnapshot(1, { ...good, answers, timeline: "3_6m" }), null);
-    assert.equal(readStoredSnapshot(1, { ...good, answers: { ...answers, holdingBack: "  spaced  " } }), null);
+    assert.equal(readStoredSnapshot(1, { ...good, answers: { ...answers, ageRange: " 25_34 " } }), null);
     assert.equal(readStoredSnapshot(1, { ...good, answers: null }), null);
   });
 
-  it("whatever free text was sold can be read back: cleaning it twice changes nothing", () => {
+  it("whatever free text was sold, the order can be read back without it", () => {
     const base = { ...validAnswers(), mainConstraint: "injury" };
+    const current = frozenSnapshot();
     const chunks = ["a", " ", "\t", "\n", "\u0000", "\u200b", "\u00a0", "é", "👍", "\u2028", "x".repeat(50), " ".repeat(30), "<b>", "\\", '"'];
     let seed = 7;
     const next = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
     for (let i = 0; i < 2000; i += 1) {
       let text = i % 2 ? "w ".repeat(260).slice(next(30)) : "";
       for (let k = next(40); k > 0; k -= 1) text += chunks[next(chunks.length)];
-      const built = buildSnapshot(rawBenchmark(), { ...base, injuryNote: text, holdingBack: text });
-      if (!built.ok) continue; // Too long to have been sold at all.
-      assert.ok(readStoredSnapshot(1, JSON.parse(JSON.stringify(built.snapshot))), JSON.stringify(text));
+      const sold = { ...current, answers: { ...base, injuryNote: text, holdingBack: text } };
+      const back = readStoredSnapshot(1, JSON.parse(JSON.stringify(sold)));
+      assert.ok(back, JSON.stringify(text));
+      assert.ok(!("injuryNote" in back.answers) && !("holdingBack" in back.answers), "and it is never used");
     }
   });
 

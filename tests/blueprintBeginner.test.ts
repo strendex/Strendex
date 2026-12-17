@@ -39,7 +39,6 @@ const P3: AssessmentAnswers = {
   stress: "high",
   recovery: "below_avg",
   mainConstraint: "recovery",
-  holdingBack: "Long work days, I sleep badly and I never know what to do when I get to the gym.",
 };
 const P3_LIMITS = planLimits(P3);
 const LIFTS = ["Bench", "Squat", "Deadlift"];
