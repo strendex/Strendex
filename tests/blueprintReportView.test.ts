@@ -52,9 +52,9 @@ describe("reference athlete (sample a)", () => {
     assert.equal(introSentence(A.plan), "An 8-week plan built around your bench goal, with your running held steady.");
   });
 
-  it("shows ordinal percentiles for strength and running", () => {
+  it("shows ordinal percentiles for strength and endurance", () => {
     const bars = summaryBars(A);
-    assert.deepEqual(bars.map((b) => b.label), ["Strength", "Running"]);
+    assert.deepEqual(bars.map((b) => b.label), ["Strength", "Endurance"]);
     for (const b of bars) assert.match(b.text, /^\d+(st|nd|rd|th) percentile$/);
   });
 
@@ -182,6 +182,13 @@ describe("every sample athlete", () => {
     const g = goalView(sampleResult("c").plan, "kg")!;
     assert.equal(g.big, "46:05");
     assert.equal(g.caption, "10K, down from 48:00");
+  });
+
+  it("says so when a run goal is only checked by an easy loop", () => {
+    const e = sampleResult("e").plan;
+    assert.equal(e.flags.runTest.kind, "effort_check");
+    assert.equal(goalView(e, "kg")!.note, "Your week 8 check is an easy loop, not a 5K.");
+    assert.equal(goalView(A.plan, "kg")!.note, null);
   });
 
   it("uses lb and 5 lb steps for the lb lifter", () => {

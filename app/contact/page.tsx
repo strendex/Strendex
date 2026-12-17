@@ -2,7 +2,7 @@ import { CONTACT_EMAIL } from "@/lib/site";
 
 export default function ContactPage() {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-14">
+      <main className="mx-auto max-w-3xl py-14 sm:px-4">
         <h1 className="type-h1 text-white">Contact</h1>
         <p className="mt-4 text-white/70 leading-relaxed">
           For feedback, bugs, removal requests, or partnerships, reach out anytime.

@@ -4,12 +4,12 @@
 // them for display. The rank shown is always the score rank.
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   leaderboardCountText,
   sortLeaderboard,
   type LeaderboardSort,
 } from "@/lib/leaderboard";
+import CtaButton from "@/components/home/CtaButton";
 import type { RankingsData } from "@/lib/server/rankings";
 
 // Neutral outline chip + grey dot — matches the athlete card we shipped.
@@ -42,28 +42,19 @@ export default function RankingsView({ data }: { data: RankingsData }) {
               Global leaderboard
             </h1>
             <p className="mt-2 max-w-xl text-sm text-zinc-400">
-              Public, self-reported results scored against the current Strendex
-              benchmark. Results are not verified.
+              Public, self-reported results scored against the Strendex reference
+              dataset. Results are not verified.
             </p>
             <p className="mt-1 max-w-xl text-xs text-zinc-500">
-              Percentiles are measured against a separate reference dataset,
-              which is not listed here.
+              The reference dataset is separate and is not listed here.
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/tool"
-              className="inline-flex items-center justify-center rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-black hover:bg-zinc-200 transition"
-            >
-              Calculate Hybrid Score →
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center rounded-full border border-white/10 bg-white/[0.03] px-7 py-3.5 text-sm font-semibold text-white hover:bg-white/[0.06] transition"
-            >
+            <CtaButton href="/tool">Get my Hybrid Score</CtaButton>
+            <CtaButton href="/" tone="secondary" className="sm:h-[52px]">
               Home
-            </Link>
+            </CtaButton>
           </div>
         </div>
 
@@ -84,16 +75,8 @@ export default function RankingsView({ data }: { data: RankingsData }) {
             </div>
             <div className="mt-2 max-w-prose text-sm text-zinc-400">
               Public results appear here once they are scored against the
-              current benchmark and approved. Scores of 90 or higher are
+              reference dataset and approved. Scores of 90 or higher are
               reviewed first.
-            </div>
-            <div className="mt-4">
-              <Link
-                href="/tool"
-                className="inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-zinc-200 transition"
-              >
-                Calculate Hybrid Score →
-              </Link>
             </div>
           </div>
         ) : (
@@ -240,7 +223,7 @@ export default function RankingsView({ data }: { data: RankingsData }) {
                     <th className="px-6 py-4">Rank</th>
                     <th className="px-6 py-4">Athlete</th>
                     <th className="px-6 py-4">Tier</th>
-                    <th className="px-6 py-4">Archetype</th>
+                    <th className="px-6 py-4">Athlete type</th>
                     <th className="px-6 py-4 text-right">Hybrid Score</th>
                   </tr>
                 </thead>

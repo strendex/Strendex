@@ -30,7 +30,7 @@ const SECTIONS = [
   "Recovery basics",
   "After week 8",
   "What would move your score most?",
-  "Scores and the plan are calculated by Strendex. Two short passages are written by AI from your results and answers. Training guidance, not medical advice.",
+  "Scores and the plan are calculated by Strendex. Two short passages may be written by AI from your results and answers. Training guidance, not medical advice.",
 ];
 
 describe("Blueprint v2 report markup", () => {

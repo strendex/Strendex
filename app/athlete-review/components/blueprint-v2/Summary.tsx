@@ -78,6 +78,7 @@ export function GoalCard({ goal }: { goal: GoalView }) {
       <div className="flex flex-col gap-1">
         <div className="text-5xl font-semibold leading-none tracking-[-0.04em]">{goal.big}</div>
         <div className="text-sm text-[var(--bp-ink2)]">{goal.caption}</div>
+        {goal.note ? <div className="text-xs text-[var(--bp-ink2)]">{goal.note}</div> : null}
       </div>
       {goal.rows.length > 0 ? (
         <div className="flex flex-col gap-3 border-t border-[var(--bp-line)] pt-4 text-xs text-[var(--bp-ink2)]">

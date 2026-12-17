@@ -597,9 +597,19 @@ describe("session text (fixes 3 and 4)", () => {
         }
       }
       assert.ok(reminders <= 2, name);
-      assert.ok(p.guidance.lifting.some((g) => g.includes("add a rep a week; when you hit the top of the range on every set, the planned weight goes up")));
+      const ranges = p.weeks.some((w) => w.days.some((d) => d.lift?.sets.some((s) => s.reps.includes("–"))));
+      assert.equal(p.guidance.lifting.some((g) => g.includes("add a rep a week; when you hit the top of the range on every set, the planned weight goes up")), ranges, name);
+      if (p.template.id === "endurance_focus") assert.equal(ranges, false, name);
       assert.ok(p.guidance.lifting.some((g) => g.startsWith("Reps in reserve")));
       assert.match(p.guidance.paces, p.paces ? /Paces are a guide/ : /Run by effort/);
+    }
+  });
+
+  it("never mentions paces to an athlete whose plan shows none", () => {
+    const withoutPaces = ALL.filter(({ p }) => !p.paces?.used.length);
+    assert.ok(withoutPaces.length > 0);
+    for (const { name, p } of withoutPaces) {
+      for (const w of p.weeks) assert.doesNotMatch(`${w.note} ${w.phase.focus}`, /your paces|and paces/, `${name} week ${w.week}`);
     }
   });
 });

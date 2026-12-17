@@ -378,7 +378,7 @@ export default function ToolPage() {
   const displaySquat = unitSystem === "kg" ? sInput : sLb;
   const displayDeadlift = unitSystem === "kg" ? dInput : dLb;
   const displayTotalLift = displayBench + displaySquat + displayDeadlift;
-  const unitLabel = unitSystem.toUpperCase();
+  const unitLabel = unitSystem;
 
   const parsedRunTime = parseRunTime(runTimeText);
   const runSeconds = parsedRunTime.ok ? parsedRunTime.seconds : 0;
@@ -412,7 +412,7 @@ export default function ToolPage() {
 
     return {
       displayName: i.display_name,
-      unitLabel: i.unit_system.toUpperCase(),
+      unitLabel: i.unit_system,
       bodyweight: i.bodyweight,
       totalLift: i.bench + i.squat + i.deadlift,
       runDistance: i.run_distance,
@@ -1513,7 +1513,7 @@ export default function ToolPage() {
                       className="mt-6 scroll-mt-24 space-y-6"
                     >
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="type-label text-white/40">Archetype</div>
+                        <div className="type-label text-white/40">Athlete type</div>
                         {archetype && archetypeInfo ? (
                           <>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1529,7 +1529,7 @@ export default function ToolPage() {
                           </>
                         ) : (
                           <div className="mt-2 text-sm text-white/55">
-                            Generate your profile to see your archetype.
+                            Generate your profile to see your athlete type.
                           </div>
                         )}
                       </div>
@@ -1545,7 +1545,7 @@ export default function ToolPage() {
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
-                          <div className="mt-1 type-h3 text-white">Your Athlete Card</div>
+                          <div className="mt-1 type-h3 text-white">Your athlete card</div>
                           <div className="mt-1 text-sm text-white/60">Post your card. Tag someone who thinks they&apos;d beat you.</div>
                           </div>
 
@@ -1607,42 +1607,42 @@ export default function ToolPage() {
             <div style={{ fontSize: "clamp(9px, 3vw, 13px)", fontWeight: 800, letterSpacing: "0.3em", color: "rgba(255,255,255,0.92)", textTransform: "uppercase" }}>
                 STRENDEX
       </div>
-      <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.2em", color: "rgba(255,255,255,0.28)", textTransform: "uppercase", marginTop: "4px" }}>
+      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.04em", lineHeight: 1.2, whiteSpace: "nowrap", color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "3px" }}>
                 Hybrid Athlete Card
       </div>
             </div>
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] ${tierMeta[tier].pill}`}
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10px] font-bold tracking-[0.02em] ${tierMeta[tier].pill}`}
               style={{ backdropFilter: "blur(8px)" }}>
-              <span className="h-2 w-2 rounded-full bg-white/60" />
+              <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
               {result ? result.tier : "—"}
             </span>
           </div>
 
           {/* Divider accent */}
-          <div style={{ marginTop: "20px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)" }} />
+          <div style={{ marginTop: "12px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)" }} />
 
           {/* Athlete name */}
-          <div style={{ marginTop: "16px" }}>
-            <div style={{ fontSize: "9px", letterSpacing: "0.22em", color: "rgba(255,255,255,0.25)", textTransform: "uppercase", marginBottom: "6px" }}>
+          <div style={{ marginTop: "10px" }}>
+            <div style={{ fontSize: "11px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginBottom: "4px" }}>
               Athlete
             </div>
             <div style={{ fontSize: "clamp(18px, 6vw, 26px)", fontWeight: 700, color: "white", letterSpacing: "-0.03em", lineHeight: 1.05, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {savedView ? savedView.displayName : "—"}
             </div>
-            <div style={{ fontSize: "clamp(8px, 2.5vw, 11px)", color: "rgba(255,255,255,0.38)", marginTop: "5px", letterSpacing: "0.06em" }}>
+            <div style={{ fontSize: "clamp(11px, 2.9vw, 13px)", lineHeight: 1.25, color: "rgba(255,255,255,0.8)", marginTop: "4px", letterSpacing: "0.06em" }}>
               {archetype ?? ""}
             </div>
           </div>
 
           {/* Score — hero */}
           <div style={{
-            marginTop: "20px", flex: 1,
+            marginTop: "12px", flex: 1,
             display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
             borderRadius: "20px",
             border: "0.5px solid rgba(255,255,255,0.1)",
             background: "linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0.01) 100%)",
             position: "relative", overflow: "hidden",
-            padding: "20px 0",
+            padding: "8px 0",
           }}>
             <div style={{
               position: "absolute", bottom: "-40px", left: "50%", transform: "translateX(-50%)",
@@ -1650,7 +1650,7 @@ export default function ToolPage() {
               background: "radial-gradient(circle, rgba(255,255,255,0.04), transparent 68%)",
               filter: "blur(20px)", pointerEvents: "none",
             }} />
-            <div style={{ fontSize: "10px", letterSpacing: "0.3em", color: "rgba(255,255,255,0.22)", textTransform: "uppercase" }}>
+            <div style={{ fontSize: "12px", letterSpacing: "0.2em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
               Hybrid Score
             </div>
             <div style={{
@@ -1660,7 +1660,7 @@ export default function ToolPage() {
             }}>
               {result ? result.hybridScore : "—"}
             </div>
-            <div style={{ fontSize: "10px", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase", marginTop: "10px" }}>
+            <div style={{ fontSize: "12px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "8px" }}>
               out of 100
             </div>
             {/*
@@ -1670,9 +1670,9 @@ export default function ToolPage() {
             */}
             {archetype && (
               <div style={{
-                marginTop: "16px", display: "inline-flex", alignItems: "center", gap: "7px",
+                marginTop: "10px", display: "inline-flex", alignItems: "center", gap: "7px",
                 borderRadius: "999px", border: "0.5px solid rgba(255,255,255,0.15)",
-                background: "rgba(255,255,255,0.05)", padding: "11px 20px",
+                background: "rgba(255,255,255,0.05)", padding: "9px 16px",
                 fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(255,255,255,0.9)", letterSpacing: "0.02em", lineHeight: 1,
               }}>
                 <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "rgba(255,255,255,0.6)" }} />
@@ -1682,7 +1682,7 @@ export default function ToolPage() {
           </div>
 
           {/* Stats row */}
-          <div style={{ marginTop: "14px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
+          <div style={{ marginTop: "10px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
             {/* The card describes the SAVED submission, not the live form. */}
             {[
               { k: "BW", v: savedView ? `${Math.round(savedView.bodyweight)} ${savedView.unitLabel}` : "—" },
@@ -1692,12 +1692,12 @@ export default function ToolPage() {
               <div key={x.k} style={{
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
                 borderRadius: "12px", border: "0.5px solid rgba(255,255,255,0.06)",
-                background: "rgba(255,255,255,0.02)", padding: "11px 8px",
+                background: "rgba(255,255,255,0.02)", padding: "9px 4px",
               }}>
-                <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.22)", lineHeight: 1, whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: "clamp(10px, 2.6vw, 11px)", letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.72)", lineHeight: 1, whiteSpace: "nowrap" }}>
                   {x.k}
                 </div>
-                <div style={{ fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 600, color: "rgba(255,255,255,0.78)", marginTop: "5px", lineHeight: 1, whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: "clamp(12px, 3.2vw, 14px)", fontWeight: 600, color: "rgba(255,255,255,0.95)", marginTop: "5px", lineHeight: 1, whiteSpace: "nowrap" }}>
                   {x.v}
                 </div>
               </div>
@@ -1705,12 +1705,12 @@ export default function ToolPage() {
           </div>
 
           {/* Footer */}
-          <div style={{ marginTop: "16px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.12), transparent)" }} />
-          <div style={{ marginTop: "12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase" }}>
+          <div style={{ marginTop: "10px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.12), transparent)" }} />
+          <div style={{ marginTop: "8px", lineHeight: 1.3, whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
       {siteLabel}
       </div>
-      <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase" }}>
+      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
               {LEADERBOARD_PLACEMENT_AVAILABLE && result?.leaderboard
                 ? `#${result.leaderboard.rank} / ${result.leaderboard.total}`
                 : "CAN YOU BEAT THIS?"}
@@ -1799,7 +1799,7 @@ export default function ToolPage() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
             <div className="flex min-w-0 items-baseline gap-2">
               <span className="text-xs text-white/60">Hybrid Score</span>
-              <span className="text-[18px] font-semibold tabular-nums text-accent">{result.hybridScore}</span>
+              <span className="type-score text-[18px] text-accent">{result.hybridScore}</span>
             </div>
             <button
               type="button"
@@ -1858,7 +1858,7 @@ function UnitToggle({
             value === u ? "bg-white text-black" : "text-white/70 hover:bg-white/[0.06]"
           }`}
         >
-          {u.toUpperCase()}
+          {u}
         </button>
       ))}
     </div>
@@ -2104,7 +2104,7 @@ function LiftField({
 }) {
   const id = fieldId(lift);
   const repsId = fieldId(`${lift}_reps`);
-  const unitLabel = unitSystem.toUpperCase();
+  const unitLabel = unitSystem;
   // Too many reps is said as soon as it is typed; other reps problems wait for Continue.
   const typedReps = mode === "reps" && reps.trim() ? parseReps(reps) : null;
   const liveRepsError = typedReps && !typedReps.ok && typedReps.message === REPS_TOO_HIGH_MESSAGE ? typedReps.message : null;
@@ -2215,7 +2215,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
       ),
     },
     "ENDURANCE-LEANING HYBRID": {
-      label: "Endurance Leaning",
+      label: "Endurance-leaning hybrid",
       ring: "border-white/15",
       bg: "bg-white/[0.04] text-white/80",
       icon: (
@@ -2226,7 +2226,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
       ),
     },
     "STRENGTH-LEANING HYBRID": {
-      label: "Strength Leaning",
+      label: "Strength-leaning hybrid",
       ring: "border-white/15",
       bg: "bg-white/[0.04] text-white/80",
       icon: (

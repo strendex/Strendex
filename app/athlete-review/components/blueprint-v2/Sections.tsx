@@ -108,7 +108,7 @@ export function PlanBSection({ rows }: { rows: RowItem[] }) {
         {rows.map((r, i) => (
           <div
             key={r.title}
-            className={`grid grid-cols-[minmax(140px,220px)_minmax(0,1fr)] gap-x-6 gap-y-2 py-4 ${
+            className={`grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(140px,220px)_minmax(0,1fr)] ${
               i < rows.length - 1 ? "border-b border-[var(--bp-line)]" : ""
             }`}
           >

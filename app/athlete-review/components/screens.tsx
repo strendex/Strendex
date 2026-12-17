@@ -47,12 +47,12 @@ function Deliverables({ className = "" }: { className?: string }) {
       <ol className="mt-4 border-t border-white/[0.08]">
         {BLUEPRINT_DELIVERABLES.map((row, i) => (
           <li key={row.title} className="flex gap-4 border-b border-white/[0.08] py-4">
-            <span aria-hidden="true" className="w-6 shrink-0 pt-0.5 text-xs font-medium tabular-nums text-white/35">
+            <span aria-hidden="true" className="w-6 shrink-0 pt-0.5 text-xs font-medium tabular-nums text-white/65">
               {String(i + 1).padStart(2, "0")}
             </span>
             <div className="min-w-0">
               <div className="text-base font-semibold text-white">{row.title}</div>
-              <div className="mt-0.5 text-xs leading-relaxed text-white/55">{row.detail}</div>
+              <div className="mt-0.5 text-xs leading-relaxed text-white/65">{row.detail}</div>
             </div>
           </li>
         ))}
@@ -68,8 +68,8 @@ export const EXPIRED_MESSAGE =
 
 const HOW_IT_WORKS = [
   { title: "Get your Hybrid Score", detail: "Bodyweight, three lifts and one run." },
-  { title: "Add your training and goals", detail: "Five steps on your background, training, goals and recovery." },
-  { title: "Get your Blueprint", detail: "A personalized eight-week training plan." },
+  { title: "Add your training and goals", detail: "Five quick steps on your training, goals and recovery." },
+  { title: "Get your Blueprint", detail: "A personalized 8-week training plan." },
 ];
 
 export function LandingState({ notice }: { notice?: string } = {}) {
@@ -102,7 +102,7 @@ export function LandingState({ notice }: { notice?: string } = {}) {
               </span>
               <div className="min-w-0 pt-0.5">
                 <div className="text-base font-semibold text-white">{s.title}</div>
-                <div className="mt-0.5 text-xs text-white/55">{s.detail}</div>
+                <div className="mt-0.5 text-xs text-white/65">{s.detail}</div>
               </div>
             </li>
           ))}
@@ -112,7 +112,7 @@ export function LandingState({ notice }: { notice?: string } = {}) {
           <Link href="/tool?intent=athlete-review" className={`${PRIMARY_BUTTON} w-full`}>
             Get my Hybrid Score
           </Link>
-          <p className="mt-4 text-center text-xs leading-relaxed text-white/45">
+          <p className="mt-4 text-center text-xs leading-relaxed text-white/65">
             No account needed. Already scored? Your result carries over in
             the tab you scored it in.
           </p>
@@ -135,7 +135,7 @@ function ScoreBlock({ snapshot, size }: { snapshot: ResultSnapshotV1; size: "com
     <div className={`flex justify-between gap-3 ${size === "full" ? "items-end" : "items-center"}`}>
       <div className="shrink-0">
         {/* The compact card's heading already says "Your Hybrid Score". */}
-        {size === "full" ? <div className="whitespace-nowrap text-xs text-white/55">Hybrid Score</div> : null}
+        {size === "full" ? <div className="whitespace-nowrap text-xs text-white/65">Hybrid Score</div> : null}
         <div className={`flex items-baseline gap-1.5 whitespace-nowrap ${size === "full" ? "mt-1" : ""}`}>
           <span
             className={`type-score leading-[0.85] text-accent ${
@@ -144,7 +144,7 @@ function ScoreBlock({ snapshot, size }: { snapshot: ResultSnapshotV1; size: "com
           >
             {display.hybridScore}
           </span>
-          <span className="text-sm font-medium text-white/45">/ 100</span>
+          <span className="text-sm font-medium text-white/65">/ 100</span>
         </div>
       </div>
       <div className="min-w-0 text-right">
@@ -159,7 +159,7 @@ function ScoreBlock({ snapshot, size }: { snapshot: ResultSnapshotV1; size: "com
 
 function CarriedOver() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-white/55">
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-white/65">
       <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.6">
         <path d="M2.5 6.2 5 8.6l4.5-5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -277,8 +277,8 @@ function BaselinePanel({
                 lower={tension.trailing === "endurance"}
               />
             ) : null}
-            <p className="text-xs leading-snug text-white/40">
-              Percentiles against the Strendex reference baseline.
+            <p className="text-xs leading-snug text-white/65">
+              Percentiles against the Strendex reference dataset.
             </p>
           </div>
         ) : null}
@@ -287,7 +287,7 @@ function BaselinePanel({
       <dl className="mt-6 grid grid-cols-3 gap-x-3 gap-y-4 border-t border-white/[0.08] px-5 py-5 sm:px-6">
         {stats.map((s) => (
           <div key={s.label} className="min-w-0">
-            <dt className="truncate type-label text-white/45">{s.label}</dt>
+            <dt className="truncate type-label text-white/65">{s.label}</dt>
             <dd className="mt-1 text-sm font-semibold tabular-nums text-white">{s.value}</dd>
           </div>
         ))}
@@ -339,7 +339,7 @@ export function IntroScreen({
             <button
               type="button"
               onClick={onStartOver}
-              className={`h-11 rounded-lg px-3 text-xs font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+              className={`h-11 rounded-lg px-3 text-xs font-medium text-white/65 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
             >
               Start over
             </button>
@@ -359,9 +359,9 @@ export function IntroScreen({
 
       <div className="lg:col-start-1 lg:row-start-3">
         <Deliverables />
-        <p className="mt-5 text-xs leading-relaxed text-white/40">
+        <p className="mt-5 text-xs leading-relaxed text-white/65">
           Training guidance, not medical advice. Comparisons use the current
-          Strendex reference baseline.
+          Strendex reference dataset.
         </p>
       </div>
     </div>
@@ -413,9 +413,9 @@ export function GeneratingScreen() {
           </div>
         ))}
       </div>
-      <p className="mt-8 max-w-xs text-xs leading-relaxed text-white/40">
-        Your scenarios are computed by Strendex scoring. Your Blueprint
-        interprets them for your goals.
+      <p className="mt-8 max-w-xs text-xs leading-relaxed text-white/65">
+        Strendex works out every session from your results, your goals and
+        your schedule.
       </p>
     </div>
   );

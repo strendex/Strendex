@@ -21,7 +21,7 @@ export const PRIMARY_BUTTON = `inline-flex h-[52px] w-full items-center justify-
 export const SECONDARY_BUTTON = `inline-flex h-11 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-base font-semibold text-white press hover:bg-white/[0.06] ${FOCUS_RING}`;
 
 /** Small uppercase label style. Apply it to a heading where the label is one. */
-export const KICKER_CLASS = "type-label text-white/45";
+export const KICKER_CLASS = "type-label text-white/65";
 
 export function Kicker({ children }: { children: ReactNode }) {
   return <p className={KICKER_CLASS}>{children}</p>;
@@ -241,7 +241,7 @@ export function OptionCards({
                 {opt.label}
               </span>
               {opt.sublabel ? (
-                <span className="mt-0.5 block text-xs leading-snug text-white/45">{opt.sublabel}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-white/65">{opt.sublabel}</span>
               ) : null}
             </span>
             <CheckMark on={selected} small={compact} />
@@ -471,7 +471,7 @@ export function LimitedTextArea({
         onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
         className={`${FIELD} ${fieldBorder(false)} resize-none leading-relaxed`}
       />
-      <div className="mt-1 text-right text-xs tabular-nums text-white/35" aria-hidden="true">
+      <div className="mt-1 text-right text-xs tabular-nums text-white/65" aria-hidden="true">
         {used}/{maxLength}
       </div>
     </div>

@@ -345,8 +345,8 @@ export default function PaywallScreen({
         Back to my answers
       </button>
 
-      <p className="mt-3 text-xs leading-relaxed text-white/45">
-        Scores and the plan are calculated by Strendex. Two short passages are
+      <p className="mt-3 text-xs leading-relaxed text-white/65">
+        Scores and the plan are calculated by Strendex. Two short passages may be
         written by AI from your results and answers. Training guidance, not
         medical advice.
       </p>

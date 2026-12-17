@@ -37,7 +37,7 @@ export type Tension = {
 };
 
 const FOCUS_COPY =
-  "Your Blueprint sets the training focus that fits your goals, then plans eight weeks around it.";
+  "Your Blueprint sets the training focus that fits your goals, then plans 8 weeks around it.";
 
 /**
  * What the athlete's own percentiles say, and why the Blueprint helps.
@@ -63,7 +63,7 @@ export function ctaTension(p: TensionInput): Tension {
     return {
       variant: "incomplete",
       summary: "Part of your profile is still missing.",
-      copy: "Your Blueprint plans eight weeks from the results you have and the goals you set.",
+      copy: "Your Blueprint plans 8 weeks from the results you have and the goals you set.",
       trailing: null,
     };
   }

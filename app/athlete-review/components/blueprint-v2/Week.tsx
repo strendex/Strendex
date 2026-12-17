@@ -113,13 +113,15 @@ export function GlanceTable({ rows, week, onPick }: { rows: GlanceViewRow[]; wee
     <div className={`${C.panelFlat} flex flex-col gap-[6px] px-5 pb-2 pt-5 sm:px-6 sm:pt-6`}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="type-h3">All 8 weeks at a glance</div>
-        <div className="text-xs text-[var(--bp-ink3)]">Tap a week number to open it</div>
+        <div className="text-xs text-[var(--bp-ink3)]">
+          Tap a week number to open it<span className="md:hidden">. Swipe for more.</span>
+        </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-center text-sm">
+        <table className="w-full min-w-[640px] border-separate border-spacing-0 text-center text-sm">
           <thead>
             <tr>
-              <th className="w-[150px] py-[14px] text-left text-xs font-normal text-[var(--bp-ink3)]">Week</th>
+              <th className="sticky left-0 z-10 w-[124px] bg-[var(--bp-panel)] py-[14px] pr-2 text-left md:w-[150px] text-xs font-normal text-[var(--bp-ink3)]">Week</th>
               {Array.from({ length: 8 }, (_, k) => (
                 <th key={k} className="px-[2px] py-2">
                   <button
@@ -139,8 +141,8 @@ export function GlanceTable({ rows, week, onPick }: { rows: GlanceViewRow[]; wee
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className="border-t border-[var(--bp-line)]">
-                <td className="py-[14px] text-left">
+              <tr key={r.key}>
+                <td className="sticky left-0 z-10 border-t border-[var(--bp-line)] bg-[var(--bp-panel)] py-[14px] pr-2 text-left">
                   <div className="font-medium" style={{ color: r.kind === "lift" ? "var(--bp-ink)" : "var(--endurance)" }}>
                     {r.name}
                   </div>
@@ -152,7 +154,7 @@ export function GlanceTable({ rows, week, onPick }: { rows: GlanceViewRow[]; wee
                   return (
                     <td
                       key={k}
-                      className={`px-[2px] py-[14px] ${
+                      className={`border-t border-[var(--bp-line)] px-[2px] py-[14px] ${
                         on
                           ? "bg-white/[0.06] font-bold text-[var(--bp-ink)]"
                           : `font-medium ${muted ? "text-[var(--bp-ink3)]" : "text-[var(--bp-ink)]"}`

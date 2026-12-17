@@ -380,7 +380,7 @@ describe("landing for direct visitors", () => {
     assert.doesNotMatch(`${page} ${EXPIRED_MESSAGE}`, /\bfree\b/i);
     assert.match(page, /No account needed\./);
     assert.match(page, /Already have a Blueprint\? Open it/);
-    assert.match(page, /Five steps on your background, training, goals and recovery\./);
+    assert.match(page, /Five quick steps on your training, goals and recovery\./);
   });
 
   it("uses valid heading markup: no block elements inside headings", () => {
@@ -427,7 +427,7 @@ describe("the paywall", () => {
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
     assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
-    assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages are written by AI/);
+    assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages may be written by AI/);
   });
 
   it("starts with payment disabled, until the server says it is available", () => {

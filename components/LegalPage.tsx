@@ -12,7 +12,7 @@ const LINK = "text-white underline underline-offset-4 hover:text-white/80";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-14">
+    <main className="mx-auto max-w-3xl py-14 sm:px-4">
       <h1 className="type-h1 text-white">{title}</h1>
       <p className="mt-4 text-white/70 leading-relaxed">
         <span className="font-semibold text-white">Effective date:</span> {LEGAL_EFFECTIVE_DATE}

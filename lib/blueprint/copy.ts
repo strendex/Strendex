@@ -99,8 +99,10 @@ const PHASE_FOCUS: Record<TemplateId, readonly [string, string, string]> = {
   ],
 };
 
-export function phaseFocus(template: TemplateId, phaseIndex: 0 | 1 | 2): string {
-  return PHASE_FOCUS[template][phaseIndex];
+/** `hasPaces` is false for run/walk plans, which never show a pace. */
+export function phaseFocus(template: TemplateId, phaseIndex: 0 | 1 | 2, hasPaces: boolean): string {
+  const focus = PHASE_FOCUS[template][phaseIndex];
+  return hasPaces ? focus : focus.replace("learning your paces", "learning the routine");
 }
 
 /** What changed from the week before, for the week note. */
@@ -119,13 +121,15 @@ export type WeekNoteContext = {
   /** "your 5K" for a time trial, null for an effort check. */
   runTestLabel: string | null;
   hasLifts: boolean;
+  /** False for run/walk plans, which never show a pace. */
+  hasPaces: boolean;
 };
 
 /** One short note per week, from what actually changes that week. */
 export function weekNote(week: number, change: WeekChange, ctx: WeekNoteContext): string {
   if (week === 1) {
     return ctx.maintenance
-      ? "Weights start at about 75–80% of your best and hold steady. Learn the routine and your paces."
+      ? `Weights start at about 75–80% of your best and hold steady. Learn the routine${ctx.hasPaces ? " and your paces" : ""}.`
       : "Weights start at about 75–80% of your best. Nothing should feel close to failing. Learn the routine.";
   }
   if (week === 2) {
@@ -151,7 +155,7 @@ export function weekNote(week: number, change: WeekChange, ctx: WeekNoteContext)
     if (parts.length === 0) return `Same as week 6: the last full week before the test.${reminder}`;
     return `Your heaviest week: ${joinWords(parts)}.${reminder}`;
   }
-  if (parts.length === 0) return "Same as last week. Own these weights and paces.";
+  if (parts.length === 0) return `Same as last week. Own these weights${ctx.hasPaces ? " and paces" : ""}.`;
   return `${week === 3 ? "First" : "Second"} step up: ${joinWords(parts)}.`;
 }
 
@@ -163,7 +167,7 @@ export const TEMPLATE_LABEL: Record<TemplateId, string> = {
 
 // ---- General guidance (once per plan) ---------------------------------------------
 
-export function guidanceText(hasPaces: boolean, missingLifts: LiftId[]): { paces: string; lifting: string[] } {
+export function guidanceText(hasPaces: boolean, repRanges: boolean, missingLifts: LiftId[]): { paces: string; lifting: string[] } {
   const paces = hasPaces
     ? "Paces are a guide, not a target to force. On hills, in heat, on trails or on tired legs, go by effort and let the pace drift. Easy runs should always feel conversational."
     : "Run by effort: easy means you can talk in full sentences, tempo means you can say a few words, and intervals are hard but controlled.";
@@ -172,8 +176,11 @@ export function guidanceText(hasPaces: boolean, missingLifts: LiftId[]): { paces
     "Then do the ramp-up sets shown in the session before the first working set of each lift.",
     "Reps in reserve: finish each working set with 1–2 good reps left; on sets of 5 and light sets, leave 2–3. Never grind a rep.",
     "Rest 2–3 minutes between working sets and 1–2 minutes between light sets.",
-    "Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.",
   ];
+  // Only for plans with sets like 5–8: fixed sets of 5 have no range to climb.
+  if (repRanges) {
+    lifting.push("Double progression: add a rep a week; when you hit the top of the range on every set, the planned weight goes up.");
+  }
   if (missingLifts.length > 0) {
     lifting.push(
       `No ${missingLifts.map((l) => lower(LIFT_SHORT[l])).join(" or ")} number was entered, so choose a weight you could lift 2–3 more times than written, and use it again for the week 8 test.`,

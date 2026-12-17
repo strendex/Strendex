@@ -188,7 +188,7 @@ function DeliveryContent({
     return (
       <div>
         <GeneratingScreen />
-        <p className="mx-auto max-w-xs text-center text-xs leading-relaxed text-white/40">
+        <p className="mx-auto max-w-xs text-center text-xs leading-relaxed text-white/65">
           {savedLink
             ? "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser or from your saved link."
             : "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser."}
@@ -270,7 +270,7 @@ function Centered({
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/60">{children}</p>
       </div>
       {reference ? (
-        <p className="mt-4 max-w-full text-xs text-white/45">
+        <p className="mt-4 max-w-full text-xs text-white/65">
           Order reference <span className="select-all break-all text-white/75">{reference}</span>
         </p>
       ) : null}

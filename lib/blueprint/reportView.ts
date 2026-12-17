@@ -84,14 +84,26 @@ export function summaryBars(result: BlueprintV2Result): SummaryBar[] {
   }
   if (!result.plan.flags.noRun) {
     const v = result.computed.endurancePercentile;
-    bars.push({ label: "Running", text: `${ordinal(v)} percentile`, value: v, kind: "run" });
+    bars.push({ label: "Endurance", text: `${ordinal(v)} percentile`, value: v, kind: "run" });
   }
   return bars;
 }
 
 // ---- Goal card -------------------------------------------------------------------
 
-export type GoalView = { big: string; caption: string; rows: { label: string; value: string }[] };
+export type GoalView = {
+  big: string;
+  caption: string;
+  rows: { label: string; value: string }[];
+  /** Said when the plan sets a run time but its week 8 only repeats an easy loop. */
+  note: string | null;
+};
+
+/** "5K" → "a 5K", "Half marathon" → "a half marathon", "3 miles" → "a 3-mile run". */
+function aRun(label: string): string {
+  if (label === "3 miles") return "a 3-mile run";
+  return `a ${/^\d/.test(label) ? label : lower(label)}`;
+}
 
 export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null {
   const w = (n: Record<WeightUnit, number>) => formatWeight(n[unit], unit);
@@ -107,6 +119,7 @@ export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null 
   const bigLift = bigIsRun ? null : lifts.find((l) => l.lift === focusLift) ?? lifts[0] ?? null;
   if (!bigIsRun && !bigLift) return null;
 
+  const easyLoopCheck = plan.flags.runTest.kind === "effort_check";
   let big: string;
   let caption: string;
   if (bigIsRun && run) {
@@ -118,7 +131,7 @@ export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null 
           : `${run.target.label}, your own target. Your ${run.benchmark.label} now: ${run.benchmark.time}`;
     } else {
       big = run.benchmark.time;
-      caption = `${run.benchmark.label}, hold and retest in week 8`;
+      caption = `${run.benchmark.label}, hold${easyLoopCheck ? "" : " and retest in week 8"}`;
     }
   } else {
     const l = bigLift!;
@@ -132,13 +145,17 @@ export function goalView(plan: TrainingPlan, unit: WeightUnit): GoalView | null 
     rows.push({ label: LIFT_SHORT[l.lift], value: l.target !== null ? `${w(l.current)} → ${w(l.target)}` : `hold ${w(l.current)}` });
   }
   if (run && !bigIsRun) {
-    const test = plan.flags.runTest.kind === "time_trial" ? "test in week 8" : "effort check in week 8";
+    const test = easyLoopCheck ? "effort check in week 8" : "test in week 8";
     rows.push({
       label: run.benchmark.label,
       value: run.target && run.target.label === run.benchmark.label ? `${run.benchmark.time} → ${run.target.time}` : `hold ${run.benchmark.time}, ${test}`,
     });
   }
-  return { big, caption, rows };
+  const note =
+    run && easyLoopCheck && (bigIsRun || run.target !== null)
+      ? `Your week 8 check is an easy loop, not ${aRun((run.target ?? run.benchmark).label)}.`
+      : null;
+  return { big, caption, rows, note };
 }
 
 // ---- Week panel ---------------------------------------------------------------------
@@ -519,4 +536,4 @@ export function scenarioRows(result: BlueprintV2Result, unit: WeightUnit): { row
 }
 
 export const DISCLAIMER =
-  "Scores and the plan are calculated by Strendex. Two short passages are written by AI from your results and answers. Training guidance, not medical advice.";
+  "Scores and the plan are calculated by Strendex. Two short passages may be written by AI from your results and answers. Training guidance, not medical advice.";

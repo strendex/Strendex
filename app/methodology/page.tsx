@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function MethodologyPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-14">
+    <main className="mx-auto max-w-3xl py-14 sm:px-4">
       <h1 className="type-h1 text-white">Methodology</h1>
       <p className="mt-4 text-white/70 leading-relaxed">
         Strendex benchmarks strength and endurance together, so you can see how both sides of your
@@ -51,24 +51,23 @@ export default function MethodologyPage() {
             <li>Athlete type</li>
             <li>Your strength and endurance balance, and what it means</li>
             <li>A shareable athlete card</li>
-            <li>The Performance Blueprint, a deeper breakdown of your result and what to train next</li>
           </ul>
         </section>
 
         <section>
           <h2 className="type-h3 text-white">Reference dataset</h2>
           <p className="mt-2 text-white/70 leading-relaxed">
-            Percentiles are currently measured against a provisional baseline of 519 entries, drawn
+            Percentiles are currently measured against a provisional dataset of 519 entries, drawn
             from legacy Strendex records created before the current data governance system.
           </p>
           <p className="mt-3 text-white/70 leading-relaxed">
             Those records contain a mix of early seeded, simulated athlete data and real self-reported
             submissions, and they do not reliably show which entry came from which source. For that
-            reason, Strendex does not describe the baseline as 519 verified or known-real athletes.
+            reason, Strendex does not describe the dataset as 519 verified or known-real athletes.
           </p>
           <p className="mt-3 text-white/70 leading-relaxed">
-            The baseline is frozen, so new submissions do not quietly change the population your score
-            is measured against. It is a provisional starting benchmark while cleaner observed athlete
+            The dataset is frozen, so new submissions do not quietly change the population your score
+            is measured against. It is a provisional starting point while cleaner observed athlete
             data is collected.
           </p>
         </section>

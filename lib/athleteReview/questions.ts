@@ -400,7 +400,7 @@ export const STEP_META: Record<
     sub: "This sets your plan's focus.",
   },
   4: {
-    kicker: "Recovery",
+    kicker: "Schedule",
     title: "Recovery",
     sub: "This sets how many days you train.",
   },

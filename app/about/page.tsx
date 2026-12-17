@@ -1,6 +1,6 @@
 export default function AboutPage() {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-14">
+      <main className="mx-auto max-w-3xl py-14 sm:px-4">
         <h1 className="type-h1 text-white">About Strendex</h1>
         <p className="mt-4 text-white/70 leading-relaxed">
           Strendex is a hybrid performance benchmarking platform built for athletes who train
@@ -32,7 +32,7 @@ export default function AboutPage() {
           <section>
             <h2 className="type-h3 text-white">Current stage</h2>
             <p className="mt-2 text-white/70 leading-relaxed">
-              Strendex is early. The current focus is improving the quality of the benchmark,
+              Strendex is early. The current focus is improving the quality of the reference dataset,
               collecting stronger real-world athlete data, and making the product more useful as
               more athletes test.
             </p>

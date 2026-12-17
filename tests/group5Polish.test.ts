@@ -22,8 +22,8 @@ describe("homepage copy", () => {
     assert.match(home, /3 miles, 5K, 10K, half or full marathon/);
   });
 
-  it("says publishing to the leaderboard is optional", () => {
-    assert.match(home, /Publishing your result is optional and does not affect your assessment\./);
+  it("says nothing about publishing while rankings are closed", () => {
+    assert.doesNotMatch(home, /Publishing your result/);
   });
 
   it("makes only the approved time estimate, and none in the calculator intro", () => {

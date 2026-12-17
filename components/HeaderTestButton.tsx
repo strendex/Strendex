@@ -27,7 +27,7 @@ export default function HeaderTestButton() {
     <Link
       href="/tool"
       onClick={() => trackAthleteReview("home_cta_clicked", { placement: "header" })}
-      className={`inline-flex h-8 items-center justify-center rounded-lg bg-accent px-3 text-xs font-semibold whitespace-nowrap text-[#0E1014] transition-[filter] duration-150 hover:brightness-[1.06] sm:h-9 sm:px-4`}
+      className="inline-flex h-10 items-center justify-center rounded-lg bg-accent px-4 text-xs font-semibold whitespace-nowrap text-canvas transition-[filter] duration-150 hover:brightness-[1.06]"
     >
       Test yourself
     </Link>
