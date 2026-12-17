@@ -88,7 +88,8 @@ export default function MethodologyPage() {
           <h2 className="type-h3 text-white">Reference dataset and rankings</h2>
           <p className="mt-2 text-white/70 leading-relaxed">
             These are separate systems. The reference dataset is what your percentiles are measured
-            against. Rankings are made up of results athletes choose to publish.
+            against. Rankings are not live yet. When they are, they will contain only results
+            athletes choose to publish.
           </p>
         </section>
 

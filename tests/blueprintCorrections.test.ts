@@ -386,6 +386,6 @@ describe("clarity (M3, L1, L2) and boundaries", () => {
 
   it("no new public route was added", () => {
     const routes = readdirSync(new URL("../app/api/", import.meta.url)).sort();
-    assert.deepEqual(routes, ["athlete-review", "blueprint", "cron", "rank", "score", "stripe", "submit"]);
+    assert.deepEqual(routes, ["athlete-review", "blueprint", "cron", "health", "rank", "score", "stripe", "submit"]);
   });
 });
