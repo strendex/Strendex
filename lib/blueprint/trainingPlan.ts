@@ -763,6 +763,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
         runTestLabel: test.kind === "time_trial" ? test.distanceLabel : null,
         hasLifts: liftDaysPerWeek > 0,
         hasPaces: showsPaces,
+        repRanges: hasRepRanges(dayList),
       }),
       totals: weekTotals(dayList, order),
       days: dayList,
@@ -771,7 +772,7 @@ export function buildTrainingPlan(input: PlanInput): TrainingPlan {
 
   const sessions = order.filter((c) => c !== "-").length;
   const missingLifts = planLifts.filter((l) => entered[l] === undefined);
-  const repRanges = weeks.some((w) => w.days.some((d) => d.lift?.sets.some((s) => s.reps.includes("–"))));
+  const repRanges = weeks.some((w) => hasRepRanges(w.days));
 
   return {
     version: 1,
@@ -1014,6 +1015,11 @@ function weekChange(
 }
 
 /** The paces that appear in at least one session. */
+/** Whether any set is a range like "5–8" rather than a fixed number. */
+function hasRepRanges(days: PlanDay[]): boolean {
+  return days.some((d) => d.lift?.sets.some((s) => s.reps.includes("–")));
+}
+
 function pacesUsed(weeks: PlanWeek[]): PaceZone[] {
   const used = new Set(weeks.flatMap((w) => w.days.flatMap((d) => d.run?.zones ?? [])));
   return (["easy", "tempo", "interval", "test"] as const).filter((z) => used.has(z));

@@ -123,6 +123,8 @@ export type WeekNoteContext = {
   hasLifts: boolean;
   /** False for run/walk plans, which never show a pace. */
   hasPaces: boolean;
+  /** Whether this week has sets like 5–8; fixed sets of 5 have no extra rep to aim for. */
+  repRanges: boolean;
 };
 
 /** One short note per week, from what actually changes that week. */
@@ -133,6 +135,7 @@ export function weekNote(week: number, change: WeekChange, ctx: WeekNoteContext)
       : "Weights start at about 75–80% of your best. Nothing should feel close to failing. Learn the routine.";
   }
   if (week === 2) {
+    if (!ctx.repRanges) return "Same weights and runs as week 1. Keep the same reps and make each one cleaner.";
     return ctx.focusLift
       ? `Same weights and runs as week 1. Aim to get more reps on every ${lower(LIFT_SHORT[ctx.focusLift])} set.`
       : "Same weights and runs as week 1. Aim for an extra rep where you can.";

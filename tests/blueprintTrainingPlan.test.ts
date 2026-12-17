@@ -605,6 +605,13 @@ describe("session text (fixes 3 and 4)", () => {
     }
   });
 
+  it("asks for an extra rep in week 2 only when a set has a rep range", () => {
+    for (const { name, p } of ALL) {
+      const ranges = p.weeks[1].days.some((d) => d.lift?.sets.some((s) => s.reps.includes("–")));
+      assert.equal(/extra rep|more reps/.test(p.weeks[1].note), ranges, name);
+    }
+  });
+
   it("never mentions paces to an athlete whose plan shows none", () => {
     const withoutPaces = ALL.filter(({ p }) => !p.paces?.used.length);
     assert.ok(withoutPaces.length > 0);

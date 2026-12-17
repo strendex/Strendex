@@ -1513,7 +1513,7 @@ export default function ToolPage() {
                       className="mt-6 scroll-mt-24 space-y-6"
                     >
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="type-label text-white/40">Athlete type</div>
+                        <div className="type-label text-white/65">Athlete type</div>
                         {archetype && archetypeInfo ? (
                           <>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1535,7 +1535,7 @@ export default function ToolPage() {
                       </div>
 
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="type-label text-white/40">Performance signature</div>
+                        <div className="type-label text-white/65">Performance signature</div>
                         <div className="mt-4 grid place-items-center rounded-2xl border border-hairline bg-surface p-5 md:p-4">
                           <StrendexChart data={chartData} />
                         </div>
@@ -1653,8 +1653,8 @@ export default function ToolPage() {
             <div style={{ fontSize: "12px", letterSpacing: "0.2em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
               Hybrid Score
             </div>
-            <div style={{
-      fontSize: "clamp(72px, 22vw, 100px)", fontWeight: 700, lineHeight: 0.9, letterSpacing: "-0.05em",
+            <div className="type-score" style={{
+      fontSize: "clamp(68px, 20vw, 92px)", lineHeight: 0.9,
       color: "#DFFF00", marginTop: "10px",
       WebkitTextFillColor: "#DFFF00",
             }}>
@@ -1725,7 +1725,7 @@ export default function ToolPage() {
                       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
                         <div className="flex items-center justify-between px-5 py-4">
                           <div>
-                            <div className="type-label text-white/40">Tiers</div>
+                            <div className="type-label text-white/65">Tiers</div>
                             <div className="mt-1 text-base font-semibold text-white">Where your score sits</div>
                           </div>
                           {LEADERBOARD_PLACEMENT_AVAILABLE ? (
@@ -1740,7 +1740,7 @@ export default function ToolPage() {
 
                         <div className="border-t border-white/10">
                           <table className="w-full text-left text-sm">
-                            <thead className="bg-white/[0.03] type-label text-white/40">
+                            <thead className="bg-white/[0.03] type-label text-white/65">
                               <tr>
                                 <th className="px-5 py-3 font-semibold">Tier</th>
                                 <th className="px-5 py-3 font-semibold">Score</th>
