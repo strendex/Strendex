@@ -195,6 +195,14 @@ describe("what this plan assumes", () => {
     assert.doesNotMatch(page, /\$|\bpay\b|payment|price|purchase|\bbuy/i);
   });
 
+  it("is at the top of step 1 for everyone, before the first question, and on no other step", () => {
+    const page = step(1, {});
+    const at = page.indexOf("For barbell training and running.");
+    assert.ok(page.indexOf("Your experience sets what's realistic.") > 0);
+    assert.ok(at > page.indexOf("Your experience sets what's realistic.") && at < page.indexOf("How old are you?"), page.slice(0, 300));
+    for (const n of [2, 3, 4] as const) assert.ok(!step(n, answersFor()).includes("For barbell training and running."), String(n));
+  });
+
   it("is on the paywall above the pay button, and on the intro", () => {
     assert.ok(paywall(answersFor()).includes("Needs a barbell, plates, a squat rack and a bench. Not adapted to injuries."));
     const source = read("../app/athlete-review/components/PaywallScreen.tsx");

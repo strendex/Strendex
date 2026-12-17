@@ -17,6 +17,7 @@ import type { GoalProblem } from "@/lib/athleteReview/goalCheck";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type { AssessmentAnswers, UnitSystem } from "@/lib/athleteReview/types";
 import { bringIntoView, keepFieldVisible } from "@/lib/ui/screen";
+import { BARBELL_LINE } from "@/lib/athleteReview/safetyCopy";
 import { Under16Notice } from "./notices";
 import {
   ClearButton,
@@ -156,6 +157,8 @@ export default function AssessmentStep({
         title={meta.title}
         sub={meta.sub}
       />
+      {/* Most people arrive here from the score page, past the intro: they learn what the plan needs before answering anything. */}
+      {step === 1 ? <p className="mt-1.5 text-sm leading-relaxed text-white/65">{BARBELL_LINE}</p> : null}
       <div className="mt-8 space-y-9">
         {questions.map((q) => {
           const value = answers[q.id];
