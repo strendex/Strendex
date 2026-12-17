@@ -14,15 +14,19 @@
 
 import {
   RUN_DISTANCES,
-  SUBMISSION_CANONICAL_ENDURANCE_SECONDS,
+  engineFor,
   hasOnlyAllowedKeys,
   isPlainObject,
   isRunDistance,
-  toCanonicalEnduranceSeconds,
+  isScoreVersion,
+  isSex,
   type RunDistance,
+  type Sex,
 } from "@/lib/scoring/core";
 
 export type ValidatedBenchmark = {
+  /** Present exactly when the score version ranks within sex. */
+  sex?: Sex;
   bodyweightKg: number;
   benchKg: number | null;
   squatKg: number | null;
@@ -57,7 +61,12 @@ export function validateBenchmark(
     return { ok: false, error: "Benchmark must be an object." };
   }
 
+  // Every rule below is the one the result was scored under. A version this code
+  // does not know is checked as 2.0.0 here and refused when the report is built.
+  const engine = engineFor(isScoreVersion(raw.score_version) ? raw.score_version : "2.0.0");
+
   const allowed = [
+    ...(engine.usesSex ? ["sex"] : []),
     "bodyweight_kg",
     "endurance_seconds",
     "bench_kg",
@@ -98,6 +107,9 @@ export function validateBenchmark(
   ) {
     return { ok: false, error: "Deadlift must be between 20 and 454 kg." };
   }
+  if (engine.usesSex && (!isSex(raw.sex) || [bench, squat, deadlift, endurance].includes(null))) {
+    return { ok: false, error: RECALCULATE_MESSAGE, recalculate: true };
+  }
   if (bench === null && squat === null && deadlift === null && endurance === null) {
     return { ok: false, error: "At least one lift or an endurance time is required." };
   }
@@ -110,13 +122,13 @@ export function validateBenchmark(
   if (deadlift !== null && deadlift / bw > 4.5) {
     return { ok: false, error: "Deadlift-to-bodyweight ratio looks unrealistic." };
   }
-  // Canonical (half-marathon-equivalent) seconds. The submission window, not
-  // the 4200-28800 dataset eligibility bound, which stays unchanged.
+  // The run as stored: half-marathon seconds in 2.0.0, 5K seconds in 3.0.0. The
+  // submission window, not the 4200-28800 dataset eligibility bound.
   if (
     endurance !== null &&
     (!Number.isFinite(endurance) ||
-      endurance < SUBMISSION_CANONICAL_ENDURANCE_SECONDS.min ||
-      endurance > SUBMISSION_CANONICAL_ENDURANCE_SECONDS.max)
+      endurance < engine.storedRange.min ||
+      endurance > engine.storedRange.max)
   ) {
     return { ok: false, error: "Endurance time looks out of range." };
   }
@@ -151,7 +163,7 @@ export function validateBenchmark(
     }
     // Server-derived, never taken from the client: the entered run must convert
     // to exactly the canonical seconds this result was scored from.
-    if (toCanonicalEnduranceSeconds(runSeconds, runDistance) !== endurance) {
+    if (engine.runToStored(runSeconds, runDistance) !== endurance) {
       return { ok: false, error: RECALCULATE_MESSAGE, recalculate: true };
     }
     run = { distance: runDistance, seconds: runSeconds };
@@ -174,6 +186,7 @@ export function validateBenchmark(
   return {
     ok: true,
     benchmark: {
+      ...(engine.usesSex && isSex(raw.sex) ? { sex: raw.sex } : {}),
       bodyweightKg: bw,
       benchKg: bench,
       squatKg: squat,

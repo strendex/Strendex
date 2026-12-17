@@ -15,7 +15,7 @@
 import OpenAI from "openai";
 
 import { computeScore, type ScoringDataset } from "@/lib/scoring";
-import { SCORE_VERSION, ScoringError, assertDatasetUsable } from "@/lib/scoring/core";
+import { ScoringError, assertDatasetUsable, isScoreVersion, referenceFor } from "@/lib/scoring/core";
 import { diagnose } from "@/lib/athleteReview/diagnosis";
 import type { AiTextModelSettings } from "@/lib/athleteReview/modelSettings";
 import { computeScenarios } from "@/lib/athleteReview/scenarios";
@@ -43,7 +43,7 @@ import type { ScoreRepository } from "@/lib/server/scoreRepository";
  * tests/blueprintDelivery.test.ts fails until it does. Checkout refuses to sell
  * a version that is not listed. Never remove an entry.
  */
-export const SOLD_SCORE_VERSIONS: readonly string[] = ["2.0.0"];
+export const SOLD_SCORE_VERSIONS: readonly string[] = ["2.0.0", "3.0.0"];
 
 type DatasetLoader = Pick<ScoreRepository, "loadDatasetVersion">;
 
@@ -82,40 +82,45 @@ export async function prepareBlueprint(
 ): Promise<{ ok: true; prepared: PreparedBlueprint } | { ok: false; code: PrepareFailure }> {
   const { benchmark, answers } = snapshot;
 
-  if (benchmark.scoreVersion !== SCORE_VERSION || !SOLD_SCORE_VERSIONS.includes(benchmark.scoreVersion)) {
+  // The order's own version, whichever one the site uses now.
+  const version = benchmark.scoreVersion;
+  if (!isScoreVersion(version) || !SOLD_SCORE_VERSIONS.includes(version)) {
     return { ok: false, code: "score_version_unsupported" };
   }
 
   let dataset: ScoringDataset;
   let datasetVersionId: string;
   try {
-    const frozen = await datasets.loadDatasetVersion(benchmark.datasetVersionId);
+    const frozen = await datasets.loadDatasetVersion(benchmark.datasetVersionId, version);
     if (!frozen || frozen.scoreVersion !== benchmark.scoreVersion) return { ok: false, code: "dataset_missing" };
 
     // The same usability gate the canonical scorer applies: computeScore below
     // would otherwise fall back to a raw index on an undersized population.
-    assertDatasetUsable(frozen);
+    assertDatasetUsable(frozen, version);
     datasetVersionId = frozen.datasetVersionId;
-    dataset = { strengthScores: frozen.strengthReference, enduranceScores: frozen.enduranceReference };
+    const reference = referenceFor(frozen, benchmark.sex);
+    dataset = { strengthScores: reference.strength, enduranceScores: reference.endurance };
   } catch (error: unknown) {
     if (error instanceof ScoringError) return { ok: false, code: "dataset_unusable" };
     throw error;
   }
 
   const input = {
+    sex: benchmark.sex,
     bodyweightKg: benchmark.bodyweightKg,
     benchKg: benchmark.benchKg,
     squatKg: benchmark.squatKg,
     deadliftKg: benchmark.deadliftKg,
     enduranceSeconds: benchmark.enduranceSeconds,
   };
-  const computed = computeScore(input, dataset);
+  const computed = computeScore(input, dataset, version);
   const scenarios = computeScenarios({
     input,
     dataset,
     current: computed,
     primaryGoal: answers.primaryGoal,
     priorityLift: answers.priorityLift,
+    version,
   });
 
   // The report's numeric findings, from the canonical score and scenarios only.
@@ -126,6 +131,7 @@ export async function prepareBlueprint(
     squatKg: benchmark.squatKg,
     deadliftKg: benchmark.deadliftKg,
     run: benchmark.run,
+    scoreVersion: version,
   });
 
   const computedFacts: AthleteReviewComputed = {
@@ -262,7 +268,7 @@ export async function writeAiText(
   // `error` is a fixed code (AI_TEXT_ERROR_CODES), never the model's text.
   const result = validateAiText(parsed, prepared.facts);
   if (!result.ok) return unusable("text_invalid", result.error);
-  return { ok: true, aiText: { summaryLead: summaryLeadFor(prepared.facts.scores), ...result.text }, usage };
+  return { ok: true, aiText: { summaryLead: summaryLeadFor(prepared.facts.scores, prepared.facts.athlete.newTo), ...result.text }, usage };
 }
 
 /** The stored v2 report: the engine's plan and facts, and the three texts. */

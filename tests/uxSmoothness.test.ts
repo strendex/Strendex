@@ -93,6 +93,7 @@ describe("run-time boxes", () => {
       const built = buildScoreRequestDraft({
         displayName: "",
         unitSystem: "lb",
+        sex: "male",
         bodyweight: "195",
         bench: "275",
         squat: "365",

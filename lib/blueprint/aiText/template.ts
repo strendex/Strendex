@@ -122,5 +122,5 @@ function why(f: AiTextFacts): string {
 }
 
 export function writeTemplateText(f: AiTextFacts): BlueprintAiText {
-  return { summaryLead: summaryLeadFor(f.scores), summary: summary(f), why: why(f) };
+  return { summaryLead: summaryLeadFor(f.scores, f.athlete.newTo), summary: summary(f), why: why(f) };
 }

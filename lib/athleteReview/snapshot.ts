@@ -2,7 +2,7 @@
 // sessionStorage only — versioned, validated, and safe against corrupt data.
 // Snapshot scores are display-only; the server always re-derives from raw inputs.
 
-import { isRunDistance } from "@/lib/scoring/core";
+import { isRunDistance, isSex } from "@/lib/scoring/core";
 import { isDistanceUnit, type DistanceUnit } from "./runVolume";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "./types";
 
@@ -140,6 +140,7 @@ export function readSnapshot(): SnapshotState {
       v: 1,
       savedAt: s.savedAt,
       inputs: {
+        ...(isSex(inputs.sex) ? { sex: inputs.sex } : {}),
         bodyweightKg: inputs.bodyweightKg,
         benchKg: numOrNull(inputs.benchKg),
         squatKg: numOrNull(inputs.squatKg),

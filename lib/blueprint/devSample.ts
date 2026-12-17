@@ -12,7 +12,7 @@ import { diagnose } from "@/lib/athleteReview/diagnosis";
 import { computeScenarios } from "@/lib/athleteReview/scenarios";
 import type { AssessmentAnswers, AthleteReviewComputed } from "@/lib/athleteReview/types";
 import { computeScore, type ScoringDataset } from "@/lib/scoring";
-import { SCORE_VERSION, toCanonicalEnduranceSeconds, toKilograms, type RunDistance } from "@/lib/scoring/core";
+import { toCanonicalEnduranceSeconds, toKilograms, type RunDistance } from "@/lib/scoring/core";
 import { buildSnapshot } from "@/lib/server/payments/questionnaire";
 
 import { aiTextFacts } from "./aiText/facts";
@@ -25,6 +25,8 @@ const REF = Array.from({ length: 60 }, (_, i) => Math.max(0, Math.min(100, 40 + 
 /** A fixed, simulated reference population. */
 export const PLAN_DATASET: ScoringDataset = { strengthScores: REF, enduranceScores: REF };
 const DATASET_ID = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+/** The samples are built on 2.0.0, with no sex. The plan engine is the same for every version. */
+const SAMPLE_SCORE_VERSION = "2.0.0";
 
 /** The reference athlete's answers: experienced, consistent, no recovery or injury limit. */
 export const BASE_ANSWERS: AssessmentAnswers = {
@@ -97,7 +99,7 @@ export function buildAthlete(spec: AthleteSpec): { input: PlanInput; computed: A
       run_seconds: run?.seconds ?? null,
       unit_system: spec.unit,
       dataset_version_id: DATASET_ID,
-      score_version: SCORE_VERSION,
+      score_version: SAMPLE_SCORE_VERSION,
     },
     answersFor(spec.answers),
   );
@@ -110,7 +112,7 @@ export function buildAthlete(spec: AthleteSpec): { input: PlanInput; computed: A
     deadliftKg: benchmark.deadliftKg,
     enduranceSeconds: benchmark.enduranceSeconds,
   };
-  const computed = computeScore(scoring, PLAN_DATASET);
+  const computed = computeScore(scoring, PLAN_DATASET, SAMPLE_SCORE_VERSION);
   const scenarios = computeScenarios({
     input: scoring,
     dataset: PLAN_DATASET,

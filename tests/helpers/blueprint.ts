@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { QUESTIONS } from "../../lib/athleteReview/questions";
 import type { AssessmentAnswers } from "../../lib/athleteReview/types";
-import { SCORE_VERSION, datasetConfidence } from "../../lib/scoring/core";
+import { datasetConfidence } from "../../lib/scoring/core";
 import type {
   ClaimResult,
   FailedAttempt,
@@ -20,6 +20,7 @@ import type {
 import { computeDatasetHash } from "../../lib/server/hashing";
 import { buildSnapshot, type BlueprintSnapshot } from "../../lib/server/payments/questionnaire";
 import { REVIEW_CAP_KEY } from "../../lib/server/reviewCap";
+import { SCORE_VERSION } from "./v2";
 
 export const DATASET = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const REF = Array.from({ length: 60 }, (_, i) => Math.max(0, Math.min(100, 40 + ((i % 21) - 10) * 3)));

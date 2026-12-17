@@ -9,7 +9,7 @@
  * conversion in lib/scoring/core MUST bump this. Results are only comparable to
  * other results with the same score version AND the same dataset version.
  */
-export const SCORE_VERSION = "2.0.0";
+export const SCORE_VERSION = "3.0.0";
 
 /** Hybrid Score = 50% strength percentile + 50% endurance percentile. */
 export const SCORE_WEIGHTS = {
@@ -52,8 +52,12 @@ export const DATASET_CONFIDENCE_THRESHOLDS = {
  *   legacy_mixed_provisional  — pre-governance rows of unknown origin. The
  *                               transitional bootstrap only; never presented as
  *                               verified.
+ *   modelled_public           — built from public competition results and
+ *                               published studies (scripts/scoring-dataset).
+ *                               Not a list of Strendex users, and never
+ *                               presented as one.
  */
-export const DATASET_KINDS = ["observed", "legacy_mixed_provisional"] as const;
+export const DATASET_KINDS = ["observed", "legacy_mixed_provisional", "modelled_public"] as const;
 
 /** Reference index values are percentages of the index scale. */
 export const REFERENCE_VALUE_BOUNDS = { min: 0, max: 100 } as const;
@@ -98,8 +102,8 @@ export const VALIDATION_BOUNDS = {
  * Wider at the bottom than the dataset eligibility bound above, so athletes
  * faster than a 1:10:00 half equivalent can be scored. It does not change how
  * anything is scored: the endurance index already reaches 100 at
- * ENDURANCE_INDEX_MIN_SEC and is clamped there. Validation-only change, so
- * SCORE_VERSION stays 2.0.0.
+ * ENDURANCE_INDEX_MIN_SEC and is clamped there. Validation-only change, so it
+ * did not need a new score version. Used by 2.0.0 only.
  *
  * The database mirrors this in submissions_canonical_endurance_range
  * (migrations/20260928_01_submissions_canonical_endurance_fast_runners.sql).

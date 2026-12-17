@@ -1,0 +1,48 @@
+{
+  "male": {
+    "referenceBodyweightKg": 80.0,
+    "lifts": {
+      "squat": {
+        "bodyweightSquared": -0.52712536,
+        "bodyweight": 0.74443673,
+        "centreLogKg": 4.89855907,
+        "spread": 0.25746948
+      },
+      "bench": {
+        "bodyweightSquared": -0.48030073,
+        "bodyweight": 0.76054496,
+        "centreLogKg": 4.55473371,
+        "spread": 0.25277047
+      },
+      "deadlift": {
+        "bodyweightSquared": -0.53137993,
+        "bodyweight": 0.58843715,
+        "centreLogKg": 5.05838472,
+        "spread": 0.2422771
+      }
+    }
+  },
+  "female": {
+    "referenceBodyweightKg": 65.0,
+    "lifts": {
+      "squat": {
+        "bodyweightSquared": -0.6803487,
+        "bodyweight": 0.58543627,
+        "centreLogKg": 4.38921263,
+        "spread": 0.29998836
+      },
+      "bench": {
+        "bodyweightSquared": -0.6222608,
+        "bodyweight": 0.54476528,
+        "centreLogKg": 3.88266959,
+        "spread": 0.26869933
+      },
+      "deadlift": {
+        "bodyweightSquared": -0.57650094,
+        "bodyweight": 0.49169919,
+        "centreLogKg": 4.61917786,
+        "spread": 0.25564318
+      }
+    }
+  }
+}

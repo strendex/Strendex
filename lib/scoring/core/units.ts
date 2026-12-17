@@ -40,6 +40,12 @@ export const CANONICAL_RUN_DISTANCE: RunDistanceId = "half";
 /**
  * Riegel exponent. Preserved from the v1 calculator (1.06) — centralised here so
  * there is exactly one copy and it is covered by tests.
+ *
+ * Two uses: score version 2.0.0, and the Blueprint's training paces
+ * (lib/blueprint/paces.ts). Score version 3.0.0 deliberately does NOT use it:
+ * its scoring conversion is fitted to runners (./v3/endurance.ts) and changes
+ * with distance and pace. The two are meant to differ. Do not "fix" either to
+ * match the other.
  */
 export const RIEGEL_EXPONENT = 1.06;
 

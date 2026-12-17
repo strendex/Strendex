@@ -4,13 +4,9 @@
 // dataset is always internally consistent and a deliberately broken one is
 // broken in exactly one named way.
 
-import {
-  SCORE_VERSION,
-  datasetConfidence,
-  type DatasetKind,
-  type ScoringDatasetSnapshot,
-} from "../../lib/scoring/core";
+import { datasetConfidence, type DatasetKind, type ScoringDatasetSnapshot } from "../../lib/scoring/core";
 import { computeDatasetHash } from "../../lib/server/hashing";
+import { SCORE_VERSION } from "./v2";
 
 /** `below` members under the athlete's index, `above` members over it. */
 export function around(index: number, below: number, above: number): number[] {

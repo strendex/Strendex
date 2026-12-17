@@ -62,7 +62,7 @@ export const ARCHETYPE_COPY: Record<
   "BASE BUILDER": {
     tagline: "Early stage — build the foundation.",
     description:
-      "You haven’t filled enough stats yet (or they’re very low). The goal is consistent training and clean technique.",
+      "At least one side still has plenty of room to grow. The goal is consistent training and clean technique.",
     focus:
       "Start simple: 3 days lifting + 2 days easy running each week. Retest your numbers after 6–8 weeks.",
   },

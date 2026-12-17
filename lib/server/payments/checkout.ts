@@ -38,7 +38,7 @@ import {
   BLUEPRINT_TAX_BEHAVIOR,
   BLUEPRINT_TAX_CODE,
 } from "./product";
-import { SNAPSHOT_SCHEMA_VERSION, buildSnapshot, type BlueprintSnapshot } from "./questionnaire";
+import { buildSnapshot, snapshotSchemaVersion, type BlueprintSnapshot } from "./questionnaire";
 import { readSameSiteJson } from "./requestGuard";
 
 const ROUTE = "/api/blueprint/checkout";
@@ -189,7 +189,7 @@ export async function handleCheckout(req: Request, deps: CheckoutDeps) {
         idempotencyKey,
         requestFingerprint: questionnaireFingerprint(token, built.canonical),
         snapshot: built.snapshot,
-        snapshotVersion: SNAPSHOT_SCHEMA_VERSION,
+        snapshotVersion: snapshotSchemaVersion(built.snapshot),
         livemode: deps.config.livemode,
         amountCents: BLUEPRINT_AMOUNT_CENTS,
         currency: BLUEPRINT_CURRENCY,

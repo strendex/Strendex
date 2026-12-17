@@ -15,7 +15,7 @@ import { buildCheckoutRequest, startCheckout, type CheckoutProblem } from "../li
 import { BLUEPRINT_PRICE } from "../lib/athleteReview/pricing";
 import { QUESTIONS } from "../lib/athleteReview/questions";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "../lib/athleteReview/types";
-import { SCORE_VERSION, poundsToKilograms, toCanonicalEnduranceSeconds, type RunDistance } from "../lib/scoring/core";
+import { poundsToKilograms, toCanonicalEnduranceSeconds, type RunDistance } from "../lib/scoring/core";
 import {
   LOCAL_COOKIE_NAME,
   SECURE_COOKIE_NAME,
@@ -69,6 +69,7 @@ import {
 import * as checkoutRoute from "../app/api/blueprint/checkout/route";
 import * as cleanupRoute from "../app/api/cron/blueprint-cleanup/route";
 import * as webhookRoute from "../app/api/stripe/webhook/route";
+import { SCORE_VERSION } from "./helpers/v2";
 
 const STAGING = "rnifjhxnxopyrueakxpz";
 const PRODUCTION = "rgnwrlivldzqeaxhhvet";

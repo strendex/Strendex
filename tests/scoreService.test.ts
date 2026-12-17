@@ -4,7 +4,6 @@ import { describe, it } from "node:test";
 
 import {
   POUNDS_PER_KILOGRAM,
-  SCORE_VERSION,
   ScoringError,
   type ScoringDatasetSnapshot,
   type ScoringErrorCode,
@@ -14,12 +13,9 @@ import type {
   PersistedResult,
   ScoreRepository,
 } from "../lib/server/scoreRepository";
-import {
-  SCORE_REQUEST_FIELDS,
-  createCanonicalResult,
-  type ScoreRequestFields,
-} from "../lib/server/scoreService";
+import { SCORE_REQUEST_FIELDS, type ScoreRequestFields } from "../lib/server/scoreService";
 import { around, makeSnapshot } from "./helpers/dataset";
+import { SCORE_VERSION, createCanonicalResult } from "./helpers/v2";
 
 /** Athlete scores 50 against this dataset (strengthIndex 66.9 / endurance 59.1). */
 const MID_DATASET = makeSnapshot(around(66.9, 20, 20), around(59.1, 20, 20), {
@@ -497,6 +493,7 @@ describe("client-supplied values", () => {
       "run_seconds",
       "visibility",
       "idempotency_key",
+      "sex",
     ]);
   });
 });

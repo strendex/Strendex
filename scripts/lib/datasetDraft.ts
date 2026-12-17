@@ -91,11 +91,17 @@ export function parseReferenceRow(row: {
   return { strengthIndex, enduranceIndex };
 }
 
+/** Women's values, when the score version ranks within sex. */
+type FemaleReference = { strengthReference: number[]; enduranceReference: number[] };
+
 export type DraftDatasetCandidate = {
   label: string;
   kind: DatasetKind;
+  /** Defaults to the version the site uses. */
+  scoreVersion?: string;
   strengthReference: number[];
   enduranceReference: number[];
+  female?: FemaleReference;
   sourceCounts: Record<string, number>;
 };
 
@@ -105,6 +111,7 @@ export type PreparedDraft = {
   scoreVersion: string;
   strengthReference: number[];
   enduranceReference: number[];
+  female?: FemaleReference;
   eligibleSampleSize: number;
   confidence: ReturnType<typeof datasetConfidence>;
   datasetHash: string;
@@ -120,7 +127,8 @@ export class DatasetDraftError extends Error {}
 export function prepareDraft(
   candidate: DraftDatasetCandidate,
 ): PreparedDraft {
-  const { strengthReference, enduranceReference } = candidate;
+  const { strengthReference, enduranceReference, female } = candidate;
+  const scoreVersion = candidate.scoreVersion ?? SCORE_VERSION;
 
   if (strengthReference.length !== enduranceReference.length) {
     throw new DatasetDraftError(
@@ -128,7 +136,19 @@ export function prepareDraft(
     );
   }
 
-  for (const value of [...strengthReference, ...enduranceReference]) {
+  if (
+    female &&
+    (female.strengthReference.length !== strengthReference.length ||
+      female.enduranceReference.length !== strengthReference.length)
+  ) {
+    throw new DatasetDraftError("The women's reference arrays differ in length from the men's.");
+  }
+
+  for (const value of [
+    ...strengthReference,
+    ...enduranceReference,
+    ...(female ? [...female.strengthReference, ...female.enduranceReference] : []),
+  ]) {
     if (
       !Number.isFinite(value) ||
       value < REFERENCE_VALUE_BOUNDS.min ||
@@ -151,19 +171,21 @@ export function prepareDraft(
   const confidence = datasetConfidence(eligibleSampleSize);
 
   const datasetHash = computeDatasetHash({
-    scoreVersion: SCORE_VERSION,
+    scoreVersion,
     datasetKind: candidate.kind,
     eligibleSampleSize,
     strengthReference,
     enduranceReference,
+    female,
   });
 
   return {
     label: candidate.label,
     kind: candidate.kind,
-    scoreVersion: SCORE_VERSION,
+    scoreVersion,
     strengthReference,
     enduranceReference,
+    ...(female ? { female } : {}),
     eligibleSampleSize,
     confidence,
     datasetHash,
@@ -214,6 +236,12 @@ export async function insertDraft(
       frozen: false,
       strength_reference: draft.strengthReference,
       endurance_reference: draft.enduranceReference,
+      ...(draft.female
+        ? {
+            strength_reference_female: draft.female.strengthReference,
+            endurance_reference_female: draft.female.enduranceReference,
+          }
+        : {}),
       eligible_sample_size: draft.eligibleSampleSize,
       source_counts: draft.sourceCounts,
       dataset_hash: draft.datasetHash,

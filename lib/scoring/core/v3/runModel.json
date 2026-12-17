@@ -1,0 +1,23 @@
+{
+  "10k": {
+    "intercept": -0.77837684,
+    "slope": 1.00369964,
+    "fromSeconds": 1966,
+    "toSeconds": 4537,
+    "runners": 468
+  },
+  "half": {
+    "intercept": -1.27328909,
+    "slope": 0.96783224,
+    "fromSeconds": 4567,
+    "toSeconds": 9706,
+    "runners": 780
+  },
+  "marathon": {
+    "intercept": -1.28620689,
+    "slope": 0.88885293,
+    "fromSeconds": 9394,
+    "toSeconds": 19710,
+    "runners": 411
+  }
+}

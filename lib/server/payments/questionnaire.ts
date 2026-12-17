@@ -10,7 +10,9 @@ import { validateBenchmark, type ValidatedBenchmark } from "@/lib/athleteReview/
 import { validateAnswers, withoutRetiredAnswers } from "@/lib/athleteReview/questions";
 import type { AssessmentAnswers } from "@/lib/athleteReview/types";
 
+/** 1: score version 2.0.0, no sex. 2: a benchmark that carries sex. Both stay readable for ever. */
 export const SNAPSHOT_SCHEMA_VERSION = 1;
+export const SNAPSHOT_SCHEMA_VERSION_WITH_SEX = 2;
 
 export type BlueprintSnapshot = {
   benchmark: ValidatedBenchmark;
@@ -20,6 +22,10 @@ export type BlueprintSnapshot = {
 export type SnapshotResult =
   | { ok: true; snapshot: BlueprintSnapshot; canonical: string }
   | { ok: false; code: "INVALID_BENCHMARK" | "RECALCULATE" | "INVALID_ANSWERS"; message: string };
+
+export function snapshotSchemaVersion(snapshot: BlueprintSnapshot): number {
+  return snapshot.benchmark.sex === undefined ? SNAPSHOT_SCHEMA_VERSION : SNAPSHOT_SCHEMA_VERSION_WITH_SEX;
+}
 
 /** JSON with sorted keys and no undefined values: the same input always gives the same text. */
 export function canonicalJson(value: unknown): string {
@@ -58,13 +64,14 @@ export function buildSnapshot(benchmarkRaw: unknown, answersRaw: unknown): Snaps
  * this code stored.
  */
 export function readStoredSnapshot(version: unknown, stored: unknown): BlueprintSnapshot | null {
-  if (version !== SNAPSHOT_SCHEMA_VERSION) return null;
+  if (version !== SNAPSHOT_SCHEMA_VERSION && version !== SNAPSHOT_SCHEMA_VERSION_WITH_SEX) return null;
   if (!isRecord(stored) || !isRecord(stored.benchmark) || !isRecord(stored.answers)) return null;
 
   const b = stored.benchmark;
   const run = isRecord(b.run) ? b.run : null;
   const rebuilt = buildSnapshot(
     {
+      ...(b.sex === undefined ? {} : { sex: b.sex }),
       bodyweight_kg: b.bodyweightKg,
       bench_kg: b.benchKg,
       squat_kg: b.squatKg,
@@ -79,7 +86,9 @@ export function readStoredSnapshot(version: unknown, stored: unknown): Blueprint
     stored.answers,
   );
   const expected = canonicalJson({ ...stored, answers: withoutRetiredAnswers(stored.answers) });
-  return rebuilt.ok && rebuilt.canonical === expected ? rebuilt.snapshot : null;
+  return rebuilt.ok && rebuilt.canonical === expected && snapshotSchemaVersion(rebuilt.snapshot) === version
+    ? rebuilt.snapshot
+    : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  SCORE_VERSION,
   buildDatasetHashPayload,
   buildRequestFingerprintPayload,
   isSha256Hex,
@@ -14,6 +13,7 @@ import {
   computeRequestFingerprint,
   sha256Hex,
 } from "../lib/server/hashing";
+import { SCORE_VERSION } from "./helpers/v2";
 
 const REQUEST: RequestFingerprintInput = {
   scoreVersion: SCORE_VERSION,

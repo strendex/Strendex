@@ -38,6 +38,7 @@ import {
 } from "@/lib/scoring/core";
 import type {
   RunDistance,
+  Sex,
   UnitSystem,
   Visibility,
 } from "@/lib/scoring/core";
@@ -77,6 +78,8 @@ export const ANONYMOUS_NAME = "Anonymous";
 export type ScoreFormValues = {
   displayName: string;
   unitSystem: UnitSystem;
+  /** Null until chosen: there is no default. */
+  sex: Sex | null;
   bodyweight: string;
   bench: string;
   squat: string;
@@ -96,6 +99,7 @@ export type ScoreFormValues = {
 export type ScoreRequestDraft = {
   display_name: string;
   unit_system: UnitSystem;
+  sex: Sex;
   bodyweight: number;
   bench: number;
   squat: number;
@@ -132,6 +136,7 @@ export type SubmissionOutcome =
 
 const FIELD_LABELS: Record<string, string> = {
   display_name: "Display name",
+  sex: "Sex",
   bodyweight: "Bodyweight",
   bench: "Bench",
   squat: "Squat",
@@ -481,7 +486,12 @@ export function buildScoreRequestDraft(
     const result = parseWeightField(raw, field);
     if (!result.ok) return { ok: false, error: result.error };
     parsed[field] = result.value;
+    // Asked beside bodyweight, so it is checked there, before the later steps.
+    if (field === "bodyweight" && values.sex === null) {
+      return { ok: false, error: describeScoringFailure("MISSING_FIELD", "", "sex", values.unitSystem) };
+    }
   }
+  const sex = values.sex as Sex;
 
   if (values.runSeconds === null) {
     // Say what is wrong with a malformed time rather than calling it missing.
@@ -520,6 +530,7 @@ export function buildScoreRequestDraft(
       values.displayName.trim() ? values.displayName : ANONYMOUS_NAME,
     );
     parseCanonicalBenchmark({
+      sex,
       unitSystem: values.unitSystem,
       bodyweight: parsed.bodyweight,
       bench: parsed.bench,
@@ -561,6 +572,7 @@ export function buildScoreRequestDraft(
     draft: {
       display_name: displayName,
       unit_system: values.unitSystem,
+      sex,
       bodyweight: parsed.bodyweight,
       bench: parsed.bench,
       squat: parsed.squat,

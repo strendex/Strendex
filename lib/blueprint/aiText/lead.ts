@@ -5,6 +5,10 @@
 // table of (leading side or balanced) × (leading band) × (other side's band).
 // Every phrase is at most eight words, never calls a side weak, poor or bad,
 // and never contradicts which side leads.
+//
+// Nine of the thirty lines say something a percentile cannot show: that someone
+// is new to a side, or is building both. Each has a gate. When it is not met
+// there is no lead, and the summary starts with its next sentence.
 
 import type { AiTextFacts } from "./facts";
 
@@ -65,14 +69,36 @@ export function leadFor(key: LeadKey): string {
   return `${article(leadBand)} ${leadBand} ${noun} ${clause}.`;
 }
 
-/** The lead for one athlete's scores. */
-export function summaryLeadFor(scores: AiTextFacts["scores"]): string {
+/** "A lifter…" with no band word still needs the leading side to be this high. */
+export const PLAIN_LEAD_FROM = 40;
+/** "Building both sides" needs both sides to be at least this high. */
+export const BUILDING_BOTH_FROM = 25;
+
+/** Whether what the line says is true of this athlete. */
+function holds(key: LeadKey, scores: AiTextFacts["scores"], newTo: AiTextFacts["athlete"]["newTo"]): boolean {
+  if (key.otherBand !== "developing") return true;
+  const high = Math.max(scores.strengthPercentile, scores.endurancePercentile);
+  const low = Math.min(scores.strengthPercentile, scores.endurancePercentile);
+  if (key.leading === "balanced") return key.leadBand !== "developing" || low >= BUILDING_BOTH_FROM;
+  if (!(key.leading === "strength" ? newTo.running : newTo.lifting)) return false;
+  return key.leadBand !== "developing" || high >= PLAIN_LEAD_FROM;
+}
+
+/** The lead for one athlete, or null when the line would not be true of them. */
+export function summaryLeadFor(
+  scores: AiTextFacts["scores"],
+  newTo: AiTextFacts["athlete"]["newTo"],
+): string | null {
   const s = bandOf(scores.strengthPercentile);
   const e = bandOf(scores.endurancePercentile);
-  if (scores.leadingSide === "strength") return leadFor({ leading: "strength", leadBand: s, otherBand: e });
-  if (scores.leadingSide === "endurance") return leadFor({ leading: "endurance", leadBand: e, otherBand: s });
   const [high, low] = rank(s) <= rank(e) ? [s, e] : [e, s];
-  return leadFor({ leading: "balanced", leadBand: high, otherBand: low });
+  const key: LeadKey =
+    scores.leadingSide === "strength"
+      ? { leading: "strength", leadBand: s, otherBand: e }
+      : scores.leadingSide === "endurance"
+        ? { leading: "endurance", leadBand: e, otherBand: s }
+        : { leading: "balanced", leadBand: high, otherBand: low };
+  return holds(key, scores, newTo) ? leadFor(key) : null;
 }
 
 /** Every combination that can occur: the other side's band is never above the leading side's. */

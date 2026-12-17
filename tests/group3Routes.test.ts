@@ -5,12 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { SCORE_VERSION } from "../lib/scoring/core";
 import { placementFor, type LeaderboardScope } from "../lib/leaderboard";
-import {
-  createCanonicalResult,
-  type ScoreRequestFields,
-} from "../lib/server/scoreService";
+import { type ScoreRequestFields } from "../lib/server/scoreService";
 import type {
   PersistResultInput,
   PersistedResult,
@@ -20,6 +16,7 @@ import { RETIRED_ROUTE_MESSAGE } from "../lib/server/retiredRoute";
 import * as submitRoute from "../app/api/submit/route";
 import * as rankRoute from "../app/api/rank/route";
 import { around, makeSnapshot } from "./helpers/dataset";
+import { createCanonicalResult, SCORE_VERSION } from "./helpers/v2";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 const OLDER = "11111111-2222-3333-4444-555555555555";

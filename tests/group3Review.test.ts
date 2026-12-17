@@ -16,12 +16,13 @@ import {
 import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
 import { loadSnapshot, saveSnapshot, snapshotHasBenchmark } from "../lib/athleteReview/snapshot";
 import { computeScore } from "../lib/scoring";
-import { SCORE_VERSION, ScoringError, datasetConfidence } from "../lib/scoring/core";
+import { ScoringError, datasetConfidence } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
 import { prepareBlueprint, writeAiText } from "../lib/server/blueprint/generateReport";
 import { buildSnapshot } from "../lib/server/payments/questionnaire";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { fakeBackend, frozenSnapshot, validAnswers } from "./helpers/blueprint";
+import { SCORE_VERSION } from "./helpers/v2";
 
 const DATASET_A = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"; // saved result's (now retired)
 const DATASET_B = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"; // active now

@@ -1,7 +1,7 @@
 // Shared types for the Strendex Athlete Review feature.
 // Pure types only — no I/O, safe to import from client and server.
 
-import type { Tier } from "@/lib/scoring/core";
+import type { Sex, Tier } from "@/lib/scoring/core";
 import type { CurrentBenchmark, ScenarioTargets } from "./targets";
 
 export type UnitSystem = "lb" | "kg";
@@ -9,13 +9,15 @@ export type UnitSystem = "lb" | "kg";
 export const SNAPSHOT_VERSION = 1;
 
 // Saved to sessionStorage when the athlete finishes the normal benchmark.
-// `inputs` are canonical units (kg + half-marathon-equivalent seconds) and are
+// `inputs` are canonical units (kg, and the run as its score version stores it) and are
 // what the review endpoint re-scores from. `display` values are shown in the UI
 // only and are never treated as canonical by the server.
 export type ResultSnapshotV1 = {
   v: 1;
   savedAt: number;
   inputs: {
+    /** Absent on a 2.0.0 result, which never asked. */
+    sex?: Sex;
     bodyweightKg: number;
     benchKg: number | null;
     squatKg: number | null;

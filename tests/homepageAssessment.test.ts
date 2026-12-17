@@ -53,7 +53,7 @@ describe("assessment section shows no pretend result", () => {
   });
 
   it("explains where you stand, what kind of athlete you are and what holds you back", () => {
-    for (const title of ["Where you stand", "What kind of athlete you are", "What’s holding you back"]) {
+    for (const title of ["Where you stand", "How your two sides compare", "What’s holding you back"]) {
       assert.ok(section.includes(`title="${title}"`), title);
     }
   });

@@ -24,9 +24,9 @@ import {
 } from "../lib/athleteReview/deliveryClient";
 import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
 import { summaryLeadFor } from "../lib/blueprint/aiText/lead";
+import { newToSides } from "../lib/blueprint/aiText/facts";
 import { AI_TEXT_PROMPT_VERSION } from "../lib/blueprint/aiText/prompt";
 import { isBlueprintV2Result, type BlueprintV2Result } from "../lib/blueprint/reportTypes";
-import { SCORE_VERSION } from "../lib/scoring/core";
 import {
   FUNCTION_LIMIT_SECONDS,
   LATEST_MODEL_START_MS,
@@ -42,16 +42,19 @@ import {
   type GenerationDeps,
   type ReportStartDeps,
 } from "../lib/server/blueprint/delivery";
+import { SCORE_VERSION as LIVE_SCORE_VERSION, engineFor } from "../lib/scoring/core";
 import { SOLD_SCORE_VERSIONS, canSellBlueprint, prepareBlueprint } from "../lib/server/blueprint/generateReport";
 import { REPORT_STATES, createSupabaseReportRepository } from "../lib/server/blueprint/reportRepository";
 import { SECURE_COOKIE_NAME, hashBrowserToken } from "../lib/server/payments/browserSession";
 import { loadDeliveryConfig, loadGenerationConfig, type DeliveryConfig } from "../lib/server/payments/config";
-import { buildSnapshot, readStoredSnapshot } from "../lib/server/payments/questionnaire";
+import { buildSnapshot, readStoredSnapshot, type BlueprintSnapshot } from "../lib/server/payments/questionnaire";
 import { reserveReviewAttempt } from "../lib/server/reviewCap";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { RETIRED_REVIEW_MESSAGE } from "../lib/server/retiredRoute";
 import { fixtureResponse } from "./fixtures/blueprint";
 import { DATASET, DATASET_ROW, FakeReports, MODEL_TEXT, fakeBackend, frozenSnapshot, rawBenchmark, validAnswers, type FakeOrder, type OpenAIMode } from "./helpers/blueprint";
+import { modelledSnapshot } from "../scripts/lib/modelledDataset";
+import { SCORE_VERSION } from "./helpers/v2";
 
 const SITE = "https://strendex-blueprint-sandbox.vercel.app";
 const CONFIG: DeliveryConfig = { supabaseRef: "rnifjhxnxopyrueakxpz", livemode: false, siteOrigin: SITE };
@@ -424,7 +427,7 @@ describe("an attempt uses the order's own snapshot and nothing else", () => {
     );
     const report = storedV2(h);
     assert.deepEqual({ summary: report.aiText.summary, why: report.aiText.why }, MODEL_TEXT);
-    assert.equal(report.aiText.summaryLead, summaryLeadFor(report.diagnosis), "the lead is written in code");
+    assert.equal(report.aiText.summaryLead, summaryLeadFor(report.diagnosis, newToSides((h.order.snapshot as BlueprintSnapshot).answers)), "the lead is written in code");
     assert.deepEqual(report.meta, {
       model: "gpt-6-astra", promptVersion: AI_TEXT_PROMPT_VERSION, datasetVersionId: DATASET, scoreVersion: SCORE_VERSION, aiTextSource: "model",
     });
@@ -778,10 +781,19 @@ describe("a score version change cannot silently strand a paid order", () => {
   });
 
   it("the current version is listed, and every version ever sold can still be generated", async () => {
-    assert.ok(SOLD_SCORE_VERSIONS.includes(SCORE_VERSION), "add the new version to SOLD_SCORE_VERSIONS");
+    assert.ok(SOLD_SCORE_VERSIONS.includes(LIVE_SCORE_VERSION), "add the new version to SOLD_SCORE_VERSIONS");
     assert.ok(SOLD_SCORE_VERSIONS.includes("2.0.0"), "2.0.0 has been sold: never remove it");
+    const orders: Record<string, [Record<string, unknown>, unknown]> = {
+      "2.0.0": [{}, datasets("2.0.0")],
+      "3.0.0": [
+        { sex: "male", endurance_seconds: engineFor("3.0.0").runToStored(6900, "half") },
+        { loadDatasetVersion: async () => modelledSnapshot(DATASET) },
+      ],
+    };
     for (const version of SOLD_SCORE_VERSIONS) {
-      const r = await prepareBlueprint(frozenSnapshot(rawBenchmark({ score_version: version })), datasets(version) as never);
+      assert.ok(orders[version], `add an example ${version} order here`);
+      const [fields, loader] = orders[version];
+      const r = await prepareBlueprint(frozenSnapshot(rawBenchmark({ score_version: version, ...fields })), loader as never);
       assert.equal(r.ok, true, `${version} was sold, so prepareBlueprint must still generate it`);
     }
   });

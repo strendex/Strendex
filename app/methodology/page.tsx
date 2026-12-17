@@ -25,9 +25,9 @@ export default function MethodologyPage() {
         <section>
           <h2 className="type-h3 text-white">How the Hybrid Score works</h2>
           <p className="mt-2 text-white/70 leading-relaxed">
-            Your lifts are measured relative to your bodyweight to form the strength side. Your run is
-            converted to a common endurance scale, so every supported distance is judged on the same
-            terms. Each side is then placed within the Strendex reference dataset, giving you a
+            Your lifts are measured relative to your bodyweight to form the strength side. Run times
+            are converted so the same fitness scores about the same whichever distance you enter. Each
+            side is then placed within the Strendex reference dataset, giving you a
             Strength Percentile and an Endurance Percentile.
           </p>
           <div className="mt-4 rounded-xl border border-white/[0.09] bg-white/[0.03] px-4 py-3 text-sm tabular-nums text-white">
@@ -57,6 +57,11 @@ export default function MethodologyPage() {
         <section>
           <h2 className="type-h3 text-white">Reference dataset</h2>
           <p className="mt-2 text-white/70 leading-relaxed">
+            Endurance: 5 km road race finishers in Switzerland aged 18 to 39, from 2010 to 2019. The
+            races were published as 4.4 to 5.7 km, and we adjusted the times to 5 km. One large event,
+            the Silvesterlauf in Zürich, makes up about a third of the sample.
+          </p>
+          <p className="mt-3 text-white/70 leading-relaxed">
             Percentiles are currently measured against a provisional dataset of 519 entries, drawn
             from legacy Strendex records created before the current data governance system.
           </p>

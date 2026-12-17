@@ -4,16 +4,14 @@ import { describe, it } from "node:test";
 import {
   MIN_DATASET_SIZE,
   REVIEW_THRESHOLD,
-  SCORE_VERSION,
   ScoringError,
   assertDatasetIntegrity,
-  computeCanonicalScore,
   moderationStatusForScore,
-  parseCanonicalBenchmark,
   type ScoringDatasetSnapshot,
   type ScoringErrorCode,
 } from "../lib/scoring/core";
 import { around, makeSnapshot } from "./helpers/dataset";
+import { SCORE_VERSION, computeCanonicalScore, parseCanonicalBenchmark } from "./helpers/v2";
 
 // bw 90 / bench 110 / squat 150 / deadlift 190 / 5K 25:00
 // -> strengthIndex 66.9, enduranceIndex 59.1 (6900 canonical seconds)

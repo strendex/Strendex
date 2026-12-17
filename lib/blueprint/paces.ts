@@ -1,8 +1,13 @@
 // Running paces and distances for the Blueprint plan engine. Pure module.
 //
 // Paces are worked out from the athlete's own run, converted to a 5K-equivalent
-// time with the SAME Riegel exponent and distances the scoring engine uses
-// (lib/scoring/core) — no second copy of either. Nothing here feeds a score.
+// time with the Riegel exponent and distances kept in lib/scoring/core — no
+// second copy of either. Nothing here feeds a score.
+//
+// DO NOT "FIX" THE EXPONENT TO MATCH THE SCORE. From score version 3.0.0 the
+// scoring conversion (lib/scoring/core/v3/endurance.ts) deliberately differs
+// from these training paces. Scoring is fitted so the same fitness scores about
+// the same at any distance; paces keep Riegel's 1.06.
 
 import { KM_PER_MILE } from "@/lib/athleteReview/runVolume";
 import { RIEGEL_EXPONENT, distanceMetres, type RunDistance } from "@/lib/scoring/core";

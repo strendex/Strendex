@@ -17,6 +17,7 @@
 
 import { SHA256_HEX_PATTERN } from "./constants";
 import type { DatasetKind, RunDistance, UnitSystem, Visibility } from "./types";
+import type { Sex } from "./v3/strength";
 
 export function isSha256Hex(value: unknown): value is string {
   return typeof value === "string" && SHA256_HEX_PATTERN.test(value);
@@ -46,6 +47,8 @@ export function stableStringify(value: unknown): string {
 export type RequestFingerprintInput = {
   scoreVersion: string;
   displayName: string;
+  /** Only for score versions that use it. Left out, the payload is what it always was. */
+  sex?: Sex;
   unitSystem: UnitSystem;
   /** Original, pre-conversion values exactly as submitted. */
   bodyweight: number;
@@ -73,6 +76,7 @@ export function buildRequestFingerprintPayload(
     kind: "strendex.request",
     scoreVersion: input.scoreVersion,
     displayName: input.displayName,
+    sex: input.sex,
     unitSystem: input.unitSystem,
     bodyweight: input.bodyweight,
     bench: input.bench,
@@ -90,6 +94,7 @@ export type DatasetHashInput = {
   eligibleSampleSize: number;
   strengthReference: number[];
   enduranceReference: number[];
+  female?: { strengthReference: number[]; enduranceReference: number[] };
 };
 
 /**
@@ -97,15 +102,21 @@ export type DatasetHashInput = {
  * sample size, and BOTH reference arrays sorted ascending. Sorting makes the
  * hash independent of row order, so the same eligible population always hashes
  * the same way.
+ *
+ * A dataset split by sex uses payload 2, which also covers the women's arrays.
+ * Every other dataset keeps payload 1 unchanged, so its stored hash still holds.
  */
 export function buildDatasetHashPayload(input: DatasetHashInput): string {
+  const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
   return stableStringify({
-    v: 1,
+    v: input.female ? 2 : 1,
     kind: "strendex.dataset",
     scoreVersion: input.scoreVersion,
     datasetKind: input.datasetKind,
     eligibleSampleSize: input.eligibleSampleSize,
-    strength: [...input.strengthReference].sort((a, b) => a - b),
-    endurance: [...input.enduranceReference].sort((a, b) => a - b),
+    strength: sorted(input.strengthReference),
+    endurance: sorted(input.enduranceReference),
+    strengthFemale: input.female && sorted(input.female.strengthReference),
+    enduranceFemale: input.female && sorted(input.female.enduranceReference),
   });
 }

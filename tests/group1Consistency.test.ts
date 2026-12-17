@@ -19,8 +19,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   MIN_DATASET_SIZE,
-  SCORE_VERSION,
-  computeCanonicalScore,
   computeStrengthIndex,
   computeEnduranceIndex,
   percentileMidrank,
@@ -30,6 +28,7 @@ import {
 import { computeScore, type ScoringDataset } from "../lib/scoring";
 import { computeDatasetHash } from "../lib/server/hashing";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
+import { SCORE_VERSION, computeCanonicalScore } from "./helpers/v2";
 
 const DATASET_ID = "44444444-4444-4444-4444-444444444444";
 const OTHER_DATASET_ID = "55555555-5555-5555-5555-555555555555";
@@ -268,7 +267,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // Group 3: the review loads the frozen version the SAVED result was scored
     // against — never whichever is active now (tests/group3Review.test.ts).
     assert.ok(
-      /loadDatasetVersion\(\s*benchmark\.datasetVersionId\s*\)/.test(source),
+      /loadDatasetVersion\(\s*benchmark\.datasetVersionId\s*,\s*version\s*\)/.test(source),
       "the review must load the frozen dataset version the saved result used",
     );
     assert.ok(

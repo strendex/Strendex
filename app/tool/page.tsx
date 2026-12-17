@@ -31,14 +31,13 @@ import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
 import { toPng } from "html-to-image";
 import {
-  STRENGTH_RATIO_THRESHOLDS,
+  engineFor,
   isRunDistance,
   kilogramsToPounds,
   poundsToKilograms,
-  strengthScoreFromRatio,
-  toCanonicalEnduranceSeconds,
   type Archetype,
   type RunDistance,
+  type Sex,
   type Tier,
   type UnitSystem,
 } from "@/lib/scoring/core";
@@ -135,6 +134,7 @@ type Step = 1 | 2 | 3 | 4;
 const FIELD_STEP: Record<string, Step> = {
   display_name: 4,
   bodyweight: 1,
+  sex: 1,
   bench: 2,
   squat: 2,
   deadlift: 2,
@@ -266,6 +266,8 @@ export default function ToolPage() {
 
   // inputs (strings to keep empties)
   const [weight, setWeight] = useState<string>("");
+  // No default. Never put in the share link or sent to analytics.
+  const [sex, setSex] = useState<Sex | null>(null);
 
   const [bench, setBench] = useState<string>("");
   const [squat, setSquat] = useState<string>("");
@@ -403,12 +405,14 @@ export default function ToolPage() {
     if (!saved) return null;
     const i = saved.inputs;
     const toKg = (v: number) => (i.unit_system === "lb" ? lbToKg(v) : v);
-    const bwKg = toKg(i.bodyweight);
-
-    const bar = (
-      weight: number,
-      t: { mid: number; strong: number; elite: number },
-    ) => (bwKg > 0 ? strengthScoreFromRatio(toKg(weight) / bwKg, t.mid, t.strong, t.elite) : 0);
+    const lifts = {
+      sex: i.sex,
+      bodyweightKg: toKg(i.bodyweight),
+      benchKg: toKg(i.bench),
+      squatKg: toKg(i.squat),
+      deadliftKg: toKg(i.deadlift),
+    };
+    const engine = engineFor(saved.result.scoreVersion);
 
     return {
       displayName: i.display_name,
@@ -417,13 +421,10 @@ export default function ToolPage() {
       totalLift: i.bench + i.squat + i.deadlift,
       runDistance: i.run_distance,
       runTimeText: formatSecondsToTime(i.run_seconds),
-      bodyweightKg: bwKg,
-      benchKg: toKg(i.bench),
-      squatKg: toKg(i.squat),
-      deadliftKg: toKg(i.deadlift),
-      benchBar: bar(i.bench, STRENGTH_RATIO_THRESHOLDS.bench),
-      squatBar: bar(i.squat, STRENGTH_RATIO_THRESHOLDS.squat),
-      deadliftBar: bar(i.deadlift, STRENGTH_RATIO_THRESHOLDS.deadlift),
+      ...lifts,
+      enduranceSeconds: engine.runToStored(i.run_seconds, i.run_distance),
+      liftBars: engine.liftBars(lifts),
+      runBar: engine.runBar(saved.result),
     };
   }, [saved]);
 
@@ -434,6 +435,7 @@ export default function ToolPage() {
     () => ({
       displayName,
       unitSystem,
+      sex,
       bodyweight: weight,
       bench: benchMax,
       squat: squatMax,
@@ -443,7 +445,7 @@ export default function ToolPage() {
       runTimeText,
       visibility: submissionVisibility(publishToLeaderboard),
     }),
-    [displayName, unitSystem, weight, benchMax, squatMax, deadliftMax, runDistance, runSeconds, runTimeText, publishToLeaderboard],
+    [displayName, unitSystem, sex, weight, benchMax, squatMax, deadliftMax, runDistance, runSeconds, runTimeText, publishToLeaderboard],
   );
 
   // True when the displayed result no longer describes the form. Only a
@@ -469,12 +471,12 @@ export default function ToolPage() {
   // scoring redrew three axes and left the fourth behind.
   const chartData = useMemo(() => {
     return [
-      { subject: "Bench", value: savedView?.benchBar ?? 0, side: "strength" },
-      { subject: "Squat", value: savedView?.squatBar ?? 0, side: "strength" },
-      { subject: "Deadlift", value: savedView?.deadliftBar ?? 0, side: "strength" },
-      { subject: "Endurance", value: saved?.result.enduranceIndex ?? 0, side: "endurance" },
+      { subject: "Bench", value: savedView?.liftBars.bench ?? 0, side: "strength" },
+      { subject: "Squat", value: savedView?.liftBars.squat ?? 0, side: "strength" },
+      { subject: "Deadlift", value: savedView?.liftBars.deadlift ?? 0, side: "strength" },
+      { subject: "Endurance", value: savedView?.runBar ?? 0, side: "endurance" },
     ] as const;
-  }, [savedView, saved]);
+  }, [savedView]);
 
   const nameError = findBannedWord(displayName)
     ? "Please choose a different display name."
@@ -724,6 +726,7 @@ export default function ToolPage() {
     // afterwards. (The response itself is already safe — it carries its own
     // captured inputs — but the UI state would be confusing.)
     if (isWorking) return;
+    setSex(null);
     setWeight("");
     setBench("");
     setSquat("");
@@ -848,6 +851,7 @@ export default function ToolPage() {
       totalAthletes: saved.result.leaderboard?.total ?? null,
       betterThanPercent: null,
       inputs: {
+        sex: savedView.sex,
         bodyweightKg: savedView.bodyweightKg,
         benchKg: savedView.benchKg,
         squatKg: savedView.squatKg,
@@ -856,7 +860,7 @@ export default function ToolPage() {
            defines it — the same function and the same validated
            seconds the server scored, so the snapshot cannot describe a
            different run than the score. */
-        enduranceSeconds: toCanonicalEnduranceSeconds(saved.inputs.run_seconds, saved.inputs.run_distance),
+        enduranceSeconds: savedView.enduranceSeconds,
         runDistance: saved.inputs.run_distance,
         runTimeText: savedView.runTimeText,
         /* The run as entered, so the review can talk about this
@@ -987,6 +991,15 @@ export default function ToolPage() {
                           }}
                           hint="Used to scale your lifts."
                           error={errorFor("bodyweight")}
+                        />
+
+                        <SexField
+                          value={sex}
+                          onChange={(value) => {
+                            setSex(value);
+                            clearFieldError("sex");
+                          }}
+                          error={errorFor("sex")}
                         />
 
                         <KeyboardDock className="mt-2">
@@ -2070,6 +2083,51 @@ function Field({
           {hint}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** Male or female. Scores are ranked within it, so it has to be chosen. */
+function SexField({
+  value,
+  onChange,
+  error,
+}: {
+  value: Sex | null;
+  onChange: (v: Sex) => void;
+  error?: string | null;
+}) {
+  const id = fieldId("sex");
+  return (
+    <div data-field className="scroll-mt-24">
+      <div id={`${id}-label`} className="mb-1.5 text-sm font-medium text-white/75">
+        Sex
+      </div>
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="grid grid-cols-2 gap-2"
+      >
+        {(["male", "female"] as const).map((option) => (
+          <button
+            key={option}
+            // An error about this field focuses its first option.
+            id={option === "male" ? id : undefined}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={`rounded-2xl border px-4 py-3.5 text-base font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
+              value === option
+                ? "border-white bg-white text-black"
+                : `bg-black/30 text-white/70 hover:bg-white/[0.06] ${error ? "border-white/60" : "border-white/10"}`
+            }`}
+          >
+            {option === "male" ? "Male" : "Female"}
+          </button>
+        ))}
+      </div>
+      {error ? <FieldError id={`${id}-error`} message={error} /> : null}
     </div>
   );
 }

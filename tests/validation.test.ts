@@ -6,12 +6,12 @@ import {
   ScoringError,
   hasOnlyAllowedKeys,
   isPlainObject,
-  parseCanonicalBenchmark,
   parseDisplayName,
   parseIdempotencyKey,
   parseVisibility,
   type ScoringErrorCode,
 } from "../lib/scoring/core";
+import { parseCanonicalBenchmark } from "./helpers/v2";
 
 type BenchmarkArgs = Parameters<typeof parseCanonicalBenchmark>[0];
 

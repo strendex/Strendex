@@ -106,7 +106,11 @@ describe("results page: Blueprint placement", () => {
     const cta = tool.slice(tool.indexOf("const blueprintProps"), tool.indexOf("const submitLabel"));
     assert.match(cta, /hybridScore: saved\.result\.hybridScore,/);
     assert.match(cta, /datasetVersionId: saved\.result\.datasetVersionId/);
-    assert.match(cta, /toCanonicalEnduranceSeconds\(/);
+    assert.match(cta, /sex: savedView\.sex,/);
+    assert.match(cta, /enduranceSeconds: savedView\.enduranceSeconds,/);
+    // The run as the result's own score version stores it, never a fixed one.
+    assert.match(tool, /const engine = engineFor\(saved\.result\.scoreVersion\);/);
+    assert.match(tool, /enduranceSeconds: engine\.runToStored\(i\.run_seconds, i\.run_distance\),/);
   });
 
   it("is the only invitation: no modal, bottom sheet or overlay on the results page", () => {

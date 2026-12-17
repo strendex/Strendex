@@ -17,6 +17,7 @@ import {
   finishFacts,
   hasSessionChange,
   modelFacts,
+  newToSides,
   type AiTextFacts,
   type RunningVsNow,
   type StoryItem,
@@ -40,7 +41,7 @@ import {
   validateAiText,
   type AiTextErrorCode,
 } from "../lib/blueprint/aiText/validate";
-import { SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, sampleResult, type SampleId } from "../lib/blueprint/devSample";
+import { BASE_ANSWERS, SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, sampleResult, type SampleId } from "../lib/blueprint/devSample";
 import { isBlueprintV2Result } from "../lib/blueprint/reportTypes";
 import { MAX_REPORT_BYTES, runGeneration } from "../lib/server/blueprint/delivery";
 import { prepareBlueprint, writeAiText } from "../lib/server/blueprint/generateReport";
@@ -106,7 +107,7 @@ describe("the summary's lead, written in code", () => {
             ? { leadingSide: "strength", trailingSide: "endurance", strengthPercentile: leadP, endurancePercentile: otherP }
             : { leadingSide: "balanced", trailingSide: null, strengthPercentile: leadP, endurancePercentile: otherP };
       assert.ok(agreesWithScores(row.lead, { scores, insights: factsFor("a").insights }), row.lead);
-      assert.equal(summaryLeadFor(scores), row.lead);
+      assert.equal(summaryLeadFor(scores, { lifting: true, running: true }), row.leadBand === "developing" && row.leading !== "balanced" ? null : row.lead);
     }
   });
 
@@ -125,8 +126,48 @@ describe("the summary's lead, written in code", () => {
     assert.deepEqual([...BANDS], ["elite", "strong", "solid", "developing"]);
   });
 
+  it("says nothing the athlete's answers or percentiles do not show", () => {
+    const yes = { lifting: true, running: true };
+    const no = { lifting: false, running: false };
+    const lead = (s: number, e: number, newTo = no) =>
+      summaryLeadFor({
+        leadingSide: Math.abs(s - e) <= 8 ? "balanced" : s > e ? "strength" : "endurance",
+        trailingSide: null, strengthPercentile: s, endurancePercentile: e,
+      }, newTo);
+    // "Newer to" is about their training, not their percentile.
+    for (const [s, e, line] of [
+      [97, 30, "An elite lifter who is newer to running."], [85, 30, "A strong lifter who is newer to running."],
+      [60, 30, "A solid lifter who is newer to running."], [45, 30, "A lifter who is newer to running."],
+      [30, 97, "An elite runner who is newer to lifting."], [30, 85, "A strong runner who is newer to lifting."],
+      [30, 60, "A solid runner who is newer to lifting."], [30, 45, "A runner who is newer to lifting."],
+    ] as const) {
+      assert.equal(lead(s, e, yes), line);
+      assert.equal(lead(s, e, no), null, line);
+      assert.equal(lead(s, e, { lifting: s > e, running: e > s }), null, `new to the other side: ${line}`);
+    }
+    assert.equal(lead(39, 10, yes), null, "both sides low: no plain lead under 40");
+    assert.equal(lead(25, 30), "An all-rounder building both sides.");
+    assert.equal(lead(24.9, 30), null);
+    // The other 21 lines are true from the percentiles alone.
+    assert.equal(lead(85, 60), "A strong lifter with solid running.");
+    assert.equal(lead(52, 47), "A well-matched all-rounder.");
+  });
+
+  it("knows who is new to a side from their answers", () => {
+    const who = (o: Partial<AssessmentAnswers>) => newToSides({ ...BASE_ANSWERS, background: "general", ...o });
+    assert.deepEqual(who({}), { lifting: false, running: false });
+    assert.deepEqual(who({ trainingYears: "u1" }), { lifting: true, running: true });
+    assert.deepEqual(who({ trainingYears: "u1", background: "strength" }), { lifting: false, running: true });
+    assert.deepEqual(who({ trainingYears: "u1", background: "running" }), { lifting: true, running: false });
+    assert.deepEqual(who({ strengthSessions: 0 }), { lifting: true, running: false });
+    assert.deepEqual(who({ enduranceSessions: 0, weeklyRunVolume: "none" }), { lifting: false, running: true });
+    assert.deepEqual(who({ strengthSessions: 0, consistency: "returning" }), { lifting: false, running: false });
+    assert.deepEqual(who({ strengthSessions: 0, background: "returning" }), { lifting: false, running: false });
+    assert.doesNotMatch(JSON.stringify(modelFacts(factsFor("e"))), /newTo/, "never sent to the model");
+  });
+
   it("is what every stored report and the preview show", () => {
-    for (const id of SAMPLE_IDS) assert.equal(sampleResult(id).aiText.summaryLead, summaryLeadFor(factsFor(id).scores), id);
+    for (const id of SAMPLE_IDS) assert.equal(sampleResult(id).aiText.summaryLead, summaryLeadFor(factsFor(id).scores, factsFor(id).athlete.newTo), id);
     assert.equal(sampleResult("a").aiText.summaryLead, "A near-elite all-rounder.");
     assert.equal(sampleResult("e").aiText.summaryLead, "A lifter who is newer to running.");
   });

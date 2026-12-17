@@ -12,13 +12,10 @@ import {
   ENDURANCE_INDEX_MIN_SEC,
   RUN_DISTANCES,
   RUN_DISTANCE_IDS,
-  SCORE_VERSION,
   SUBMISSION_CANONICAL_ENDURANCE_SECONDS,
   ScoringError,
   VALIDATION_BOUNDS,
-  computeCanonicalScore,
   computeEnduranceIndex,
-  parseCanonicalBenchmark,
   toCanonicalEnduranceSeconds,
   type RunDistance,
 } from "../lib/scoring/core";
@@ -31,6 +28,7 @@ import {
   type ScoreFormValues,
 } from "../lib/tool/scoreSubmission";
 import { makeSnapshot } from "./helpers/dataset";
+import { SCORE_VERSION, computeCanonicalScore, parseCanonicalBenchmark } from "./helpers/v2";
 
 const ATHLETE = {
   unitSystem: "kg" as const,
@@ -244,6 +242,7 @@ function form(overrides: Partial<ScoreFormValues> = {}): ScoreFormValues {
   return {
     displayName: "Ryan",
     unitSystem: "lb",
+    sex: "male",
     bodyweight: "195",
     bench: "275",
     squat: "365",

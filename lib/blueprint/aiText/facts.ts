@@ -100,6 +100,8 @@ export type AiTextFacts = {
     programming: string;
     currentLiftSessions: number;
     currentRunSessions: number;
+    /** Whether their answers show they are new to a side. Never sent to the model. */
+    newTo: { lifting: boolean; running: boolean };
     mainConstraint: string;
     injury: boolean;
   };
@@ -270,6 +272,26 @@ function gapOf(d: AthleteReviewDiagnosis): AiTextInsights["gap"] {
   return d.percentileGap > GAP_FAR_ABOVE ? "far" : "clearly";
 }
 
+const KNOWS_LIFTING: readonly AssessmentAnswers["background"][] = ["strength", "crossfit", "hybrid"];
+const KNOWS_RUNNING: readonly AssessmentAnswers["background"][] = ["running", "team", "hybrid"];
+
+/**
+ * New to a side: no background in it, and either under a year of training or
+ * doing none of it now. Coming back from a break is not being new. A low
+ * percentile says nothing about this.
+ */
+export function newToSides(a: AssessmentAnswers): AiTextFacts["athlete"]["newTo"] {
+  const firstYear = a.trainingYears === "u1";
+  const returning = a.background === "returning" || a.consistency === "returning";
+  const none = (doesNone: boolean) => doesNone && !returning;
+  return {
+    lifting: !KNOWS_LIFTING.includes(a.background) && (firstYear || none(a.strengthSessions === 0)),
+    running:
+      !KNOWS_RUNNING.includes(a.background) &&
+      (firstYear || none(a.enduranceSessions === 0 && a.weeklyRunVolume === "none")),
+  };
+}
+
 export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosis, answers: AssessmentAnswers): AiTextFacts {
   const limits = planLimits(answers);
   const template = plan.template.id;
@@ -336,6 +358,7 @@ export function aiTextFacts(plan: TrainingPlan, diagnosis: AthleteReviewDiagnosi
     programming: label("programming", answers.programming),
     currentLiftSessions: answers.strengthSessions,
     currentRunSessions: answers.enduranceSessions,
+    newTo: newToSides(answers),
     mainConstraint: label("mainConstraint", answers.mainConstraint),
     injury: limits.injury,
   };

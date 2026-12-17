@@ -8,7 +8,7 @@
  * this section shows the SHAPE of a result instead and never a value:
  *
  *   Where you stand              — the tier scale the Hybrid Score sits on.
- *   What kind of athlete you are — the strength ↔ endurance axis.
+ *   How your two sides compare — the strength ↔ endurance axis.
  *   What's holding you back      — two sides, one trailing: the limiter.
  *
  * Nothing here is a reading. There is no marker on the tier scale, no position
@@ -139,7 +139,7 @@ function TierScale() {
   );
 }
 
-/** What kind of athlete you are: an axis with no one placed on it. */
+/** How your two sides compare: an axis with no one placed on it. */
 function BalanceAxis() {
   return (
     <div aria-hidden="true">
@@ -171,9 +171,9 @@ function BalanceAxis() {
         style={HIDDEN}
         className="mt-3.5 flex justify-between gap-2 text-xs text-subtle"
       >
-        <span>Strength-leaning</span>
-        <span className="text-lead">Balanced</span>
-        <span className="text-right">Endurance-leaning</span>
+        <span>Strength ahead</span>
+        <span className="text-lead">Even</span>
+        <span className="text-right">Endurance ahead</span>
       </div>
     </div>
   );
@@ -338,7 +338,7 @@ export default function AssessmentPreview() {
 
           <Stage
             id="type"
-            title="What kind of athlete you are"
+            title="How your two sides compare"
             stageRef={typeRef}
             visual={<BalanceAxis />}
           >

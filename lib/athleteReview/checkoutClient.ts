@@ -68,6 +68,7 @@ export function buildCheckoutRequest(
   }
   return {
     benchmark: {
+      ...(inputs.sex ? { sex: inputs.sex } : {}),
       bodyweight_kg: inputs.bodyweightKg,
       bench_kg: inputs.benchKg,
       squat_kg: inputs.squatKg,

@@ -81,6 +81,7 @@ describe("required-field message", () => {
     const built = buildScoreRequestDraft({
       displayName: "",
       unitSystem: "kg",
+      sex: "male",
       bodyweight: "",
       bench: "100",
       squat: "140",

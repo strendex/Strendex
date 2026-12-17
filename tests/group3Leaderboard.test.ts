@@ -94,6 +94,8 @@ function datasetRow(id = ACTIVE) {
     score_version: SCORE_VERSION,
     strength_reference: strength,
     endurance_reference: endurance,
+    strength_reference_female: strength,
+    endurance_reference_female: endurance,
     eligible_sample_size: 40,
     confidence: datasetConfidence(40),
     dataset_hash: computeDatasetHash({
@@ -102,6 +104,7 @@ function datasetRow(id = ACTIVE) {
       eligibleSampleSize: 40,
       strengthReference: strength,
       enduranceReference: endurance,
+      female: { strengthReference: strength, enduranceReference: endurance },
     }),
   };
 }
