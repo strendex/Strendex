@@ -30,7 +30,7 @@ export default function ReportActions({
 }) {
   return (
     <footer className="border-t border-white/10 pb-4 pt-8">
-      <p className="text-[13px] leading-relaxed text-white/55">{report.confidenceNote}</p>
+      <p className="text-xs leading-relaxed text-white/55">{report.confidenceNote}</p>
       <p className="mt-3 text-xs leading-relaxed text-white/40">
         {report.disclaimer}{" "}
         <Link
@@ -43,7 +43,7 @@ export default function ReportActions({
 
       <div data-print-hide>
         {savedLink ? <SavedLinkBox link={savedLink} className="mt-6" /> : null}
-        <p className="mt-6 text-[13px] leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
+        <p className="mt-6 text-xs leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-2">
           <button type="button" onClick={() => window.print()} className={`${PRIMARY_BUTTON} sm:flex-1`}>
             Print or save as PDF
@@ -57,7 +57,7 @@ export default function ReportActions({
             <button
               type="button"
               onClick={onRetake}
-              className={`h-11 rounded-lg px-2 text-[13px] font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+              className={`h-11 rounded-lg px-2 text-xs font-medium text-white/55 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
             >
               Retake assessment
             </button>

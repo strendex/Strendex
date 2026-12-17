@@ -20,23 +20,23 @@ export default function LimitingFactors({ result }: { result: AthleteReviewRespo
       <ol className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
         <li className="py-4" data-limit="scoring">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="text-[15px] font-semibold leading-snug text-white">{scoring.title}</h3>
+            <h3 className="text-base font-semibold leading-snug text-white">{scoring.title}</h3>
             <span className="shrink-0 pt-0.5">
               <Tag>Scoring</Tag>
             </span>
           </div>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-white/75">{scoring.detail}</p>
+          <p className="mt-1.5 text-base leading-relaxed text-white/75">{scoring.detail}</p>
         </li>
         {report.limiters.map((l, i) => (
           <li key={i} className="py-4" data-limit="training">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-[15px] font-semibold leading-snug text-white">{l.title}</h3>
+              <h3 className="text-base font-semibold leading-snug text-white">{l.title}</h3>
               <span className="shrink-0 pt-0.5">
                 <Tag>Training</Tag>
               </span>
             </div>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-white/75">{l.detail}</p>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">Based on: {l.evidence}</p>
+            <p className="mt-1.5 text-base leading-relaxed text-white/75">{l.detail}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-white/45">Based on: {l.evidence}</p>
           </li>
         ))}
       </ol>
@@ -47,10 +47,10 @@ export default function LimitingFactors({ result }: { result: AthleteReviewRespo
           <li key={i} className="flex gap-3">
             <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/50" />
             <div className="min-w-0">
-              <p className="text-[15px] leading-relaxed text-white/80">
+              <p className="text-base leading-relaxed text-white/80">
                 <span className="font-semibold text-white">{s.title}.</span> {s.detail}
               </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-white/45">Based on: {s.evidence}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-white/45">Based on: {s.evidence}</p>
             </div>
           </li>
         ))}

@@ -17,10 +17,12 @@ import {
   startGeneration,
   type Delivery,
 } from "@/lib/athleteReview/deliveryClient";
+import { haptic } from "@/lib/haptics";
+import { showScreen } from "@/lib/ui/screen";
 import { GeneratingScreen } from "./screens";
 import { Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 import { isBlueprintV2Result } from "@/lib/blueprint/reportTypes";
-import BlueprintReportV2 from "./blueprint-v2/BlueprintReportV2";
+import BlueprintReport from "./blueprint-v2/BlueprintReport";
 import ReportView from "./ReportView";
 import SavedLinkBox from "./SavedLinkBox";
 import { accessNote } from "./report/ReportActions";
@@ -111,6 +113,7 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
       if (building.current) {
         building.current = false;
         if (d.result) {
+          haptic("report");
           trackAthleteReview("athlete_review_generated", {
             model: d.result.meta?.model ?? null,
             primary_scenario_id: d.result.scenarios.find((s) => s.isPrimary)?.id ?? null,
@@ -121,7 +124,6 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
         }
       }
       setScreen({ kind: "settled", delivery: d });
-      window.scrollTo({ top: 0 });
     }
 
     // Follows the server, an external system. Deferred, so that a development
@@ -145,8 +147,35 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
     setRun((r) => ({ n: r.n + 1, start: id }));
   }, []);
 
+  // A repeated answer while waiting is the same screen; only a new one moves
+  // focus to its heading.
+  const root = useRef<HTMLDivElement>(null);
+  const screenKey = screen.kind === "settled" ? screen.delivery.state : screen.kind;
+  useEffect(() => {
+    if (screenKey === "loading") return;
+    showScreen(root.current?.querySelector<HTMLElement>("[data-screen-heading]") ?? null);
+  }, [screenKey]);
+
   if (screen.kind === "loading") return <div className="min-h-[40vh]" aria-busy="true" />;
 
+  return (
+    <div ref={root} key={screenKey} className="screen-in">
+      <DeliveryContent screen={screen} savedLink={savedLink} tryAgain={tryAgain} check={check} />
+    </div>
+  );
+}
+
+function DeliveryContent({
+  screen,
+  savedLink,
+  tryAgain,
+  check,
+}: {
+  screen: Exclude<Screen, { kind: "loading" }>;
+  savedLink: string | null;
+  tryAgain: (orderId: string) => void;
+  check: () => void;
+}) {
   if (screen.kind === "confirming") {
     return (
       <Centered title="Confirming your payment" role="status">
@@ -159,7 +188,7 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
     return (
       <div>
         <GeneratingScreen />
-        <p className="mx-auto max-w-xs text-center text-xs leading-relaxed text-white/40">
+        <p className="mx-auto max-w-xs text-center text-xs leading-relaxed text-white/65">
           {savedLink
             ? "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser or from your saved link."
             : "This can take a few minutes. Your purchase is saved, so you can reopen this page in this browser."}
@@ -176,10 +205,10 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
         {/* A v2 report has the plan engine's plan; anything else is the original format. */}
         {isBlueprintV2Result(delivery.result) ? (
           <>
-            <BlueprintReportV2 result={delivery.result} />
+            <BlueprintReport result={delivery.result} />
             <div className="mx-auto max-w-[880px] pb-8">
               {savedLink ? <SavedLinkBox link={savedLink} /> : null}
-              <p className="mt-4 text-[13px] leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
+              <p className="mt-4 text-xs leading-relaxed text-white/55">{accessNote(Boolean(savedLink))}</p>
             </div>
           </>
         ) : (
@@ -237,11 +266,11 @@ function Centered({
     <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
       <div role={role}>
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className="mt-3 text-xl font-semibold text-white">{title}</h1>
+        <h1 data-screen-heading tabIndex={-1} className="type-h3 mt-3 text-white outline-none">{title}</h1>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/60">{children}</p>
       </div>
       {reference ? (
-        <p className="mt-4 max-w-full text-xs text-white/45">
+        <p className="mt-4 max-w-full text-xs text-white/65">
           Order reference <span className="select-all break-all text-white/75">{reference}</span>
         </p>
       ) : null}

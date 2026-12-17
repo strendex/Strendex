@@ -5,7 +5,7 @@ import { KICKER_CLASS } from "../primitives";
 
 export { KICKER_CLASS };
 
-export const PROSE = "text-[15px] leading-relaxed text-white/75";
+export const PROSE = "text-base leading-relaxed text-white/75";
 export const SURFACE = "rounded-2xl border border-white/10 bg-[#16191F]";
 
 /** A numbered report section: "02 · What's limiting your score". */
@@ -29,7 +29,7 @@ export function ReportSection({
       <p className={KICKER_CLASS}>
         <span className="tabular-nums">{String(index).padStart(2, "0")}</span> · {kicker}
       </p>
-      <h2 id={id} className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-white sm:text-2xl">
+      <h2 id={id} className="type-h2 mt-2 text-white">
         {title}
       </h2>
       {intro ? <div className="mt-2 max-w-[60ch] text-sm leading-relaxed text-white/55">{intro}</div> : null}
@@ -42,7 +42,7 @@ export function ReportSection({
 export function Tag({ children, strong = false }: { children: ReactNode; strong?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.12em] ${
+      className={`inline-flex items-center rounded border px-1.5 py-px type-label ${
         strong ? "border-white/60 text-white" : "border-white/20 text-white/65"
       }`}
     >
@@ -52,20 +52,20 @@ export function Tag({ children, strong = false }: { children: ReactNode; strong?
 }
 
 /** A percentile bar with its value in text; the bar itself is presentation only. */
-export function PercentileBar({ label, value, lower }: { label: string; value: number; lower: boolean }) {
+export function PercentileBar({ side, label, value, lower }: { side: "strength" | "endurance"; label: string; value: number; lower: boolean }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="flex items-center gap-2 text-[13px] text-white/70">
+        <span className="flex items-center gap-2 text-xs text-white/70">
           {label}
           {lower ? <Tag>Lower side</Tag> : null}
         </span>
-        <span className="text-[15px] font-semibold tabular-nums text-white">{value.toFixed(1)}%</span>
+        <span className="text-base font-semibold tabular-nums text-white">{value.toFixed(1)}%</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
         <div
           data-print-bar
-          className="h-full rounded-full bg-white/60"
+          className={`h-full rounded-full ${side === "strength" ? "bg-strength" : "bg-endurance"}`}
           style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
         />
       </div>

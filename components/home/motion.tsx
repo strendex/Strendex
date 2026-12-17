@@ -207,7 +207,7 @@ export function useCountUp(
 export function Meter({
   value,
   className = "",
-  barClassName = "bg-accent",
+  barClassName = "bg-white/60",
   delay = 0,
 }: {
   value: number;

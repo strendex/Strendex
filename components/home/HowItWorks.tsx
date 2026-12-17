@@ -47,7 +47,7 @@ export default function HowItWorks() {
       className="scroll-mt-24 py-[clamp(48px,6vw,88px)]"
     >
       <Reveal>
-        <h2 className="max-w-[18ch] text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.15] tracking-[-0.025em] text-ink">
+        <h2 className="type-h2 max-w-[18ch] text-ink">
           How it works
         </h2>
       </Reveal>
@@ -60,13 +60,13 @@ export default function HowItWorks() {
             delay={i * 0.06}
             className="border-t border-hairline pt-5"
           >
-            <span className="text-[12px] font-medium tabular-nums tracking-[0.16em] text-subtle">
+            <span className="text-xs font-medium tabular-nums tracking-[0.16em] text-subtle">
               {s.n}
             </span>
-            <h3 className="mt-3 text-[18px] font-semibold tracking-[-0.015em] text-ink md:text-[19px]">
+            <h3 className="type-h3 mt-3 text-ink">
               {s.title}
             </h3>
-            <p className="mt-2.5 max-w-[36ch] text-[15px] leading-[1.6] text-lead">
+            <p className="mt-2.5 max-w-[36ch] text-base leading-[1.6] text-lead">
               {s.body}
             </p>
           </Reveal>
@@ -74,10 +74,9 @@ export default function HowItWorks() {
       </ol>
 
       <Reveal delay={0.12}>
-        <p className="mt-10 max-w-[60ch] text-[14px] leading-[1.6] text-subtle md:mt-12">
+        <p className="mt-10 max-w-[60ch] text-sm leading-[1.6] text-subtle md:mt-12">
           Your percentiles compare you with the reference dataset, not with
-          other people who use Strendex. Publishing your result is optional and
-          does not affect your assessment.{" "}
+          other people who use Strendex.{" "}
           <Link
             href="/methodology"
             className="text-lead underline underline-offset-4 transition-colors duration-150 hover:text-ink"

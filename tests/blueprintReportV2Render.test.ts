@@ -12,6 +12,7 @@ import BlueprintReport from "../app/athlete-review/components/blueprint-v2/Bluep
 import ReportView from "../app/athlete-review/components/ReportView";
 import { SAMPLE_IDS, sampleResult } from "../lib/blueprint/devSample";
 import { previewAllowed } from "../lib/blueprint/previewAccess";
+import { DISCLAIMER } from "../lib/blueprint/reportView";
 import type { ReportUnits } from "../lib/blueprint/types";
 import { fixtureResponse } from "./fixtures/blueprint";
 
@@ -28,9 +29,8 @@ const SECTIONS = [
   "When things don&#x27;t go to plan",
   "Recovery basics",
   "After week 8",
-  "How this Blueprint was made",
   "What would move your score most?",
-  "Training guidance, not medical advice.",
+  "Scores and the plan are calculated by Strendex. Two short passages may be written by AI from your results and answers. Training guidance, not medical advice.",
 ];
 
 describe("Blueprint v2 report markup", () => {
@@ -65,6 +65,12 @@ describe("Blueprint v2 report markup", () => {
     assert.ok(!html.includes("Intervals ·"), "no interval pace card without interval sessions");
   });
 
+  it("has no box on how it was made, and closes in the paywall's words", () => {
+    assert.doesNotMatch(render("a"), /How this Blueprint was made|Fitness and technology/);
+    const paywall = readFileSync(new URL("../app/athlete-review/components/PaywallScreen.tsx", import.meta.url), "utf8");
+    assert.ok(paywall.replace(/\s+/g, " ").includes(DISCLAIMER));
+  });
+
   it("opens any week", () => {
     assert.ok(render("a", 7).includes("Week 8 · Peak and test"));
     assert.ok(render("a", 7).includes("Bench, squat + deadlift test"));
@@ -74,13 +80,18 @@ describe("Blueprint v2 report markup", () => {
     assert.ok(!render("e").includes("Your running paces"));
   });
 
-  it("keeps the report's colours on its own wrapper", () => {
+  it("keeps its surfaces on its own wrapper and takes strength and endurance from the site", () => {
     const html = render("a");
     assert.match(html, /--bp-panel:#16191F/i);
     assert.match(html, /--bp-inner:#121419/i);
     assert.match(html, /--bp-track:#23272F/i);
     const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-    assert.doesNotMatch(globals, /6E9BFF|FF9F4A|--bp-/i);
+    assert.doesNotMatch(globals, /--bp-/i);
+    assert.match(globals, /--strength:\s*#6E9BFF/i);
+    assert.match(globals, /--endurance:\s*#FF9F4A/i);
+    assert.doesNotMatch(html, /6E9BFF|FF9F4A|DFFF00/i, "no second copy of the site's colours");
+    assert.match(html, /var\(--strength\)/);
+    assert.match(html, /var\(--endurance\)/);
   });
 
   it("still renders the original report format with ReportView", () => {

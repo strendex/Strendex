@@ -3,9 +3,8 @@
 // Check-your-answers screen: the carried-over benchmark plus every answer, with
 // an edit link per section, then on to the paywall.
 
-import { useEffect, useRef } from "react";
 import { baselineStats } from "@/lib/athleteReview/entryCopy";
-import { optionLabel, visibleQuestions } from "@/lib/athleteReview/questions";
+import { STEP_META, optionLabel, visibleQuestions } from "@/lib/athleteReview/questions";
 import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
@@ -31,7 +30,7 @@ function SectionCard({
             type="button"
             onClick={onEdit}
             aria-label={`Edit ${title.toLowerCase()}`}
-            className={`-mr-2 rounded-lg px-2 py-2 text-[13px] font-semibold text-white/60 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
+            className={`-mr-2 rounded-lg px-2 py-2 text-xs font-semibold text-white/60 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
           >
             Edit
           </button>
@@ -78,13 +77,8 @@ function answerRows(
   });
 }
 
-const STEP_SECTIONS: { title: string; step: 1 | 2 | 3 | 4 | 5 }[] = [
-  { title: "Athlete context", step: 1 },
-  { title: "Current training", step: 2 },
-  { title: "Goals", step: 3 },
-  { title: "Recovery and constraints", step: 4 },
-  { title: "Final context", step: 5 },
-];
+/** Named exactly as the steps are, so "Edit" leads somewhere recognisable. */
+const STEP_SECTIONS = ([1, 2, 3, 4, 5] as const).map((step) => ({ title: STEP_META[step].title, step }));
 
 export default function ReviewScreen({
   snapshot,
@@ -100,12 +94,6 @@ export default function ReviewScreen({
   onContinue: () => void;
 }) {
   const { inputs, display } = snapshot;
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
   const benchmarkRows = [
     { label: "Hybrid Score", value: String(display.hybridScore) },
     { label: "Tier", value: display.tier },
@@ -124,14 +112,14 @@ export default function ReviewScreen({
     <div>
       <Kicker>Performance Blueprint · Check</Kicker>
       <h1
-        ref={headingRef}
+        data-screen-heading
         tabIndex={-1}
-        className="mt-3 text-[22px] font-semibold leading-tight text-white outline-none sm:text-2xl"
+        className="type-h3 mt-3 text-white outline-none"
       >
         Check your answers
       </h1>
       <p className="mt-1.5 text-sm leading-relaxed text-white/55">
-        Your Blueprint is built from your result and these answers.
+        Check these before we build your Blueprint.
       </p>
 
       <div className="mt-6 space-y-3">
@@ -146,7 +134,7 @@ export default function ReviewScreen({
         ))}
       </div>
 
-      <p className="mt-6 text-xs leading-relaxed text-white/45">
+      <p className="mt-6 text-xs leading-relaxed text-white/65">
         The Performance Blueprint provides informational training guidance and
         is not medical advice.
       </p>

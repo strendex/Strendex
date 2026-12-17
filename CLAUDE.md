@@ -19,8 +19,13 @@ Next.js (App Router) + TypeScript, Tailwind, Supabase, Vercel, GitHub.
 ## Brand / UI
 - Background base #0E1014; surface #16191F; elevated #21252D.
 - Text primary #F5F7FA; secondary #A0A6B0. Hairline borders rgba(255,255,255,0.09).
-- Accent lime #DFFF00 used sparingly: primary CTA and the score number only. No other accent colors anywhere, including the leaderboard.
-- Exception (approved Dec 2026): the Performance Blueprint v2 report (app/athlete-review/components/blueprint-v2, design in docs/design/blueprint-v2-mockup.html) uses its own report-scoped tokens: lifting blue #6E9BFF, running orange #FF9F4A, lime for the selected week and one section kicker, and the Geist font. They are set on the report's wrapper only. Do not "fix" them back, and do not use them anywhere else.
+- Colour tokens live in app/globals.css. Use the tokens, never the hex values, in components.
+  - Lime #DFFF00 (--accent): the primary button, the Hybrid Score number (and the report's score ring) and the logo only.
+  - Strength blue #6E9BFF (--strength) and endurance orange #FF9F4A (--endurance): only where strength/lifting data is told apart from endurance/running data (percentiles, bars, session and pace labels). Never decorative.
+  - Everything else, including the leaderboard and the radar chart, is white or grey.
+- Fonts (next/font, app/layout.tsx): Archivo Expanded for headings and the Hybrid Score number, Geist for everything else. The home hero headline is ALL CAPS; every other heading is sentence case.
+- Type scale: type-hero, type-h1 (page), type-h2 (section), type-h3 (card or step), text-base 16, text-sm 14, text-xs 13, type-label 12 caps. Headings under 18px are Geist 600. Only dense report tables and the downloadable athlete card go smaller.
+- Cards: 16px corners (rounded-2xl), padding 20px on phones and 24px from sm. Home sections use section-y. Exceptions, keep as they are: primary buttons (52px tall, 14px corners), the header "Test yourself" button (40px tall, because the header is 56px) and the glass bars (22px corners).
 - Brand logo exception: the Strendex logo mark is lime #DFFF00 (header logo, favicon, app icons, share image). Approved by Ryan, Dec 7 2026.
 - 8px spacing scale. Mobile-first. Restrained WHOOP / Apple Fitness / Strava feel: lots of negative space.
 

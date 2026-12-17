@@ -70,8 +70,8 @@ const HIDDEN_RISE = { opacity: 0, transform: "translateY(12px)" } as const;
 const COLLAPSED = { transform: "scaleX(0)" } as const;
 
 const STAGE_LABEL =
-  "text-[12px] font-semibold uppercase tracking-[0.16em] text-ink";
-const STAGE_BODY = "mt-3 max-w-[44ch] text-[15px] leading-[1.6] text-lead";
+  "type-label text-ink";
+const STAGE_BODY = "mt-3 max-w-[44ch] text-base leading-[1.6] text-lead";
 
 function Stage({
   id,
@@ -126,10 +126,10 @@ function TierScale() {
             style={HIDDEN}
             className="flex flex-1 items-baseline justify-between gap-3 sm:mt-3 sm:block"
           >
-            <span className="block text-[10.5px] font-medium uppercase tracking-[0.1em] text-lead">
+            <span className="block type-label text-lead">
               {t.label}
             </span>
-            <span className="block text-[11px] tabular-nums text-subtle sm:mt-1">
+            <span className="block text-xs tabular-nums text-subtle sm:mt-1">
               {t.min}–{t.max}
             </span>
           </span>
@@ -169,7 +169,7 @@ function BalanceAxis() {
         data-part="label"
         data-reveal=""
         style={HIDDEN}
-        className="mt-3.5 flex justify-between gap-2 text-[11px] text-subtle sm:text-[12px]"
+        className="mt-3.5 flex justify-between gap-2 text-xs text-subtle"
       >
         <span>Strength-leaning</span>
         <span className="text-lead">Balanced</span>
@@ -184,7 +184,7 @@ function LimiterTracks() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-5">
       <div>
-        <div className="text-[12px] text-lead">Leading side</div>
+        <div className="text-xs text-lead">Leading side</div>
         <div className="mt-2.5 h-[3px] rounded-full bg-white/[0.06]">
           <span
             data-part="bar"
@@ -197,7 +197,7 @@ function LimiterTracks() {
 
       <div>
         <div className="flex items-center gap-2.5">
-          <span className="text-[12px] text-lead">Trailing side</span>
+          <span className="text-xs text-lead">Trailing side</span>
           <span data-part="flag" data-reveal="" style={HIDDEN}>
             <Badge variant="outline">Limiter</Badge>
           </span>
@@ -220,7 +220,7 @@ function LimiterTracks() {
           data-part="gap"
           data-reveal=""
           style={HIDDEN}
-          className="mt-3 pl-[48%] text-[11px] text-subtle sm:text-[12px]"
+          className="mt-3 pl-[48%] text-xs text-subtle"
         >
           Room to improve
         </div>
@@ -299,12 +299,12 @@ export default function AssessmentPreview() {
   }, [standIn, typeIn, limiterIn, reduced, animate]);
 
   return (
-    <Band tone="deep" className="py-[clamp(48px,6vw,88px)]">
+    <Band tone="deep" className="section-y">
       <Reveal>
-        <h2 className="max-w-[20ch] text-balance text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.15] tracking-[-0.025em] text-ink">
+        <h2 className="type-h2 max-w-[20ch] text-ink">
           What your assessment tells you.
         </h2>
-        <p className="mt-5 max-w-[52ch] text-[16px] leading-[1.6] text-lead">
+        <p className="mt-5 max-w-[52ch] text-base leading-[1.6] text-lead">
           Your result is more than a score. It shows where your combined
           performance sits, how your profile leans, and which side has the most
           room to improve.

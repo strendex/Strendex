@@ -30,10 +30,10 @@ export default function SavedLinkBox({ link, className = "" }: { link: string; c
       data-print-hide
       className={`rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-left ${className}`}
     >
-      <h2 id="saved-link-title" className="text-[15px] font-semibold text-white">
+      <h2 id="saved-link-title" className="text-base font-semibold text-white">
         Save your Blueprint link
       </h2>
-      <p className="mt-1 text-[13px] leading-relaxed text-white/60">
+      <p className="mt-1 text-xs leading-relaxed text-white/60">
         Open your Blueprint in any browser or on another device.
       </p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -46,20 +46,20 @@ export default function SavedLinkBox({ link, className = "" }: { link: string; c
           readOnly
           value={link}
           onFocus={(e) => e.currentTarget.select()}
-          className={`h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-[13px] text-white/80 ${FOCUS_RING}`}
+          className={`h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-xs text-white/80 ${FOCUS_RING}`}
         />
         <button
           type="button"
           onClick={copy}
-          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-[15px] font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-5 text-base font-semibold text-white transition hover:bg-white/[0.06] ${FOCUS_RING}`}
         >
           {copied === "yes" ? "Copied" : "Copy link"}
         </button>
       </div>
-      <p aria-live="polite" className="mt-2 min-h-4 text-[12px] text-white/55">
+      <p aria-live="polite" className="mt-2 min-h-4 text-xs text-white/55">
         {copied === "yes" ? "Link copied." : copied === "select" ? "Link selected. Copy it to save it." : ""}
       </p>
-      <p className="mt-1 text-[13px] leading-relaxed text-white/75">{SAVED_LINK_WARNING}</p>
+      <p className="mt-1 text-xs leading-relaxed text-white/75">{SAVED_LINK_WARNING}</p>
     </section>
   );
 }

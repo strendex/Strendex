@@ -8,9 +8,6 @@
 // the units (kg or lb, km or mi). The plan holds every weight in both units,
 // so switching only picks which one is shown. The choice is remembered in the
 // browser.
-//
-// The font wrapper lives in BlueprintReportV2.tsx, so this component can also
-// be rendered in tests.
 
 import { useState, useSyncExternalStore } from "react";
 
@@ -49,7 +46,6 @@ import {
   AfterWeek8Section,
   Disclaimer,
   LiftingSection,
-  MadeHowSection,
   PacesSection,
   PlanBSection,
   RecoverySection,
@@ -95,16 +91,16 @@ export default function BlueprintReport({
       className="blueprint-v2 pb-24 text-[var(--bp-ink)] [font-feature-settings:'tnum'_1]"
       style={REPORT_TOKENS}
     >
-      <div className="mx-auto flex max-w-[880px] flex-col gap-[72px]">
-        <div className="flex flex-col gap-7">
-          <div className="flex flex-col gap-[14px] pt-6">
-            <div className="text-[14px] text-[var(--bp-ink3)]">{INTRO_KICKER}</div>
-            <h1 className="m-0 text-[48px] font-semibold leading-[1.05] tracking-[-0.04em]">Your Performance Blueprint</h1>
-            <p className="m-0 max-w-[640px] text-[17px] leading-[1.55] text-[var(--bp-ink2)]">
+      <div className="mx-auto flex max-w-[880px] flex-col gap-[var(--section-y)]">
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-4 pt-6">
+            <div className="text-sm text-[var(--bp-ink3)]">{INTRO_KICKER}</div>
+            <h1 data-screen-heading tabIndex={-1} className="type-h1 m-0 outline-none">Your Performance Blueprint</h1>
+            <p className="m-0 max-w-[640px] text-base leading-[1.55] text-[var(--bp-ink2)]">
               {introSentence(plan)} {INTRO_REST}
             </p>
           </div>
-          <div className="flex flex-wrap gap-[14px]">
+          <div className="flex flex-wrap gap-4">
             <SummaryCard score={Math.round(result.computed.hq)} bars={summaryBars(result)} aiText={result.aiText} />
             {goal ? <GoalCard goal={goal} /> : null}
           </div>
@@ -112,9 +108,8 @@ export default function BlueprintReport({
 
         <section className="flex flex-col gap-5">
           <SectionHead
-            big
             title="Your training, week by week"
-            lead="Pick a week. Every session shows that week's exact weights, run times, paces and distances."
+            lead="Pick a week. Lifts show that week's exact weights. Runs show what to do, by pace or by feel."
           />
           <WeekPicker week={week} onPick={setWeek} />
           <WeekPanel
@@ -138,7 +133,6 @@ export default function BlueprintReport({
         <PlanBSection rows={planBRows(plan)} />
         <RecoverySection cards={recoveryCards(plan, result.recoveryAnswers)} />
         <AfterWeek8Section cards={afterWeek8Cards(result)} />
-        <MadeHowSection />
         <ScenariosDetails rows={scenarios.rows} note={scenarios.note} />
         <Disclaimer />
       </div>

@@ -7,6 +7,7 @@
 // events). Everything an athlete reads says Performance Blueprint.
 
 import { kilogramsToPounds, isRunDistance } from "@/lib/scoring/core";
+import { wholePercentile } from "@/lib/tool/resultPresentation";
 import { currentBenchmark } from "./targets";
 import type { ResultSnapshotV1 } from "./types";
 
@@ -36,7 +37,7 @@ export type Tension = {
 };
 
 const FOCUS_COPY =
-  "Your Blueprint sets the training focus that fits your goals, then plans eight weeks around it.";
+  "Your Blueprint sets the training focus that fits your goals, then plans 8 weeks around it.";
 
 /**
  * What the athlete's own percentiles say, and why the Blueprint helps.
@@ -50,7 +51,7 @@ const FOCUS_COPY =
  *
  * "Balanced" follows the archetype the engine assigned, so this line never
  * contradicts the athlete type shown beside it. The only number is the
- * athlete's real percentile gap.
+ * gap between the two percentiles as the athlete sees them.
  */
 export function ctaTension(p: TensionInput): Tension {
   const { strengthPercentile: sp, endurancePercentile: ep, inputs } = p;
@@ -62,12 +63,13 @@ export function ctaTension(p: TensionInput): Tension {
     return {
       variant: "incomplete",
       summary: "Part of your profile is still missing.",
-      copy: "Your Blueprint plans eight weeks from the results you have and the goals you set.",
+      copy: "Your Blueprint plans 8 weeks from the results you have and the goals you set.",
       trailing: null,
     };
   }
 
-  const gap = Math.round(Math.abs(sp - ep));
+  // From the whole numbers on screen, so the sentence always matches them.
+  const gap = Math.abs(wholePercentile(sp) - wholePercentile(ep));
   if (p.archetype !== "BALANCED HYBRID" && gap >= 1) {
     const [trailing, leading] =
       ep < sp ? (["endurance", "strength"] as const) : (["strength", "endurance"] as const);

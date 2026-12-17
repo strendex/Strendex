@@ -17,15 +17,15 @@ export default function TrainingDirection({ report }: { report: AthleteReviewRep
       <div className={`mt-6 grid grid-cols-1 divide-y divide-white/[0.08] sm:grid-cols-3 sm:divide-x sm:divide-y-0 ${SURFACE}`}>
         {GROUPS.map((g) => (
           <div key={g.key} className="px-5 py-4 sm:px-5">
-            <h3 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.12em] text-white">
-              <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded border border-white/25 text-[12px] leading-none text-white/80">
+            <h3 className="flex items-center gap-2 type-label text-white">
+              <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded border border-white/25 text-xs leading-none text-white/80">
                 {g.mark}
               </span>
               {g.label}
             </h3>
             <ul className="mt-3 space-y-2.5">
               {td[g.key].map((item, i) => (
-                <li key={i} className="text-[14px] leading-relaxed text-white/80">
+                <li key={i} className="text-sm leading-relaxed text-white/80">
                   {item}
                 </li>
               ))}

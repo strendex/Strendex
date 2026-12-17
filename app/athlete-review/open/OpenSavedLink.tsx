@@ -73,7 +73,7 @@ export default function OpenSavedLink() {
     <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
       <div role="alert">
         <Kicker>Performance Blueprint</Kicker>
-        <h1 className="mt-3 text-xl font-semibold text-white">{copy.title}</h1>
+        <h1 className="type-h3 mt-3 text-white">{copy.title}</h1>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/60">{copy.message}</p>
       </div>
       <div className="mt-6 w-full max-w-xs">

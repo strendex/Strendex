@@ -33,7 +33,6 @@ const P2: AssessmentAnswers = {
   consistency: "very",
   primaryGoal: "strength",
   secondaryGoal: "endurance",
-  timeline: "3_6m",
   priorityLift: "squat",
   targetLiftValue: 245,
   daysAvailable: 6,

@@ -122,7 +122,7 @@ describe("results page: Blueprint invitation", () => {
   it("leads with the approved copy and the athlete's own line", () => {
     assert.match(cta, />\s*Performance Blueprint\s*</);
     assert.match(cta, /Your score is the starting point\./);
-    assert.match(cta, /Build a training plan around your strengths, weaknesses and goals\./);
+    assert.match(cta, /Get an 8-week plan built around your score, your goals and your schedule\./);
     assert.match(cta, /\{summary\}/);
     assert.match(cta, /\{copy\}/);
     assert.doesNotMatch(cta, /Athlete Review</);
@@ -130,7 +130,7 @@ describe("results page: Blueprint invitation", () => {
 
   it("shows no price and says the numbers carry over", () => {
     assert.doesNotMatch(cta, AMOUNT);
-    assert.match(cta, /Your score, lifts and run carry over\./);
+    assert.match(cta, /Your numbers carry over\./);
     assert.doesNotMatch(cta, /Free ·/);
   });
 
@@ -150,14 +150,16 @@ describe("results page: Blueprint invitation", () => {
     const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("Mobile result bar"));
     assert.match(results, /onClick=\{downloadScorecard\}/);
     assert.match(results, /onClick=\{copyShareLink\}/);
-    assert.doesNotMatch(results, /(?<![\w/])bg-\[#DFFF00\] px/);
+    assert.doesNotMatch(results, /(?<![\w/])bg-(?:accent|\[#DFFF00\])(?![\w/-])/);
     // The mobile bar's lime "Build my Blueprint" is the same action, and only
     // shows while the inline card is off screen: never two at once.
     const bar = tool.slice(tool.indexOf("Mobile result bar"), tool.indexOf("</MotionConfig>"));
-    assert.match(bar, /data-shown=\{!ctaOnScreen\}/);
-    assert.match(bar, /inert=\{ctaOnScreen\}/);
+    // It also gives way to the on-screen keyboard.
+    assert.match(tool, /const barHidden = ctaOnScreen \|\| keyboardOpen;/);
+    assert.match(bar, /data-shown=\{!barHidden\}/);
+    assert.match(bar, /inert=\{barHidden\}/);
     assert.match(bar, /startBlueprint\(router, blueprintProps, "sticky"\)/);
-    assert.equal(cta.match(/bg-\[#DFFF00\]/g)?.length, 1);
+    assert.equal(cta.match(/bg-accent(?![\w/-])|bg-\[#DFFF00\]/g)?.length, 1);
   });
 
   it("saves the result as soon as it shows, not only on click", () => {
@@ -195,6 +197,19 @@ describe("results page: personal tension line", () => {
     assert.equal(t.variant, "gap");
     assert.equal(t.trailing, "strength");
     assert.equal(t.summary, "Your strength trails your endurance by 52 percentile points.");
+  });
+
+  it("takes the gap from the whole numbers on screen", () => {
+    const line = (strengthPercentile: number, endurancePercentile: number) =>
+      ctaTension({ strengthPercentile, endurancePercentile, archetype: "STRENGTH-LEANING HYBRID", inputs: FULL_INPUTS }).summary;
+    // 72% and 54%: 18, though the exact gap rounds to 19.
+    assert.equal(line(72.4, 53.6), "Your endurance trails your strength by 18 percentile points.");
+    // 55% and 54%, though the exact gap rounds to 0.
+    assert.equal(line(54.6, 54.4), "Your endurance trails your strength by 1 percentile point.");
+    // Both 54%: never "trails by 0".
+    assert.equal(line(54.4, 53.6), "Your strength and endurance are closely matched.");
+    // Shown as 99% and 1%.
+    assert.equal(line(100, 0), "Your endurance trails your strength by 98 percentile points.");
   });
 
   it("uses the balanced branch for a balanced athlete", () => {
@@ -263,10 +278,10 @@ describe("intro once a result has carried over", () => {
   it("leads with the Blueprint and the athlete's own baseline", () => {
     const page = text(intro(false));
     assert.match(page, /Performance Blueprint/);
-    assert.match(page, /Build a plan that fits how you train\./);
-    assert.match(page, /personalized eight-week training plan/);
+    assert.match(page, /Now let’s build your plan\./);
+    assert.match(page, /Five quick steps on your training, goals and recovery\./);
     assert.match(page, /Your endurance trails your strength by 18 percentile points\./);
-    for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72.4%", "54.1%", "Carried over"]) {
+    for (const value of ["61", "ADVANCED", "STRENGTH-LEANING HYBRID", "72%", "54%", "Carried over"]) {
       assert.ok(page.includes(value), value);
     }
     assert.doesNotMatch(page, /Athlete Review/);
@@ -275,7 +290,7 @@ describe("intro once a result has carried over", () => {
 
   it("puts the athlete's result, then the start button first on phones", () => {
     const page = text(intro(false));
-    const order = ["Build a plan that fits how you train.", "Carried over", "Start my Blueprint", "Five steps on your background", "Your numbers", "What’s in your Blueprint"]
+    const order = ["Now let’s build your plan.", "Five quick steps on your training, goals and recovery.", "Carried over", "Start my Blueprint", "Your result is already here.", "Your numbers", "What’s in your Blueprint"]
       .map((m) => page.indexOf(m));
     assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -293,7 +308,7 @@ describe("intro once a result has carried over", () => {
 
   it("labels the lower side factually", () => {
     const page = text(intro(false));
-    assert.match(page, /Endurance Lower side 54\.1%/);
+    assert.match(page, /Endurance Lower side 54%/);
     assert.doesNotMatch(page, /Strength Lower side/);
   });
 
@@ -312,7 +327,7 @@ describe("intro once a result has carried over", () => {
       assert.match(page, /Already have a Blueprint\? Open it/);
     }
     const page = text(intro(false));
-    assert.match(page, /Five steps/);
+    assert.match(page, /Five quick steps/);
     assert.doesNotMatch(page, /Five short steps/);
     assert.doesNotMatch(page, /checkout|pay now|card details/i);
   });
@@ -349,22 +364,23 @@ describe("baseline stats", () => {
 });
 
 describe("landing for direct visitors", () => {
-  it("asks for a free Hybrid Score first, without claiming one is loaded", () => {
+  it("asks for a Hybrid Score first, without claiming one is loaded", () => {
     const html = renderToStaticMarkup(createElement(LandingState));
     const page = text(html);
     assert.match(page, /Start with your Hybrid Score\./);
-    assert.match(page, /Get my free Hybrid Score/);
+    assert.match(page, /Get my Hybrid Score/);
     assert.match(html, /href="\/tool\?intent=athlete-review"/);
     assert.doesNotMatch(page, /already loaded|Carried over/);
   });
 
-  it("says nothing about payment, and keeps the free Hybrid Score", () => {
+  it("says nothing about payment, and gives no hint of a price", () => {
     const page = text(renderToStaticMarkup(createElement(LandingState)));
     assert.doesNotMatch(page, AMOUNT);
     assert.doesNotMatch(page, /paid|bought|purchase|price|Blueprint is free/i);
-    assert.match(page, /Your Hybrid Score is free/);
+    assert.doesNotMatch(`${page} ${EXPIRED_MESSAGE}`, /\bfree\b/i);
+    assert.match(page, /No account needed\./);
     assert.match(page, /Already have a Blueprint\? Open it/);
-    assert.match(page, /Five steps on your background, training, goals and recovery\./);
+    assert.match(page, /Five quick steps on your training, goals and recovery\./);
   });
 
   it("uses valid heading markup: no block elements inside headings", () => {
@@ -393,28 +409,29 @@ describe("the paywall", () => {
     assert.equal(BLUEPRINT_PRICE_TERMS, "one-time · tax included");
     const order = [
       "Performance Blueprint",
-      "Your 8-week plan is ready to build",
-      "Built from your 61 Hybrid Score and your answers.",
+      "Your 8-week plan is ready.",
+      "Built from your 61 Hybrid Score, your goals and your schedule.",
       "US$5 one-time · tax included",
-      "Continue to payment",
+      "Get my plan — US$5",
       "14-day refund · Secure checkout by Stripe · By continuing you agree to the Terms and Privacy Policy",
       "What’s included",
       "Back to my answers",
     ].map((t) => page.indexOf(t));
     assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), order.join(" "));
-    assert.equal(page.match(/US\$5/g)?.length, 1, "the price appears once");
+    assert.equal(page.match(/US\$5/g)?.length, 2, "the price card and the button");
+    assert.doesNotMatch(source, /US\$\d/, "both from the price constant");
   });
 
   it("links the refund policy, terms and privacy policy under the buy button", () => {
-    const line = html.slice(html.indexOf("Continue to payment"));
+    const line = html.slice(html.indexOf("Get my plan — US$5"));
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
     assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
-    assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages are written by AI/);
+    assert.match(page, /Scores and the plan are calculated by Strendex\. Two short passages may be written by AI/);
   });
 
   it("starts with payment disabled, until the server says it is available", () => {
-    const button = html.match(/<button[^>]*>Continue to payment<\/button>/)?.[0] ?? "";
+    const button = html.match(/<button[^>]*>Get my plan — US\$5<\/button>/)?.[0] ?? "";
     assert.match(button, / disabled=""/);
     assert.match(button, /aria-describedby="checkout-status"/);
     assert.doesNotMatch(html, /DFFF00|bg-accent/);

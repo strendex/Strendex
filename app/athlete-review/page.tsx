@@ -64,6 +64,8 @@ import {
   LandingState,
 } from "./components/screens";
 import { StepNavButtons } from "./components/primitives";
+import { haptic } from "@/lib/haptics";
+import { blurField, bringIntoView, showScreen } from "@/lib/ui/screen";
 
 type Entry = "booting" | "landing" | "ready";
 
@@ -128,10 +130,14 @@ function BlueprintFlow() {
   const pendingBack = useRef<FlowView | null>(null);
 
   const go = useCallback(
-    (next: FlowView) => pushView(window.history, PATHNAME, view, next),
+    (next: FlowView) => {
+      blurField();
+      pushView(window.history, PATHNAME, view, next);
+    },
     [view],
   );
   const back = useCallback((target: FlowView) => {
+    blurField();
     if (goBackTo(window.history, PATHNAME, target) === "back") pendingBack.current = target;
   }, []);
 
@@ -187,7 +193,7 @@ function BlueprintFlow() {
   // intro can be reached normally afterwards, e.g. Back from question 1).
   if (openingQuestions && view.phase !== "intro") setOpeningQuestions(false);
 
-  // A new screen: clear flagged questions, start at the top. After an on-page
+  // A new screen: clear flagged questions. After an on-page
   // Back through history, make sure the screen is the one Back meant (lib/athleteReview/flow.ts settleBack).
   useEffect(() => {
     const expected = pendingBack.current;
@@ -196,7 +202,6 @@ function BlueprintFlow() {
     // Follows the browser's history, an external system; not derivable in render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowErrors(false);
-    window.scrollTo({ top: 0 });
   }, [viewKey]);
 
   // The check screen and the paywall need every step answered. A direct link,
@@ -252,10 +257,11 @@ function BlueprintFlow() {
         question
           ?.querySelector<HTMLElement>('[tabindex="0"], input, textarea')
           ?.focus({ preventScroll: true });
-        question?.scrollIntoView({ block: "start", behavior: "smooth" });
+        bringIntoView(question);
       });
       return;
     }
+    haptic("continue");
     trackAthleteReview("athlete_review_step_completed", {
       step,
       visible_question_count: visibleQuestions(step, answers).length,
@@ -274,11 +280,42 @@ function BlueprintFlow() {
   const missing =
     showErrors && view.phase === "assessment" ? missingRequired(view.step, answers) : [];
 
+  const skippingIntro = openingQuestions && shown.phase === "intro";
+  // The screen being shown, by name; null while there is nothing to show yet.
+  // Delivery runs its own screens (DeliveryScreen).
+  const screenKey =
+    gated || shown.phase === "delivery" || entry === "booting" || skippingIntro
+      ? null
+      : entry === "landing"
+        ? "landing"
+        : viewKey || "intro";
+
+  // Back and Forward are new screens too: without this the browser restores the
+  // old scroll position over the heading.
+  useEffect(() => {
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = "auto";
+    };
+  }, []);
+
+  // Every new screen starts at its heading. Not when the page is opened on its
+  // first screen: nothing changed, so the browser's own start is right.
+  const screenRef = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (screenKey === null) return;
+    const first = !opened.current;
+    opened.current = true;
+    if (first && (screenKey === "landing" || screenKey === "intro")) return;
+    showScreen(screenRef.current?.querySelector<HTMLElement>("[data-screen-heading]") ?? null);
+  }, [screenKey]);
+
   let content: ReactNode;
   if (shown.phase === "delivery") {
     // Needs no result or answers: a wallet app may return in another tab.
     content = <DeliveryScreen key={viewKey} orderId={shown.orderId} />;
-  } else if (entry === "booting" || (openingQuestions && shown.phase === "intro")) {
+  } else if (entry === "booting" || skippingIntro) {
     content = <div className="min-h-[40vh]" aria-hidden="true" />;
   } else if (entry === "landing" || !snapshot) {
     content = <LandingState notice={landingNotice} />;
@@ -286,6 +323,7 @@ function BlueprintFlow() {
     const { step, editing } = shown;
     content = (
       <div>
+        <div key={step} className="screen-in">
         <AssessmentStep
           step={step}
           answers={answers}
@@ -294,7 +332,9 @@ function BlueprintFlow() {
           missing={missing}
           onChange={setAnswer}
           onRunUnitChange={setRunUnit}
+          onContinue={() => continueFromStep(step, editing)}
         />
+        </div>
         <StepNavButtons
           continueLabel={editing ? "Save changes" : step === 5 ? "Check my answers" : "Continue"}
           status={missing.length > 0 ? missingStatus(missing.length) : undefined}
@@ -336,13 +376,24 @@ function BlueprintFlow() {
     );
   }
 
+  // A question step animates without its action bar, which stays put.
+  const animated = screenKey !== null && shown.phase !== "assessment";
+
   return (
     <div
+      ref={screenRef}
+      data-screen-top
       className={`mx-auto w-full ${
         isEntry ? "max-w-5xl" : shown.phase === "delivery" ? "max-w-3xl" : "max-w-xl"
       } py-2 sm:py-4`}
     >
-      {content}
+      {animated ? (
+        <div key={screenKey} className="screen-in">
+          {content}
+        </div>
+      ) : (
+        content
+      )}
     </div>
   );
 }

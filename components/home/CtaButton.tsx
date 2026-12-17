@@ -6,7 +6,7 @@
  * The previous version was a 54px fully-rounded lime capsule with an arrow
  * glyph — the shape reads as a template CTA rather than a control belonging to
  * a performance tool. This is 48/52px with a 10px radius, controlled padding,
- * and a 1px lift on hover. No glow, no arrow, no scale.
+ * and a 1px lift on hover. No glow, no arrow.
  *
  * Built on shadcn's `buttonVariants` so focus-visible rings, disabled handling
  * and icon sizing stay consistent with the rest of the app.
@@ -34,8 +34,7 @@ type CtaButtonProps = {
 // Secondary: an outline, shorter and lighter, never the primary's size.
 const BASE =
   "rounded-[14px] tracking-[-0.005em] " +
-  "transition-[transform,background-color,border-color,color] duration-150 ease-out " +
-  "hover:-translate-y-px active:translate-y-0 motion-reduce:transform-none";
+  "press duration-100 hover:-translate-y-px active:translate-y-0 motion-reduce:transform-none";
 
 export default function CtaButton({
   href,
@@ -55,7 +54,7 @@ export default function CtaButton({
         // own dark:bg-* rules would otherwise win.
         tone === "primary"
           ? "h-[52px] px-6 text-[16px] bg-accent font-semibold text-[#0E1014] hover:bg-accent hover:brightness-[1.06]"
-          : "h-11 px-5 text-[15px] border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink " +
+          : "h-11 px-5 text-base border-white/12 bg-transparent font-medium text-lead hover:border-white/22 hover:bg-white/[0.03] hover:text-ink" +
               "dark:border-white/12 dark:bg-transparent dark:hover:border-white/22 dark:hover:bg-white/[0.03]",
         className
       )}

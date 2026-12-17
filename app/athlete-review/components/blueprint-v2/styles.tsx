@@ -1,8 +1,9 @@
 // Report-scoped design tokens and shared class strings for the Performance
 // Blueprint v2 screen (docs/design/blueprint-v2-mockup.html).
 //
-// Tokens are CSS variables set on the report's own wrapper only — the site's
-// global tokens (app/globals.css) are untouched. Surfaces sit one step above
+// Surface and text tokens are CSS variables set on the report's own wrapper
+// only. Colours with a meaning (--strength, --endurance, and lime for the score
+// ring) and the fonts are the site's, from app/globals.css. Surfaces sit one step above
 // the mockup's (approved): the report shares the site's #0E1014 page.
 
 import type { CSSProperties } from "react";
@@ -17,11 +18,7 @@ export const REPORT_TOKENS = {
   "--bp-ink2": "#A3A9B3",
   "--bp-ink3": "#858C97",
   "--bp-spec": "#C9CED6",
-  "--bp-lime": "#DFFF00",
-  "--bp-lime2": "#F2FF7A",
-  "--bp-on-lime": "#0A0B0E",
-  "--bp-lift": "#6E9BFF",
-  "--bp-run": "#FF9F4A",
+  "--bp-on-light": "#0A0B0E",
   "--bp-rest": "#3A3F49",
   "--bp-fine": "#6F7682",
   "--bp-line": "rgba(255,255,255,0.06)",
@@ -30,23 +27,23 @@ export const REPORT_TOKENS = {
 
 export const C = {
   panel:
-    "rounded-[24px] border border-[var(--bp-line)] bg-[var(--bp-panel)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
-  panelFlat: "rounded-[24px] border border-[var(--bp-line)] bg-[var(--bp-panel)]",
-  card: "flex min-w-0 flex-[1_1_240px] flex-col rounded-[20px] border border-[var(--bp-line)] bg-[var(--bp-panel)] p-[22px]",
-  cards: "flex flex-wrap gap-[14px]",
+    "rounded-2xl border border-[var(--bp-line)] bg-[var(--bp-panel)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+  panelFlat: "rounded-2xl border border-[var(--bp-line)] bg-[var(--bp-panel)]",
+  card: "flex min-w-0 flex-[1_1_240px] flex-col rounded-2xl border border-[var(--bp-line)] bg-[var(--bp-panel)] p-5 sm:p-6",
+  cards: "flex flex-wrap gap-4",
   section: "flex flex-col gap-6",
-  sectionHead: "flex flex-col gap-[10px]",
-  h2: "m-0 text-[32px] font-semibold tracking-[-0.03em]",
-  lead: "m-0 max-w-[660px] text-[16px] leading-[1.55] text-[var(--bp-ink2)]",
-  kicker13: "text-[13px] text-[var(--bp-ink3)]",
-  text14: "text-[14px] leading-[1.55] text-[var(--bp-ink2)]",
+  sectionHead: "flex flex-col gap-3",
+  h2: "m-0 type-h2",
+  lead: "m-0 max-w-[660px] text-base leading-[1.55] text-[var(--bp-ink2)]",
+  kicker13: "text-xs text-[var(--bp-ink3)]",
+  text14: "text-sm leading-[1.55] text-[var(--bp-ink2)]",
   summaryMarker: "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
 };
 
-export function SectionHead({ title, lead, big = false }: { title: string; lead?: string | null; big?: boolean }) {
+export function SectionHead({ title, lead }: { title: string; lead?: string | null }) {
   return (
     <div className={C.sectionHead}>
-      <h2 className={big ? "m-0 text-[34px] font-semibold tracking-[-0.03em]" : C.h2}>{title}</h2>
+      <h2 className={C.h2}>{title}</h2>
       {lead ? <p className={C.lead}>{lead}</p> : null}
     </div>
   );

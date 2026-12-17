@@ -113,8 +113,8 @@ describe("homepage Performance Blueprint section renders", () => {
   });
 
   it("leads with the outcome headline and the short support line", () => {
-    assert.match(text, /Your next eight weeks, built around your performance\./);
-    assert.match(text, /Your Blueprint turns your lifts, run, training background and goals into a personalized eight-week training plan\./);
+    assert.match(text, /Your next 8 weeks, built from your numbers\./);
+    assert.match(text, /Your lifts, run, training history and goals, turned into an 8-week plan with exact weights and guided runs\./);
   });
 
   it("shows both findings and the rest of the report", () => {
@@ -124,7 +124,7 @@ describe("homepage Performance Blueprint section renders", () => {
       "Training focus",
       "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
       "Every session for 8 weeks",
-      "Run distances and paces",
+      "Guided runs",
       "How-to tips and warm-ups",
       "Recovery, and what to do when things go wrong",
       "A week 8 retest",
@@ -136,7 +136,9 @@ describe("homepage Performance Blueprint section renders", () => {
   it("offers 'Build my Blueprint' and says nothing about payment", () => {
     assert.match(text, /Performance Blueprint/);
     assert.match(text, /Build my Blueprint/);
-    assert.match(text, /Starts with your free Hybrid Score\./);
+    assert.match(text, /Starts with your Hybrid Score\./);
+    // No hint of a price before the paywall.
+    assert.doesNotMatch(text, /\bfree\b/i);
     assert.doesNotMatch(text, /paid|purchase|bought|price|Blueprint is free/i);
     assert.doesNotMatch(text, /\$|USD|5\.00|one-time|subscription/);
     assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
@@ -149,7 +151,7 @@ describe("homepage Performance Blueprint section renders", () => {
       "What’s limiting the score",
       "Training focus",
       "Build my Blueprint",
-      "Starts with your free Hybrid Score.",
+      "Starts with your Hybrid Score.",
       "Also in your Blueprint",
     ].map((marker) => text.indexOf(marker));
     assert.ok(order.every((i) => i >= 0), "every marker is present");

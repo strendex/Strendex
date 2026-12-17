@@ -4,17 +4,12 @@
  * Hero.
  *
  * ── Typography ────────────────────────────────────────────────────────────
- * The headline is Anton, already loaded by app/layout.tsx as `--font-anton`
- * and exposed as `font-display`. Nothing new is fetched. An earlier revision
- * set the headline in the body sans on the theory that condensed caps "read as
- * gym apparel"; at this size, with the two lines broken explicitly and a
- * little positive tracking to open the counters, it reads as a masthead
- * instead. Anton is a single weight (400) but a very heavy one, so no
- * synthetic bolding is applied anywhere.
+ * The headline is Archivo Expanded (`type-hero` in app/globals.css), the one
+ * headline on the site set in capitals. Expanded capitals are wide, so it
+ * takes three lines on a phone.
  *
- * The line break is structural — two block spans, not a `<br>` and not
- * `text-balance` — so the headline can never wrap somewhere awkward. Body and
- * interface text stay in Inter.
+ * The first break is structural — two block spans, not a `<br>` — so the two
+ * sentences never share a line. Body and interface text stay in Geist.
  *
  * ── The photograph ────────────────────────────────────────────────────────
  * public/images/strendex-hero.png is 1672×941 and its left ~37% is a flat
@@ -23,7 +18,7 @@
  *
  *   desktop — `object-contain object-right`. Not a crop: the photo is laid out
  *     at its own aspect ratio, full height, flush right, and the surplus width
- *     to its left is plain `bg-base`. Because the photo's own left band is the
+ *     to its left is plain `bg-canvas`. Because the photo's own left band is the
  *     same charcoal the join is invisible, so the dark copy area GROWS with
  *     the viewport instead of shrinking. Both athletes survive at every width.
  *
@@ -136,19 +131,14 @@ export default function Hero() {
       <div className="relative z-10 my-auto max-w-[34rem] lg:my-0 lg:max-w-[32rem] xl:max-w-[40rem]">
         <motion.p
           {...step(0)}
-          className="text-[11px] font-medium uppercase tracking-[0.2em] text-subtle"
+          className="type-label text-subtle"
         >
           Strength + Endurance
         </motion.p>
 
         <motion.h1
           {...step(0.05)}
-          className="mt-4 font-display uppercase text-ink lg:mt-5"
-          style={{
-            fontSize: "clamp(34px, 4.6vw, 66px)",
-            lineHeight: 1.0,
-            letterSpacing: "0.005em",
-          }}
+          className="mt-4 type-hero text-ink lg:mt-5"
         >
           <span className="block">Built for both.</span>
           <span className="block">Know where you stand.</span>
@@ -156,14 +146,13 @@ export default function Hero() {
 
         <motion.p
           {...step(0.1)}
-          className="mt-5 max-w-[46ch] text-[15px] leading-[1.6] text-lead sm:text-[16px] lg:text-[17px]"
+          className="mt-5 max-w-[46ch] text-base leading-[1.6] text-lead"
         >
           {/* Mobile (below lg) gets the shorter line, so the photo keeps its
               share of the first screen. */}
           <span className="lg:hidden">
-            Enter your bodyweight, lifts and a recent run. See where you stand,
-            how your two sides compare, and what’s limiting the rest of your
-            profile.
+            Enter your lifts and a recent run. Get one score for both sides, and
+            see what’s holding you back.
           </span>
           <span className="hidden lg:inline">
             Enter your bodyweight, bench, squat, deadlift and a recent run. See
@@ -188,7 +177,7 @@ export default function Hero() {
             href="#how-it-works"
             className={
               "hidden lg:inline " +
-              "text-[15px] font-medium text-lead underline-offset-[6px] " +
+              "text-base font-medium text-lead underline-offset-[6px]" +
               "transition-colors duration-150 hover:text-ink hover:underline"
             }
           >
@@ -198,9 +187,9 @@ export default function Hero() {
 
         <motion.p
           {...step(0.2)}
-          className="mt-5 hidden max-w-[42ch] text-[13px] leading-[1.5] text-subtle lg:block"
+          className="mt-5 hidden max-w-[42ch] text-xs leading-[1.5] text-subtle lg:block"
         >
-          About 2 minutes. Built from your actual performance.
+          Takes 2 minutes.
         </motion.p>
       </div>
     </section>

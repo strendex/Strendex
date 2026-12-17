@@ -325,14 +325,17 @@ describe("the payment action in every state", () => {
     for (const state of [{ status: "checking" }, { status: "unavailable" }, { status: "starting" }] as PaymentState[]) {
       const html = render(state);
       assert.match(html, /<button[^>]* disabled=""/, state.status);
-      assert.doesNotMatch(html, /DFFF00/, state.status);
+      // Working keeps the button's look, with a spinner; the others are not actions.
+      if (state.status === "starting") assert.match(html, /bg-accent[\s\S]*animate-spin/);
+      else assert.doesNotMatch(html, /DFFF00|bg-accent/, state.status);
     }
-    assert.match(render({ status: "ready" }), /<button(?![^>]*disabled)[^>]*>Continue to payment<\/button>/);
+    assert.match(render({ status: "ready" }), /<button(?![^>]*disabled)[^>]*>Get my plan — US\$5<\/button>/);
+    assert.match(render({ status: "checking" }), />Get my plan — US\$5<\/button>/);
     assert.match(render(problem("retry")), /<button(?![^>]*disabled)[^>]*>Try again<\/button>/);
     const restart = render(problem("restart"));
     assert.match(restart, /<button(?![^>]*disabled)[^>]*>Start a new checkout<\/button>/);
     assert.match(restart, /href="\/athlete-review\?view=blueprint"[^>]*>Open my Blueprint</);
-    assert.doesNotMatch(restart, /DFFF00/, "not the primary action: the order may have been paid");
+    assert.doesNotMatch(restart, /DFFF00|bg-accent/, "not the primary action: the order may have been paid");
     assert.match(render(problem("answers")), />Check my answers<\/button>/);
     assert.match(render(problem("recalculate")), /href="\/tool\?intent=athlete-review"/);
     assert.doesNotMatch(render(problem("none")), /<button|<a /);
@@ -348,7 +351,7 @@ describe("the payment action in every state", () => {
   });
 
   it("announces progress and problems", () => {
-    assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*>Opening checkout…/);
+    assert.match(render({ status: "starting" }), /aria-busy="true"[^>]*><svg[\s\S]*<\/svg>Opening checkout…/);
     assert.match(render(problem("retry")), /role="alert"[^>]*>What happened\./);
   });
 

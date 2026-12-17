@@ -47,7 +47,7 @@ export function scoreExplanation(result: ScoreResultView): string[] {
     "Your Hybrid Score (0–100) is an equal blend of your strength and endurance percentiles — half each. The score itself is not a percentile: a 75 does not mean you beat 75% of anyone.",
     "Strength looks at your bench, squat and deadlift adjusted for your bodyweight. Endurance compares the run you entered.",
     // Midrank, stated as such: ahead of, plus half of those you match.
-    `A percentile places you within a fixed comparison group: it counts everyone you beat, plus half of anyone you tie with. Your endurance ${result.endurancePercentile.toFixed(1)}% means that, measured that way, you sit above ${result.endurancePercentile.toFixed(1)}% of that group on endurance.`,
+    `A percentile places you within a fixed comparison group: it counts everyone you beat, plus half of anyone you tie with. Your endurance ${wholePercent(result.endurancePercentile)} means that, measured that way, you sit above ${wholePercent(result.endurancePercentile)} of that group on endurance.`,
     // The benchmark is fixed. No growth claim, in either branch.
     "Everyone is measured against the same fixed Strendex benchmark, so your score does not move when other athletes are added.",
     // One qualification line. It never calls a mixed set "verified" and never
@@ -161,4 +161,24 @@ export function placementLine(
       leaderboardExclusion({ ...result, leaderboard: null }) ??
       "This result is not shown on the leaderboard.",
   };
+}
+
+/** A percentile as shown to the athlete: a whole number, kept between 1 and 99 so rounding never claims everyone or no one. */
+export function wholePercentile(percentile: number): number {
+  return Math.min(99, Math.max(1, Math.round(percentile)));
+}
+
+export function wholePercent(percentile: number): string {
+  return `${wholePercentile(percentile)}%`;
+}
+
+/**
+ * The line under each percentile tile, with the same number as the tile.
+ *
+ * "Better than … of athletes" is an owner decision (Ryan, Dec 16 2026) that
+ * overrides the CLAUDE.md dataset rule for this line only. The explanation
+ * behind "How is this calculated?" still says what the comparison group is.
+ */
+export function betterThanLine(percentile: number): string {
+  return `Better than ${wholePercent(percentile)} of athletes`;
 }

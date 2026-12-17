@@ -25,6 +25,7 @@ import { MY_BLUEPRINT_HREF } from "@/lib/athleteReview/flow";
 import { BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "@/lib/athleteReview/pricing";
 import { fetchLookInside, type LookInside } from "@/lib/athleteReview/previewClient";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "@/lib/athleteReview/types";
+import Spinner from "@/components/Spinner";
 import LookInsideCard from "./LookInsideCard";
 import { FOCUS_RING, KICKER_CLASS, Kicker, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./primitives";
 
@@ -62,7 +63,7 @@ export function PaymentAction({
         aria-describedby="checkout-status"
         className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}
       >
-        Continue to payment
+        {`Get my plan — ${BLUEPRINT_PRICE_SHORT}`}
       </button>
     );
   } else if (state.status === "problem") {
@@ -104,11 +105,23 @@ export function PaymentAction({
         </Link>
       );
     }
+  } else if (state.status === "starting") {
+    action = (
+      <button
+        type="button"
+        disabled
+        aria-busy="true"
+        aria-describedby="checkout-status"
+        className={`${PRIMARY_BUTTON} ${PAY_BUTTON} cursor-wait gap-2`}
+      >
+        <Spinner />
+        Opening checkout…
+      </button>
+    );
   } else {
     const label = {
-      checking: "Continue to payment",
+      checking: `Get my plan — ${BLUEPRINT_PRICE_SHORT}`,
       unavailable: "Payment not available yet",
-      starting: "Opening checkout…",
     }[state.status];
     if (state.status === "unavailable") {
       message =
@@ -137,7 +150,7 @@ export function PaymentAction({
       <p
         id="checkout-status"
         role={state.status === "problem" ? "alert" : "status"}
-        className={`text-[13px] leading-relaxed text-white/65 ${message ? "mt-3" : ""}`}
+        className={`text-xs leading-relaxed text-white/65 ${message ? "mt-3" : ""}`}
       >
         {message}
       </p>
@@ -178,7 +191,6 @@ export default function PaywallScreen({
   cancelled?: boolean;
   onBack: () => void;
 }) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [payment, setPayment] = useState<PaymentState>({ status: "checking" });
   const [checks, setChecks] = useState(0);
   // The request in flight. Set until it fails or this page is shown again, so
@@ -249,10 +261,6 @@ export default function PaywallScreen({
     setPayment({ status: "problem", problem: outcome, retry: "pay" });
   }
 
-  useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
   // Fetched once; until it arrives, or if it fails, the card is not there.
   const [session, setSession] = useState<LookInside | null>(null);
   useEffect(() => {
@@ -277,14 +285,15 @@ export default function PaywallScreen({
       ) : null}
       <Kicker>Performance Blueprint</Kicker>
       <h1
-        ref={headingRef}
+        data-screen-heading
         tabIndex={-1}
-        className="mt-2 text-balance font-display text-[clamp(32px,8.5vw,44px)] uppercase leading-[0.98] tracking-[0.005em] text-white outline-none"
+        className="type-h1 mt-2 text-white outline-none"
       >
-        Your 8-week plan is ready to build
+        Your 8-week plan is ready.
       </h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-white/70">
-        Built from your {snapshot.display.hybridScore} Hybrid Score and your answers.
+      <p className="mt-3 text-base leading-relaxed text-white/70">
+        Built from your {snapshot.display.hybridScore} Hybrid Score, your goals and your
+        schedule.
       </p>
 
       <section aria-label="Price" className="mt-5 rounded-2xl border border-white/15 bg-[#16191F] p-5">
@@ -292,7 +301,7 @@ export default function PaywallScreen({
           <p className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-white">
             {BLUEPRINT_PRICE_SHORT}
           </p>
-          <p className="text-[14px] text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
+          <p className="text-sm text-white/65">{BLUEPRINT_PRICE_TERMS}</p>
         </div>
 
         <PaymentAction
@@ -315,7 +324,7 @@ export default function PaywallScreen({
         </h2>
         <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
           {BLUEPRINT_DELIVERABLES.map((row) => (
-            <li key={row.title} className="flex items-center gap-2.5 text-[14px] text-white/85">
+            <li key={row.title} className="flex items-center gap-2.5 text-sm text-white/85">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 12 12"
@@ -332,12 +341,12 @@ export default function PaywallScreen({
         </ul>
       </section>
 
-      <button type="button" onClick={onBack} className={`-ml-1 mt-5 inline-flex h-11 items-center px-1 text-[14px] text-white/65 underline underline-offset-4 hover:text-white ${FOCUS_RING} rounded`}>
+      <button type="button" onClick={onBack} className={`-ml-1 mt-5 inline-flex h-11 items-center px-1 text-sm text-white/65 underline underline-offset-4 hover:text-white ${FOCUS_RING} rounded`}>
         Back to my answers
       </button>
 
-      <p className="mt-3 text-xs leading-relaxed text-white/45">
-        Scores and the plan are calculated by Strendex. Two short passages are
+      <p className="mt-3 text-xs leading-relaxed text-white/65">
+        Scores and the plan are calculated by Strendex. Two short passages may be
         written by AI from your results and answers. Training guidance, not
         medical advice.
       </p>
