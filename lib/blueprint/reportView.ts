@@ -56,7 +56,7 @@ export function defaultUnits(plan: TrainingPlan, browserRun: RunUnit | null = nu
 
 export const INTRO_KICKER = "8-week block · built from your results";
 export const INTRO_REST =
-  "Strendex scoring works out every weight and pace from your numbers, and a cutting-edge frontier AI model turns them into a plan written for you.";
+  "Every session is worked out from your results, your goals and your schedule.";
 
 export function introSentence(plan: TrainingPlan): string {
   const hasRun = !plan.flags.noRun;
