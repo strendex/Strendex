@@ -120,7 +120,7 @@ export function PaymentAction({
     );
   } else {
     const label = {
-      checking: "Continue to payment",
+      checking: `Get my plan — ${BLUEPRINT_PRICE_SHORT}`,
       unavailable: "Payment not available yet",
     }[state.status];
     if (state.status === "unavailable") {

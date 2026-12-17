@@ -412,17 +412,18 @@ describe("the paywall", () => {
       "Your 8-week plan is ready.",
       "Built from your 61 Hybrid Score, your goals and your schedule.",
       "US$5 one-time · tax included",
-      "Continue to payment",
+      "Get my plan — US$5",
       "14-day refund · Secure checkout by Stripe · By continuing you agree to the Terms and Privacy Policy",
       "What’s included",
       "Back to my answers",
     ].map((t) => page.indexOf(t));
     assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), order.join(" "));
-    assert.equal(page.match(/US\$5/g)?.length, 1, "the price appears once");
+    assert.equal(page.match(/US\$5/g)?.length, 2, "the price card and the button");
+    assert.doesNotMatch(source, /US\$\d/, "both from the price constant");
   });
 
   it("links the refund policy, terms and privacy policy under the buy button", () => {
-    const line = html.slice(html.indexOf("Continue to payment"));
+    const line = html.slice(html.indexOf("Get my plan — US$5"));
     assert.match(line, /href="\/refunds"[^>]*>14-day refund<\/a>/);
     assert.match(line, /href="\/terms"[^>]*>Terms<\/a>/);
     assert.match(line, /href="\/privacy"[^>]*>Privacy Policy<\/a>/);
@@ -430,7 +431,7 @@ describe("the paywall", () => {
   });
 
   it("starts with payment disabled, until the server says it is available", () => {
-    const button = html.match(/<button[^>]*>Continue to payment<\/button>/)?.[0] ?? "";
+    const button = html.match(/<button[^>]*>Get my plan — US\$5<\/button>/)?.[0] ?? "";
     assert.match(button, / disabled=""/);
     assert.match(button, /aria-describedby="checkout-status"/);
     assert.doesNotMatch(html, /DFFF00|bg-accent/);

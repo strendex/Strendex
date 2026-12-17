@@ -46,7 +46,6 @@ import {
   AfterWeek8Section,
   Disclaimer,
   LiftingSection,
-  MadeHowSection,
   PacesSection,
   PlanBSection,
   RecoverySection,
@@ -134,7 +133,6 @@ export default function BlueprintReport({
         <PlanBSection rows={planBRows(plan)} />
         <RecoverySection cards={recoveryCards(plan, result.recoveryAnswers)} />
         <AfterWeek8Section cards={afterWeek8Cards(result)} />
-        <MadeHowSection />
         <ScenariosDetails rows={scenarios.rows} note={scenarios.note} />
         <Disclaimer />
       </div>

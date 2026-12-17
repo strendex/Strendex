@@ -12,6 +12,7 @@ import BlueprintReport from "../app/athlete-review/components/blueprint-v2/Bluep
 import ReportView from "../app/athlete-review/components/ReportView";
 import { SAMPLE_IDS, sampleResult } from "../lib/blueprint/devSample";
 import { previewAllowed } from "../lib/blueprint/previewAccess";
+import { DISCLAIMER } from "../lib/blueprint/reportView";
 import type { ReportUnits } from "../lib/blueprint/types";
 import { fixtureResponse } from "./fixtures/blueprint";
 
@@ -28,9 +29,8 @@ const SECTIONS = [
   "When things don&#x27;t go to plan",
   "Recovery basics",
   "After week 8",
-  "How this Blueprint was made",
   "What would move your score most?",
-  "Training guidance, not medical advice.",
+  "Scores and the plan are calculated by Strendex. Two short passages are written by AI from your results and answers. Training guidance, not medical advice.",
 ];
 
 describe("Blueprint v2 report markup", () => {
@@ -63,6 +63,12 @@ describe("Blueprint v2 report markup", () => {
       assert.ok(html.includes(text), text);
     }
     assert.ok(!html.includes("Intervals ·"), "no interval pace card without interval sessions");
+  });
+
+  it("has no box on how it was made, and closes in the paywall's words", () => {
+    assert.doesNotMatch(render("a"), /How this Blueprint was made|Fitness and technology/);
+    const paywall = readFileSync(new URL("../app/athlete-review/components/PaywallScreen.tsx", import.meta.url), "utf8");
+    assert.ok(paywall.replace(/\s+/g, " ").includes(DISCLAIMER));
   });
 
   it("opens any week", () => {

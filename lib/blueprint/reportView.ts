@@ -518,4 +518,5 @@ export function scenarioRows(result: BlueprintV2Result, unit: WeightUnit): { row
   return { rows, note };
 }
 
-export const DISCLAIMER = "Training guidance, not medical advice. Based on the results you entered.";
+export const DISCLAIMER =
+  "Scores and the plan are calculated by Strendex. Two short passages are written by AI from your results and answers. Training guidance, not medical advice.";

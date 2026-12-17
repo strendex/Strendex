@@ -1,7 +1,7 @@
 // The report's guide sections, in the design's order: why the plan is built
 // this way, running paces, lifting well, when things don't go to plan, recovery
-// basics, after week 8, how this Blueprint was made, what would move your
-// score, and the disclaimer. Sections with nothing to show are not rendered.
+// basics, after week 8, what would move your score, and the closing line on how
+// it was made. Sections with nothing to show are not rendered.
 
 import type { PlanWeek } from "@/lib/blueprint/types";
 import {
@@ -149,29 +149,6 @@ export function AfterWeek8Section({ cards }: { cards: OutcomeCard[] }) {
             <div className={C.text14}>{c.text}</div>
           </div>
         ))}
-      </div>
-    </section>
-  );
-}
-
-export function MadeHowSection() {
-  return (
-    <section className={`${C.panel} flex flex-wrap items-start gap-x-8 gap-y-5 p-5 sm:p-6`}>
-      <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
-        <div className="text-xs font-medium text-[var(--bp-ink2)]">How this Blueprint was made</div>
-        <div className="type-h3">Fitness and technology, working together.</div>
-      </div>
-      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 text-sm leading-[1.6] text-[var(--bp-ink2)]">
-        <div>
-          <span className="font-medium text-[var(--bp-ink)]">The numbers come from Strendex.</span> Your Hybrid Score,
-          percentiles, every weight, pace, distance and week of progression are calculated by the Strendex scoring engine
-          from the results you entered. They&apos;re exact, not guessed.
-        </div>
-        <div>
-          <span className="font-medium text-[var(--bp-ink)]">The coaching comes from frontier AI.</span> A cutting-edge
-          frontier AI model reads your results and your answers, then writes the guidance around those numbers so the plan
-          fits you, not an average athlete.
-        </div>
       </div>
     </section>
   );

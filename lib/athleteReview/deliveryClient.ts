@@ -150,7 +150,7 @@ export function deliveryNotice(d: Delivery): DeliveryNotice {
         "check", "Check again",
       );
     case "ready":
-      return notice("Your Blueprint is ready to build", "Your payment is confirmed.", "start", "Build my Blueprint");
+      return notice("Payment confirmed.", "Opening your plan can take a few minutes.", "start", "Open my plan");
     case "retry":
       return notice(
         "Your Blueprint didn’t finish",
