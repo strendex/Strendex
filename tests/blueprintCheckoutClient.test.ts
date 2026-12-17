@@ -329,7 +329,8 @@ describe("the payment action in every state", () => {
       if (state.status === "starting") assert.match(html, /bg-accent[\s\S]*animate-spin/);
       else assert.doesNotMatch(html, /DFFF00|bg-accent/, state.status);
     }
-    assert.match(render({ status: "ready" }), /<button(?![^>]*disabled)[^>]*>Continue to payment<\/button>/);
+    assert.match(render({ status: "ready" }), /<button(?![^>]*disabled)[^>]*>Get my plan — US\$5<\/button>/);
+    assert.match(render({ status: "checking" }), />Continue to payment<\/button>/);
     assert.match(render(problem("retry")), /<button(?![^>]*disabled)[^>]*>Try again<\/button>/);
     const restart = render(problem("restart"));
     assert.match(restart, /<button(?![^>]*disabled)[^>]*>Start a new checkout<\/button>/);

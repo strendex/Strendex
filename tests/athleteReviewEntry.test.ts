@@ -199,6 +199,19 @@ describe("results page: personal tension line", () => {
     assert.equal(t.summary, "Your strength trails your endurance by 52 percentile points.");
   });
 
+  it("takes the gap from the whole numbers on screen", () => {
+    const line = (strengthPercentile: number, endurancePercentile: number) =>
+      ctaTension({ strengthPercentile, endurancePercentile, archetype: "STRENGTH-LEANING HYBRID", inputs: FULL_INPUTS }).summary;
+    // 72% and 54%: 18, though the exact gap rounds to 19.
+    assert.equal(line(72.4, 53.6), "Your endurance trails your strength by 18 percentile points.");
+    // 55% and 54%, though the exact gap rounds to 0.
+    assert.equal(line(54.6, 54.4), "Your endurance trails your strength by 1 percentile point.");
+    // Both 54%: never "trails by 0".
+    assert.equal(line(54.4, 53.6), "Your strength and endurance are closely matched.");
+    // Shown as 99% and 1%.
+    assert.equal(line(100, 0), "Your endurance trails your strength by 98 percentile points.");
+  });
+
   it("uses the balanced branch for a balanced athlete", () => {
     const t = ctaTension({
       strengthPercentile: 60.2,
@@ -396,8 +409,8 @@ describe("the paywall", () => {
     assert.equal(BLUEPRINT_PRICE_TERMS, "one-time · tax included");
     const order = [
       "Performance Blueprint",
-      "Your 8-week plan is ready to build",
-      "Built from your 61 Hybrid Score and your answers.",
+      "Your 8-week plan is ready.",
+      "Built from your 61 Hybrid Score, your goals and your schedule.",
       "US$5 one-time · tax included",
       "Continue to payment",
       "14-day refund · Secure checkout by Stripe · By continuing you agree to the Terms and Privacy Policy",

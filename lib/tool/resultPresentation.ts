@@ -164,8 +164,12 @@ export function placementLine(
 }
 
 /** A percentile as shown to the athlete: a whole number, kept between 1 and 99 so rounding never claims everyone or no one. */
+export function wholePercentile(percentile: number): number {
+  return Math.min(99, Math.max(1, Math.round(percentile)));
+}
+
 export function wholePercent(percentile: number): string {
-  return `${Math.min(99, Math.max(1, Math.round(percentile)))}%`;
+  return `${wholePercentile(percentile)}%`;
 }
 
 /**

@@ -63,7 +63,7 @@ export function PaymentAction({
         aria-describedby="checkout-status"
         className={`${PRIMARY_BUTTON} ${PAY_BUTTON}`}
       >
-        Continue to payment
+        {`Get my plan — ${BLUEPRINT_PRICE_SHORT}`}
       </button>
     );
   } else if (state.status === "problem") {
@@ -289,10 +289,11 @@ export default function PaywallScreen({
         tabIndex={-1}
         className="type-h1 mt-2 text-white outline-none"
       >
-        Your 8-week plan is ready to build
+        Your 8-week plan is ready.
       </h1>
       <p className="mt-3 text-base leading-relaxed text-white/70">
-        Built from your {snapshot.display.hybridScore} Hybrid Score and your answers.
+        Built from your {snapshot.display.hybridScore} Hybrid Score, your goals and your
+        schedule.
       </p>
 
       <section aria-label="Price" className="mt-5 rounded-2xl border border-white/15 bg-[#16191F] p-5">
