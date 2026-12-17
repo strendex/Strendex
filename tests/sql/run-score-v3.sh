@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Tests migration 20261216_01 (score version 3.0.0) in a throwaway local
+# Tests migration 20261216_01 (score version 3.0.0) and its undo in a throwaway local
 # Postgres, on top of the real earlier migrations. Never connects to Supabase:
 # the server it creates listens only on 127.0.0.1 and is deleted on exit.
 #
 #   tests/sql/run-score-v3.sh
 #
-# Needs initdb, pg_ctl and psql on PATH (Postgres 15 or later).
+# Needs initdb, pg_ctl, pg_dump and psql on PATH (Postgres 15 or later).
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NEW="$ROOT/migrations/20261216_01_score_version_3.sql"
+UNDO="$ROOT/migrations/undo/20261216_01_score_version_3_undo.sql"
 PORT=${STRENDEX_TEST_PG_PORT:-54392}
 DATA=$(mktemp -d "${TMPDIR:-/tmp}/strendex-pg.XXXXXX")
 export LC_ALL=${LC_ALL:-en_US.UTF-8} LANG=${LANG:-en_US.UTF-8}
@@ -92,6 +93,27 @@ expect "$ORDER_TRY" "ok" "a 2.0.0 order exists before the migration"
 BEFORE=$(q -c "SELECT md5(string_agg(s::text, '|')) FROM public.submissions s")
 BEFORE_SET=$(q -c "SELECT md5(string_agg(d::text, '|')) FROM public.scoring_dataset_versions d")
 
+echo "== undo, before the 3.0.0 dataset is active"
+FC=", strength_reference_female, endurance_reference_female"
+# One request holding the whole file, as the Supabase SQL Editor sends it.
+undo() { q -c "$(cat "$UNDO")" 2>&1 || true; }
+# Everything pg_dump knows, minus the random token newer versions print.
+whole() { pg_dump -h 127.0.0.1 -p "$PORT" -U postgres -d postgres | grep -vE '^.(un)?restrict ' | md5sum_; }
+md5sum_() { python3 -c 'import hashlib, sys; print(hashlib.md5(sys.stdin.buffer.read()).hexdigest())'; }
+expect "$(undo | grep -o 'STOPPED, nothing was changed: the 3.0.0 migration is not in this database')" "STOPPED, nothing was changed: the 3.0.0 migration is not in this database" "refuses when there is nothing to undo"
+UNTOUCHED=$(whole)
+q -f "$NEW" >/dev/null
+q -c "$(dataset $NEW_SET 3.0.0 modelled_public "$FC" ", $REF, $REF" 3)"
+MIGRATED=$(whole)
+# A missing line must be caught by the file's own check, and change nothing.
+expect "$(q -c "$(grep -v 'v_replayed := true;' "$UNDO")" 2>&1 | grep -o 'a restored function is not identical')" "a restored function is not identical" "a damaged copy of the file is refused"
+expect "$(whole)" "$MIGRATED" "and changes nothing"
+undo | grep UNDONE || true
+expect "$(whole)" "$UNTOUCHED" "with a draft: every row, rule, function, permission and note is back exactly"
+q -f "$NEW" >/dev/null
+expect "$(undo | grep -oE 'and [0-9]+ draft')" "and 0 draft" "without a draft: works too"
+expect "$(whole)" "$UNTOUCHED" "and everything is back exactly"
+
 echo "== migration 20261216_01"
 q -f "$NEW" >/dev/null
 echo "applied"
@@ -104,7 +126,6 @@ expect "$(try "$(save after-key-2 2.0.0 $OLD_SET legacy_mixed_provisional 6900 '
 expect "$(try "$(save range-key-2 2.0.0 $OLD_SET legacy_mixed_provisional 1500 '{}')")" "endurance_seconds_range" "5K seconds are refused on a 2.0.0 result"
 
 echo "== 3.0.0 datasets"
-FC=", strength_reference_female, endurance_reference_female"
 expect "$(try "$(dataset $NEW_SET 3.0.0 modelled_public '' '' 3)")" "scoring_dataset_versions_female_by_version" "a 3.0.0 dataset needs women's values"
 expect "$(try "$(dataset $NEW_SET 2.0.0 observed "$FC" ", $REF, $REF" 3)")" "scoring_dataset_versions_female_by_version" "a 2.0.0 dataset may not have them"
 expect "$(try "$(dataset $NEW_SET 3.0.0 modelled_public "$FC" ", $REF, '{}'" 3)")" "scoring_dataset_versions_female_valid" "an empty array is refused"
@@ -128,13 +149,15 @@ expect "$(try "$(ORDER 2 1 '{"benchmark":{"bodyweightKg":80}}')")" "ok" "a snaps
 expect "$(try "$(ORDER 3 2 '{"benchmark":{"sex":"male"}}')")" "ok" "a snapshot with sex is version 2"
 expect "$(try "$(ORDER 4 1 '{"benchmark":{"sex":"male"}}')")" "blueprint_order_snapshots_schema_version_check" "sex in a version 1 snapshot is refused"
 
-echo "== rollback"
-RB=$(sed -n '/^\/\*$/,/^COMMIT;$/p' "$NEW" | sed '1d')
-expect "$(echo "$RB" | q 2>&1 | grep -oE 'ABORT: score version 3.0.0 has been used' | head -1)" "ABORT: score version 3.0.0 has been used" "refuses once 3.0.0 has been used"
-q -c "SET session_replication_role = replica; DELETE FROM public.submissions WHERE score_version = '3.0.0'; DELETE FROM public.scoring_dataset_versions WHERE score_version = '3.0.0'; DELETE FROM public.blueprint_order_snapshots WHERE schema_version = 2"
-expect "$(echo "$RB" | q 2>&1 | grep -c ERROR || true)" "0" "works when nothing uses 3.0.0"
-q -f "$ROOT"/migrations/20260924_02*.sql >/dev/null 2>&1
-q -c "ALTER TABLE public.submissions DROP COLUMN sex"
-expect "$(try "$(save rolled-back 2.0.0 $OLD_SET legacy_mixed_provisional 6900 '{}')")" "ok" "and 2.0.0 still saves after it"
+echo "== undo, once 3.0.0 is active"
+NOW=$(whole)
+expect "$(undo | grep -o 'the 3.0.0 dataset is ACTIVE')" "the 3.0.0 dataset is ACTIVE" "refuses"
+expect "$(whole)" "$NOW" "and changes nothing"
+q -c "UPDATE public.scoring_dataset_versions SET lifecycle = 'retired' WHERE id = '$NEW_SET'"
+expect "$(undo | grep -o 'already been frozen or retired')" "already been frozen or retired" "refuses after it is retired"
+q -c "SET session_replication_role = replica; DELETE FROM public.scoring_dataset_versions WHERE id = '$NEW_SET'"
+expect "$(undo | grep -oE '[0-9]+ saved result')" "1 saved result" "refuses while a 3.0.0 result exists"
+q -c "SET session_replication_role = replica; DELETE FROM public.submissions WHERE score_version = '3.0.0'"
+expect "$(undo | grep -oE '[0-9]+ Blueprint order')" "1 Blueprint order" "refuses while a 3.0.0 order exists"
 
 [ "$FAIL" = 0 ] && echo "PASS" || { echo "FAIL"; exit 1; }

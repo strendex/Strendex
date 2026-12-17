@@ -486,52 +486,9 @@ COMMIT;
 -- Expect the same counts as before, and 0 in the last column.
 
 -- =============================================================================
--- 6. ROLLBACK
+-- 6. UNDO
 -- =============================================================================
--- Only while no 3.0.0 dataset, result or order exists: the first statement stops
--- it otherwise. After 3.0.0 has been used, set SCORE_VERSION back to 2.0.0 in
--- the code and leave this migration in place; nothing needs undoing.
-/*
-BEGIN;
-DO $rb$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.submissions WHERE score_version = '3.0.0' OR sex IS NOT NULL)
-     OR EXISTS (SELECT 1 FROM public.scoring_dataset_versions WHERE score_version = '3.0.0')
-     OR EXISTS (SELECT 1 FROM public.blueprint_order_snapshots WHERE schema_version <> 1) THEN
-    RAISE EXCEPTION 'ABORT: score version 3.0.0 has been used. Keep this migration.';
-  END IF;
-END $rb$;
-
-ALTER TABLE public.blueprint_order_snapshots DROP CONSTRAINT blueprint_order_snapshots_schema_version_check;
-ALTER TABLE public.blueprint_order_snapshots
-  ADD CONSTRAINT blueprint_order_snapshots_schema_version_check CHECK (schema_version = 1);
-
-ALTER TABLE public.submissions
-  DROP CONSTRAINT endurance_seconds_range,
-  DROP CONSTRAINT submissions_canonical_endurance_range,
-  DROP CONSTRAINT submissions_dataset_kind_valid,
-  DROP CONSTRAINT submissions_sex_by_version,
-  DROP CONSTRAINT submissions_sex_valid;
-ALTER TABLE public.submissions
-  ADD CONSTRAINT endurance_seconds_range
-    CHECK (endurance_seconds IS NULL OR (endurance_seconds >= 2400 AND endurance_seconds <= 28800)),
-  ADD CONSTRAINT submissions_canonical_endurance_range
-    CHECK (canonical_endurance_seconds IS NULL OR (canonical_endurance_seconds >= 3151 AND canonical_endurance_seconds <= 28800)),
-  ADD CONSTRAINT submissions_dataset_kind_valid
-    CHECK (dataset_kind IS NULL OR dataset_kind IN ('observed', 'legacy_mixed_provisional'));
-
-ALTER TABLE public.scoring_dataset_versions
-  DROP CONSTRAINT scoring_dataset_versions_female_valid,
-  DROP CONSTRAINT scoring_dataset_versions_female_by_version,
-  DROP CONSTRAINT scoring_dataset_versions_kind_valid;
-ALTER TABLE public.scoring_dataset_versions
-  ADD CONSTRAINT scoring_dataset_versions_kind_valid CHECK (kind IN ('observed', 'legacy_mixed_provisional'));
-COMMIT;
-
--- Then, in this order:
---   1. Re-run migrations/20260924_02_score_result_insert_originals.sql as it is (restores the save function).
---   2. Re-run only the scoring_dataset_versions_guard() function from 20260802_01.
---   3. Drop the columns:
---      ALTER TABLE public.submissions DROP COLUMN sex;
---      ALTER TABLE public.scoring_dataset_versions
---        DROP COLUMN strength_reference_female, DROP COLUMN endurance_reference_female;
-*/
+-- Before the 3.0.0 dataset is activated: run the whole of
+-- migrations/undo/20261216_01_score_version_3_undo.sql. It refuses otherwise.
+-- After that: leave this migration in place and roll the site back instead.
+-- The 2.0.0 code works with it, as long as 2.0.0's dataset is still active.
