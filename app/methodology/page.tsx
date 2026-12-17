@@ -14,6 +14,7 @@ export default function MethodologyPage() {
         <section>
           <h2 className="type-h3 text-white">Inputs</h2>
           <ul className="mt-2 list-disc pl-5 text-white/70 space-y-2">
+            <li>Sex (male or female)</li>
             <li>Bodyweight</li>
             <li>Bench press</li>
             <li>Squat</li>
@@ -57,23 +58,29 @@ export default function MethodologyPage() {
         <section>
           <h2 className="type-h3 text-white">Reference dataset</h2>
           <p className="mt-2 text-white/70 leading-relaxed">
+            Your percentiles compare you with adults of your sex aged 18 to 39. The comparison group is
+            a model built from public data, not a list of Strendex users.
+          </p>
+          <p className="mt-3 text-white/70 leading-relaxed">
+            Strength: three quarters represents recreational lifters, based on OpenPowerlifting results
+            adjusted to the levels reported in 40 published studies. One quarter is first-time
+            powerlifting competitors. Lifts are adjusted for bodyweight.
+          </p>
+          <p className="mt-3 text-white/70 leading-relaxed">
             Endurance: 5 km road race finishers in Switzerland aged 18 to 39, from 2010 to 2019. The
             races were published as 4.4 to 5.7 km, and we adjusted the times to 5 km. One large event,
             the Silvesterlauf in Zürich, makes up about a third of the sample.
           </p>
           <p className="mt-3 text-white/70 leading-relaxed">
-            Percentiles are currently measured against a provisional dataset of 519 entries, drawn
-            from legacy Strendex records created before the current data governance system.
+            The dataset is fixed, so new submissions do not change your score. There is less data for
+            women’s lifts and for deadlifts, so treat those percentiles as estimates.
           </p>
           <p className="mt-3 text-white/70 leading-relaxed">
-            Those records contain a mix of early seeded, simulated athlete data and real self-reported
-            submissions, and they do not reliably show which entry came from which source. For that
-            reason, Strendex does not describe the dataset as 519 verified or known-real athletes.
-          </p>
-          <p className="mt-3 text-white/70 leading-relaxed">
-            The dataset is frozen, so new submissions do not quietly change the population your score
-            is measured against. It is a provisional starting point while cleaner observed athlete
-            data is collected.
+            Sources: OpenPowerlifting (public domain); Witthöft et al., Running trends in Switzerland
+            from 1999 to 2019, 2025 (CC BY 4.0, adapted); Vickers and Vertosick, 2016 (CC BY 4.0); and
+            the 40 published studies{" "}
+            <Link className="text-white underline" href="/methodology/studies">listed here</Link>{" "}
+            (adapted).
           </p>
         </section>
 

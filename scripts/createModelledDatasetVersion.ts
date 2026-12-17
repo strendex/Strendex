@@ -10,8 +10,9 @@
  *   # 1. Look only (default — no database contact):
  *   npx tsx scripts/createModelledDatasetVersion.ts
  *
- *   # 2. Create the draft:
- *   CONFIRM_CREATE_DRAFT=yes npx tsx scripts/createModelledDatasetVersion.ts --commit
+ *   # 2. Create the draft, naming the Supabase project it is meant for. It stops
+ *   #    if .env.local points at any other project:
+ *   CONFIRM_CREATE_DRAFT=yes npx tsx scripts/createModelledDatasetVersion.ts --commit --project=<project ref>
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -36,7 +37,12 @@ async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new DatasetDraftError("NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing from .env.local.");
-  console.log(`Target: ${new URL(url).host}`);
+  const host = new URL(url).host;
+  const project = process.argv.find((arg) => arg.startsWith("--project="))?.slice("--project=".length);
+  if (!project || host !== `${project}.supabase.co`) {
+    throw new DatasetDraftError(`.env.local points at ${host}. Pass --project=<ref> with the project you mean.`);
+  }
+  console.log(`Target: ${host}`);
 
   const id = await insertDraft(createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), draft);
   console.log(`Created DRAFT dataset version ${id}. It is NOT active.`);

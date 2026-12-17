@@ -25,8 +25,9 @@ export default function PrivacyPage() {
         <LegalSubhead>When you use the calculator</LegalSubhead>
         <ul className={LEGAL_LIST}>
           <li>
-            Your bodyweight, lifts (bench, squat, deadlift), run distance and time, and the units you use, together with
-            the scores we calculate from them.
+            Your sex (male or female), bodyweight, lifts (bench, squat, deadlift), run distance and time, and the units
+            you use, together with the scores we calculate from them. We ask for your sex so we can compare you with the
+            right group.
           </li>
           <li>
             An optional display name, saved with your result. It appears on the leaderboard only if you choose to publish

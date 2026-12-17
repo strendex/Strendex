@@ -31,9 +31,9 @@ export default function TermsPage() {
       <LegalSection title="3. Your Hybrid Score">
         <p>
           Your Hybrid Score and percentiles are estimates calculated from the numbers you enter, compared against
-          Strendex’s reference dataset. That dataset currently includes a mix of early seeded, simulated athlete data
-          and real self-reported results (see our <LegalLink href="/methodology">Methodology</LegalLink>). Your score is
-          a benchmark, not a certification.
+          Strendex’s reference dataset. That dataset is a model built from public powerlifting results, published
+          strength studies and 5K race results (see our <LegalLink href="/methodology">Methodology</LegalLink>). Your
+          score is a benchmark, not a certification.
         </p>
       </LegalSection>
 

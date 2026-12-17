@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const metadata = {
     title: "How Scoring Works | STRENDEX",
     description:
@@ -84,8 +86,10 @@ export const metadata = {
     </p>
 
     <p className="mt-3 text-sm text-zinc-400 leading-relaxed">
-      That dataset is provisional. When Strendex moves to a newer version built from cleaner
-      athlete data, the same inputs may produce different percentiles.
+      That dataset is a model built from public powerlifting results, published strength studies
+      and 5K race results (see our{" "}
+      <Link className="text-white underline" href="/methodology">Methodology</Link>). If Strendex
+      moves to a newer version, the same inputs may produce different percentiles.
     </p>
   </div>
 

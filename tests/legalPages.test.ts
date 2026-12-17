@@ -45,6 +45,7 @@ describe("the legal pages", () => {
       "We never send your name, email, payment details, your scores or percentiles, or anything you typed in free-text answers.",
       "Supabase: database (servers in Canada)",
       "PostHog: analytics (USA)",
+      "Your sex (male or female), bodyweight, lifts (bench, squat, deadlift)",
       "session recording is off",
       "our analytics settings discard it: IP addresses are not stored by our analytics",
       "These counts are deleted automatically after 30 days.",
@@ -57,9 +58,9 @@ describe("the legal pages", () => {
     assert.doesNotMatch(page, /age range and sex|Three short paragraphs|Leaderboard data currently includes simulated|keeps it with the events|until we clear them/i);
   });
 
-  it("the terms describe the reference dataset, not the leaderboard, as including simulated data", () => {
+  it("the terms describe the reference dataset, not the leaderboard, as a model built from public data", () => {
     const page = text(renderToStaticMarkup(createElement(TermsPage)));
-    assert.ok(page.includes("That dataset currently includes a mix of early seeded, simulated athlete data and real self-reported results"));
+    assert.ok(page.includes("That dataset is a model built from public powerlifting results, published strength studies and 5K race results"));
     assert.ok(page.includes(`a cookie that lasts ${ORDER_COOKIE_DAYS} days and is renewed each time you open your Blueprint`));
     assert.match(renderToStaticMarkup(createElement(TermsPage)), /href="\/refunds"/);
   });

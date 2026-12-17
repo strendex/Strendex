@@ -2,8 +2,8 @@
 -- 20261216_01 — Make room for score version 3.0.0        (FORWARD MIGRATION)
 -- =============================================================================
 --
--- DRAFT. NOT APPLIED ANYWHERE. DO NOT RUN until the owner has reviewed it.
--- Staging first. Tested on a throwaway local Postgres: tests/sql/run-score-v3.sh.
+-- Applied to staging (rnifjhxnxopyrueakxpz) on 2026-12-17. NOT applied to
+-- production: the owner runs it there. Tested on a throwaway local Postgres: tests/sql/run-score-v3.sh.
 --
 -- Nothing switches over when this runs. The site keeps scoring with 2.0.0, and
 -- every stored result, dataset and order stays exactly as it is.
