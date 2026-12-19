@@ -59,7 +59,10 @@ import { HERO_CTA_ID } from "./MobileStickyCta";
 const HERO_WIDE = "(orientation: landscape) and (min-width: 640px)";
 const HERO_TALL = "(orientation: portrait), (max-width: 639.98px)";
 
-const SHARED = { alt: "", fill: true, sizes: "100vw", preload: true, fetchPriority: "high" } as const;
+/* Quality 65 (allowed in next.config.ts): ~10–13% lighter than the default 75
+   with no visible softening of the ground texture; at 60 the gravel on the
+   phone photo starts to smooth. */
+const SHARED = { alt: "", fill: true, sizes: "100vw", quality: 65, preload: true, fetchPriority: "high" } as const;
 
 export default function Hero() {
   const { props: wide } = getImageProps({ ...SHARED, src: "/images/strendex-hero-desktop.webp" });
