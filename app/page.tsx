@@ -35,12 +35,18 @@ export default function Home() {
         component is kept; re-import and render it there to restore it.
       */}
       <div className="selection:bg-accent/20">
+        {/* Edge to edge, from the top of the screen, under the header. */}
         <Hero />
-        <AssessmentPreview />
-        <BalanceStory />
-        <HowItWorks />
-        <AthleteReviewPreview />
-        <FinalCTA />
+
+        {/* The layout's content column (PageFrame skips it on this page so
+            the hero can run full-bleed). */}
+        <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-8 lg:pb-12">
+          <AssessmentPreview />
+          <BalanceStory />
+          <HowItWorks />
+          <AthleteReviewPreview />
+          <FinalCTA />
+        </div>
       </div>
 
       {/* Phones: "Test yourself" stays in reach between the hero and the close. */}

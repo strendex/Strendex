@@ -1,7 +1,7 @@
 // Site-wide facts shown to people: change them here and every page follows.
 
 /** The one address for questions, privacy requests and refunds. */
-export const CONTACT_EMAIL = "strendexhq@gmail.com";
+export const CONTACT_EMAIL = "ryan@strendex.com";
 
 /** When the Privacy Policy, Terms and Refund Policy take effect. */
 // TODO(legal-effective-date): set to the date commercial/blueprint-v2 is merged to main.

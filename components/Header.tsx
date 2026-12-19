@@ -1,68 +1,103 @@
+"use client";
+
 import Link from "next/link";
-import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import HeaderTestButton from "./HeaderTestButton";
+import MobileMenu from "./MobileMenu";
+import { Logo, NAV_LINKS, isCurrent } from "./siteNav";
 
 /**
- * Visual refinement only — the routes, the link set and their order are
- * unchanged.
+ * Site header, shared by every page.
  *
- * ── Why this bar is opaque and unblurred ──────────────────────────────────
- * It used to be `bg-canvas/72 backdrop-blur-xl`. Lime passing underneath — the
- * hero CTA, the Hybrid Score numeral — bloomed through that blur and read as a
- * glow sitting behind the logo. A solid base fill removes the effect entirely
- * and costs nothing: the bar is the page's own background colour, so it does
- * not read as a band on top of the page either.
+ * ── Two states ────────────────────────────────────────────────────────────
+ * Homepage: fixed and transparent over the hero photo (Hero.tsx adds a soft
+ * dark ramp under it for contrast). Once the hero has scrolled up behind it,
+ * its base fill fades in. The hero ends on the page's own colour, so that
+ * change is never seen as a jump.
+ * Every other page: sticky with the solid base fill and hairline, as before.
+ *
+ * ── Why the bar is opaque and unblurred when solid ────────────────────────
+ * It used to be `bg-canvas/72 backdrop-blur-xl`. Lime passing underneath (the
+ * hero CTA, the Hybrid Score numeral) bloomed through that blur and read as a
+ * glow behind the logo. A solid base fill removes the effect entirely and,
+ * being the page's own colour, does not read as a band either.
+ *
+ * ── Frame ─────────────────────────────────────────────────────────────────
+ * Full width with --gutter side margins (app/globals.css), the same margins
+ * as the home hero's copy, so the logo and the nav line up with it.
+ *
+ * Phones (below md): logo and a menu button; the menu is MobileMenu.
+ * From md: logo left, links right, plus the "Test yourself" button on the
+ * info pages (HeaderTestButton).
  */
 
 const NAV_LINK =
-  "text-xs font-medium text-white/55 transition-colors duration-150 hover:text-white/90";
+  "text-[15px] font-medium tracking-[-0.005em] text-white/80 transition-colors duration-150 " +
+  "hover:text-white aria-[current=page]:text-white 2xl:text-base";
+
+// "Has the hero gone up behind the header?" read straight from the page, so
+// it is right on the first frame after a reload part-way down, and on pages
+// without a hero it is simply false.
+function subscribe(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  window.addEventListener("resize", onChange);
+  return () => {
+    window.removeEventListener("scroll", onChange);
+    window.removeEventListener("resize", onChange);
+  };
+}
+function heroIsBehindHeader() {
+  const hero = document.getElementById("hero");
+  const header = document.getElementById("site-header");
+  if (!hero || !header) return false;
+  return hero.getBoundingClientRect().bottom <= header.offsetHeight + 1;
+}
 
 export default function Header() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const pastHero = useSyncExternalStore(subscribe, heroIsBehindHeader, () => false);
+  const overPhoto = isHome && !pastHero;
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/[0.06] bg-canvas">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-[62px] sm:px-6 lg:px-8">
-        <div className="flex items-center gap-9">
-          <Link href="/" className="flex items-center">
-            <Image
-              src="/brand/strendex-logo-on-dark.svg"
-              alt="Strendex"
-              width={8619}
-              height={926}
-              priority
-              unoptimized
-              className="hidden md:block"
-              style={{ height: "20px", width: "auto" }}
-            />
-            <Image
-              src="/brand/strendex-mark-lime.svg"
-              alt="Strendex"
-              width={100}
-              height={100}
-              priority
-              unoptimized
-              className="block md:hidden"
-              style={{ height: "24px", width: "auto" }}
-            />
-          </Link>
+    <header
+      id="site-header"
+      data-over-photo={overPhoto}
+      className={`${isHome ? "fixed inset-x-0" : "sticky"} top-0 z-50 w-full`}
+    >
+      {/* The fill. Faded rather than swapped, so the change reads as the page
+          settling, not a bar appearing. */}
+      <div
+        aria-hidden="true"
+        className={
+          "absolute inset-0 border-b border-white/[0.06] bg-canvas transition-opacity duration-300 ease-out " +
+          (overPhoto ? "opacity-0" : "opacity-100")
+        }
+      />
 
-          {/* Rankings is temporarily hidden from the nav while the athlete
-              dataset grows. /rankings itself still works; restore the link
-              here when rankings open. */}
-          <nav className="hidden items-center gap-7 md:flex">
-            <Link href="/athlete-review" className={`${NAV_LINK} inline-flex items-center gap-2`}>
-              Performance Blueprint
-              <span className="rounded border border-white/15 px-1.5 py-px type-label text-white/50">
-                New
-              </span>
-            </Link>
-            <Link href="/about" className={NAV_LINK}>
-              About
-            </Link>
-          </nav>
-        </div>
+      <div className="relative flex h-[var(--header-h)] items-center justify-between px-[var(--gutter)]">
+        <Link href="/" className="flex shrink-0 items-center">
+          <Logo />
+        </Link>
 
-        {/* Home and info pages only (client component, for the pathname). */}
-        <HeaderTestButton />
+        <nav aria-label="Main" className="hidden items-center gap-8 md:flex lg:gap-10">
+          {NAV_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isCurrent(pathname, href) ? "page" : undefined}
+              className={NAV_LINK}
+            >
+              {label}
+            </Link>
+          ))}
+
+          {/* Info pages only (see HeaderTestButton). */}
+          <HeaderTestButton />
+        </nav>
+
+        <MobileMenu pathname={pathname} />
       </div>
     </header>
   );

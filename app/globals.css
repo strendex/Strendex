@@ -35,6 +35,7 @@
      alternating coloured boxes. */
   --band: #13161c;        /* a hair above base */
   --deep: #0a0c10;        /* near-black */
+  --deep-rgb: 10 12 16;   /* --deep as channels, for the hero's translucent ramps */
 
   /* Spacing — 8px base scale */
   --space-1: 8px;
@@ -47,6 +48,17 @@
   --space-10: 80px;
   --space-15: 120px;
   --space-20: 160px;
+
+  /* Page frame. The header and the home hero share this side margin, so the
+     logo, the nav and the hero copy sit on the same two edges. Up to 1216px
+     it equals the content column's own padding (16 / 24 / 32px, the
+     px-4 sm:px-6 lg:px-8 in PageFrame), so the header lines up with every
+     page's content. From 1216px, where that column stops growing and centres,
+     the header and hero open out to ~3.9% of the width (56px at 1440, 75px
+     at 1920), never more than 112px. Steps below. */
+  --gutter: 16px;
+  /* Header bar height: 56px phone, 64px tablet, 72px desktop. */
+  --header-h: 56px;
 
   /* Space above and below each home section: 56px phone → 96px desktop.
      Cards: 20px padding on phones, 24px from sm (p-5 sm:p-6), 16px corners
@@ -94,6 +106,35 @@
   --sidebar-border: var(--hairline);
   --sidebar-ring: var(--ring);
 }
+
+@media (width >= 40rem) {
+  :root {
+    --gutter: 24px;
+  }
+}
+@media (width >= 48rem) {
+  :root {
+    --header-h: 64px;
+  }
+}
+@media (width >= 64rem) {
+  :root {
+    --gutter: 32px;
+    --header-h: 72px;
+  }
+}
+@media (width >= 76rem) {
+  :root {
+    --gutter: clamp(48px, 3.9vw, 112px);
+  }
+}
+
+/* The home hero's two framings (photo, crop and copy position) switch on
+   shape, not width alone: landscape screens from 640px get the wide photo with
+   the copy bottom-right; portrait screens (phones, tablets held upright) get
+   the tall photo with the copy along the bottom. Keep in step with HERO_WIDE
+   in components/home/Hero.tsx. */
+@custom-variant hero-wide (@media (orientation: landscape) and (width >= 40rem));
 
 /* The app renders dark-only. `.dark` is applied to <html> so that the
    `dark:` variants baked into registry components resolve correctly
@@ -202,17 +243,18 @@
    no word breaks at 360px. Small card titles (under 18px) are
    Geist 600, not a heading style.
    ============================================================ */
+/* The home hero headline. Its size follows the copy column (--hero-col, set
+   in the HERO block below) so that the longest line the headline may never
+   break, "BUILT FOR BOTH.", always fits on one line: that line is
+   --hero-line-em ems wide in Archivo Expanded 800. */
 @utility type-hero {
   font-family: var(--font-display);
   font-stretch: 125%;
   font-weight: 800;
-  font-size: clamp(30px, 8.2vw, 40px);
-  line-height: 1.04;
+  font-size: min(var(--hero-type-max, 46px), calc(var(--hero-col, 100vw - 48px) / var(--hero-line-em, 11.2)));
+  line-height: 1.02;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  @media (width >= 64rem) {
-    font-size: clamp(38px, 3.7vw, 52px);
-  }
 }
 @utility type-h1 {
   font-family: var(--font-display);
@@ -372,6 +414,239 @@ input, select, textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   HERO — homepage only (components/home/Hero.tsx).
+
+   Layers, back to front: the photo (.hero-photo), a black wash that
+   deepens as the hero scrolls away (.hero-shade), the static scrims
+   (.hero-scrim), then the copy (.hero-copy, with .hero-intro inside).
+
+   Scrims are smooth multi-stop ramps rather than two-stop gradients,
+   so no step or line can show on an 8-bit panel. Every scrim ends on
+   --deep, the tone of the section below, so the hero has no bottom
+   edge: the photo dissolves into the page.
+
+   Motion is transform and opacity only and never holds the scroll:
+     - on load, the copy fades up once (600ms);
+     - while the hero leaves the screen, the photo travels at ~70% of
+       the page's speed and darkens a little, and the copy eases up
+       and fades.
+   The scroll-linked part is a CSS scroll-driven animation (runs off
+   the main thread) where supported; HeroScrollFallback in Hero.tsx
+   drives the same values from a passive scroll listener elsewhere.
+   With prefers-reduced-motion: reduce, none of it runs.
+   ============================================================ */
+.hero {
+  /* Width of the copy column; type-hero sizes the headline from it. */
+  --hero-col: calc(100vw - 2 * var(--gutter));
+  --hero-type-max: 46px;
+  --hero-line-em: 11.2;
+}
+@media (orientation: landscape) and (width >= 40rem) {
+  .hero {
+    --hero-col: clamp(400px, 35vw, 820px);
+    --hero-type-max: 104px;
+  }
+}
+
+/* Header legibility at the top; copy legibility along the bottom. On tall
+   screens the bottom ramp is at least 460px high (--scrim), so on a short
+   phone, where the copy takes most of the screen, it still reaches the
+   headline. */
+.hero-scrim {
+  --scrim: max(56%, 460px);
+  background:
+    linear-gradient(
+      to bottom,
+      rgb(var(--deep-rgb) / 0.46) 0px,
+      rgb(var(--deep-rgb) / 0.3) 48px,
+      rgb(var(--deep-rgb) / 0.14) 104px,
+      rgb(var(--deep-rgb) / 0.04) 148px,
+      transparent 176px
+    ),
+    linear-gradient(
+      to top,
+      var(--deep) 0%,
+      rgb(var(--deep-rgb) / 0.88) calc(var(--scrim) * 0.14),
+      rgb(var(--deep-rgb) / 0.7) calc(var(--scrim) * 0.3),
+      rgb(var(--deep-rgb) / 0.48) calc(var(--scrim) * 0.5),
+      rgb(var(--deep-rgb) / 0.26) calc(var(--scrim) * 0.68),
+      rgb(var(--deep-rgb) / 0.09) calc(var(--scrim) * 0.85),
+      transparent var(--scrim)
+    );
+}
+@media (orientation: landscape) and (width >= 40rem) {
+  .hero-scrim {
+    background:
+      linear-gradient(
+        to bottom,
+        rgb(var(--deep-rgb) / 0.42) 0px,
+        rgb(var(--deep-rgb) / 0.26) 56px,
+        rgb(var(--deep-rgb) / 0.11) 120px,
+        rgb(var(--deep-rgb) / 0.03) 168px,
+        transparent 200px
+      ),
+      radial-gradient(
+        ellipse 62% 78% at 100% 100%,
+        rgb(var(--deep-rgb) / 0.58) 0%,
+        rgb(var(--deep-rgb) / 0.44) 30%,
+        rgb(var(--deep-rgb) / 0.24) 55%,
+        rgb(var(--deep-rgb) / 0.08) 78%,
+        transparent 100%
+      ),
+      linear-gradient(
+        to top,
+        var(--deep) 0%,
+        rgb(var(--deep-rgb) / 0.72) 5%,
+        rgb(var(--deep-rgb) / 0.36) 12%,
+        rgb(var(--deep-rgb) / 0.1) 20%,
+        transparent 27%
+      );
+  }
+}
+
+/* Short landscape screens (a phone on its side): the copy fills most of the
+   height and reaches the bright stairs, so the headline is capped by the
+   screen's height and the ramp behind the copy is wider and a little deeper. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 599.98px) {
+  .hero {
+    --hero-type-max: max(24px, 7.5svh);
+  }
+  .hero-scrim {
+    background:
+      linear-gradient(
+        to bottom,
+        rgb(var(--deep-rgb) / 0.42) 0px,
+        rgb(var(--deep-rgb) / 0.18) 72px,
+        transparent 140px
+      ),
+      radial-gradient(
+        ellipse 75% 120% at 100% 100%,
+        rgb(var(--deep-rgb) / 0.74) 0%,
+        rgb(var(--deep-rgb) / 0.6) 35%,
+        rgb(var(--deep-rgb) / 0.34) 62%,
+        rgb(var(--deep-rgb) / 0.1) 84%,
+        transparent 100%
+      ),
+      linear-gradient(
+        to top,
+        var(--deep) 0%,
+        rgb(var(--deep-rgb) / 0.4) 10%,
+        transparent 24%
+      );
+  }
+}
+
+/* A soft shadow under the white copy: invisible on the dark ground it
+   normally sits on, it keeps the letters crisp wherever a short or unusual
+   screen puts them over the bright path or stairs. */
+.hero-copy h1,
+.hero-copy p,
+.hero-copy .hero-link {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.22),
+    0 2px 24px rgb(0 0 0 / 0.38);
+}
+
+/* The wash the photo darkens to as the hero leaves: 40% black at most. */
+.hero-shade {
+  background: rgb(0 0 0 / 0.4);
+  opacity: 0;
+}
+
+@keyframes hero-intro {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+}
+@keyframes hero-photo-drift {
+  to {
+    transform: translate3d(0, 30%, 0);
+  }
+}
+@keyframes hero-shade-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hero-copy-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -40px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-intro {
+    animation: hero-intro 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  }
+  .hero-photo {
+    will-change: transform;
+  }
+
+  @supports (animation-timeline: view()) {
+    .hero {
+      view-timeline: --hero block;
+    }
+    /* Longhands on purpose: the `animation` shorthand would reset
+       animation-timeline. `exit` runs from the hero's bottom edge meeting
+       the bottom of the screen to its bottom edge leaving the top. */
+    .hero-photo,
+    .hero-shade,
+    .hero-copy {
+      animation-duration: auto;
+      animation-fill-mode: both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+      animation-timing-function: linear;
+    }
+    .hero-photo {
+      animation-name: hero-photo-drift;
+    }
+    .hero-shade {
+      animation-name: hero-shade-in;
+    }
+    /* Tall screens: the copy fades as its button nears the header, which is
+       where the phone's sticky "Test yourself" bar takes over. */
+    .hero-copy {
+      animation-name: hero-copy-out;
+      animation-range: exit 0% exit 72%;
+      animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+    }
+    /* Wide screens: the copy sits higher up the screen and has to be gone
+       before it would pass under the nav. */
+    @media (orientation: landscape) and (width >= 40rem) {
+      .hero-copy {
+        animation-range: exit 0% exit 50%;
+        animation-timing-function: linear;
+      }
+    }
+  }
+}
+
+/* Phone menu (components/MobileMenu.tsx): fades in over 200ms, its links
+   rise 8px; closing is instant, so a tapped link never waits on it. */
+@keyframes site-menu-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes site-menu-body-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu[open] {
+    animation: site-menu-in 200ms ease-out;
+  }
+  .site-menu[open] .site-menu-body {
+    animation: site-menu-body-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
