@@ -62,8 +62,18 @@ describe("assessment section shows no pretend result", () => {
 describe("homepage copy", () => {
   it("keeps the hero headline", () => {
     const hero = read("../components/home/Hero.tsx");
-    assert.match(hero, /<span className="block">Built for both\.<\/span>/);
-    assert.match(hero, /<span className="block">Know where you stand\.<\/span>/);
+    const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
+    // As rendered: tags dropped, JSX spaces kept.
+    const text = h1.replace(/\{" "\}/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    assert.equal(text, "Built for both. Know where you stand.");
+  });
+
+  it("never leaves a word alone on a hero headline line", () => {
+    // The first sentence never breaks; the second can only break as
+    // "Know where / you stand.".
+    const hero = read("../components/home/Hero.tsx");
+    assert.match(hero, /<span className="block whitespace-nowrap">Built for both\.<\/span>/);
+    assert.match(hero, /<span className="whitespace-nowrap">Know where<\/span>\{" "\}\s*<span className="whitespace-nowrap">you stand\.<\/span>/);
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {

@@ -74,7 +74,7 @@ describe("the legal pages", () => {
 
   it("the effective date is one constant, marked for the merge", () => {
     assert.match(read("../lib/site.ts"), /TODO\(legal-effective-date\)/);
-    assert.equal(CONTACT_EMAIL, "strendexhq@gmail.com");
+    assert.equal(CONTACT_EMAIL, "ryan@strendex.com");
   });
 
   it("no other email address appears anywhere in the site's code", () => {

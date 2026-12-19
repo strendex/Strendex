@@ -2,6 +2,7 @@ import "./globals.css";
 import { Archivo, Geist } from "next/font/google";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import PageFrame from "../components/PageFrame";
 import { cn } from "@/lib/utils";
 
 // Headings. Variable weight, plus the width axis: headings are set at 125%
@@ -52,12 +53,10 @@ export default function RootLayout({
         <div className="flex min-h-screen flex-col">
           <Header />
 
-          {/* Main shell */}
+          {/* Main shell. The content column lives in PageFrame, which lets
+              the homepage hero run edge to edge. */}
           <main className="flex-1">
-            <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-              {/* consistent vertical rhythm */}
-              <div className="py-8 sm:py-10 lg:py-12">{children}</div>
-            </div>
+            <PageFrame>{children}</PageFrame>
           </main>
 
           <Footer />

@@ -1,6 +1,6 @@
 # Strendex legal page drafts (for Claude Code)
 
-Plain-English drafts. Claude Code must check every factual claim marked [VERIFY] against the code and report any mismatch instead of publishing something untrue. Contact email comes from one constant (currently strendexhq@gmail.com). Effective date = the launch date (set when merged).
+Plain-English drafts. Claude Code must check every factual claim marked [VERIFY] against the code and report any mismatch instead of publishing something untrue. Contact email comes from one constant (currently ryan@strendex.com). Effective date = the launch date (set when merged).
 
 ---
 
