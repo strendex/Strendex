@@ -1,0 +1,93 @@
+// Dev-only: prints sample Blueprint training plans as Markdown. Not imported by
+// the app. No network, no database: each athlete is scored against the test
+// dataset in lib/blueprint/devSample.ts (simulated), then run through the
+// real diagnosis and the plan engine.
+//
+//   node --import tsx scripts/printBlueprintSamples.ts > docs/blueprint-samples.md
+
+import { buildTrainingPlan } from "../lib/blueprint/trainingPlan";
+import type { PlanDay, PlanText, TrainingPlan } from "../lib/blueprint/types";
+import { SAMPLE_ATHLETES, SAMPLE_IDS, athleteInput } from "../lib/blueprint/devSample";
+
+const SAMPLES = SAMPLE_IDS.map((id) => ({ id, ...SAMPLE_ATHLETES[id] }));
+
+/** Run text as "km — mi"; weight text as "kg — lb". */
+const both = (t: PlanText) => {
+  const [a, b] = "kg" in t ? [t.kg, t.lb] : [t.km, t.mi];
+  return a === b ? a : `${a} — ${b}`;
+};
+
+function day(d: PlanDay): string[] {
+  if (d.kind === "rest") return [`- **${d.day} · Rest**`];
+  const out = [`- **${d.day} · ${d.title}** (${d.durationMinutes} min) — _${both(d.line)}_`];
+  for (const it of d.items) out.push(`  - ${it.name}: ${both(it.spec)}`);
+  d.howTo.forEach((h, i) => out.push(`    ${i + 1}. ${both(h)}`));
+  return out;
+}
+
+function render(id: string, title: string, plan: TrainingPlan): string {
+  const lines: string[] = [];
+  const f = plan.flags;
+  lines.push(`## ${id}. ${title}`, "");
+  lines.push(
+    `- **Template:** ${plan.template.label} (scenario ${plan.template.scenarioId ?? "none"}, selected for ${plan.template.selectedFor ?? "—"}; priority lift ${plan.template.priorityLift ?? "—"})`,
+  );
+  lines.push(
+    `- **Units:** weight default ${plan.units.weightDefault} (kg: step ${plan.units.step.kg}, bar ${plan.units.bar.kg}; lb: step ${plan.units.step.lb}, bar ${plan.units.bar.lb}); run default ${plan.units.runDefault}. Every weight in both kg and lb, every distance in both km and mi`,
+  );
+  lines.push(
+    `- **Schedule:** ${plan.schedule.daysAvailable} days available → ${plan.schedule.sessionsPerWeek} sessions (${plan.schedule.liftSessions} lift, ${plan.schedule.runSessions} run), ${plan.schedule.restDays} rest`,
+  );
+  lines.push(
+    `- **Flags:** templateFallback ${f.templateFallback} · minimumDaysNote ${f.minimumDaysNote} · cappedByLimits ${f.cappedByLimits} · volumeCapped ${f.volumeCapped} · runWalk ${f.runWalk} · hardRunsAllowed ${f.hardRunsAllowed} · runTest ${f.runTest.kind === "time_trial" ? `time trial (${f.runTest.distanceLabel})` : "effort check"} · liftTest ${f.liftTest}${f.missingLifts.length ? ` · missing lifts ${f.missingLifts.join(", ")}` : ""}${f.noRun ? " · no run" : ""}`,
+  );
+  if (plan.paces) {
+    const p = plan.paces;
+    lines.push(
+      `- **Paces** (from ${p.basis.distanceLabel} ${p.basis.time}; 5K equivalent ${p.basis.fiveKEquivalentSeconds} s): easy ${both(p.easy.display)} · tempo ${both(p.tempo.display)} · intervals ${both(p.interval.display)} · test ${p.test ? both(p.test.display) : "—"} · used: ${p.used.join(", ") || "none"}`,
+    );
+  }
+  const goalLifts = plan.goal.lifts
+    .map(
+      (l) =>
+        `${l.label} ${l.current.kg} kg / ${l.current.lb} lb → ${l.target ? `${l.target.kg} kg / ${l.target.lb} lb` : "hold"}${l.source ? ` (${l.source})` : ""}`,
+    )
+    .join(", ");
+  const goalRun = plan.goal.run
+    ? `${plan.goal.run.benchmark.label} ${plan.goal.run.benchmark.time} → ${plan.goal.run.target ? `${plan.goal.run.target.label} ${plan.goal.run.target.time} (${plan.goal.run.target.source})` : "hold"}`
+    : "no run";
+  lines.push(`- **Goal:** ${goalLifts || "no lifts"}; run: ${goalRun}`);
+  lines.push(`- **Guidance — paces:** ${plan.guidance.paces}`);
+  lines.push(`- **Guidance — lifting:** ${plan.guidance.lifting.join(" ")}`);
+  lines.push(`- **Day order:** ${plan.schedule.order.map((c, i) => `${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} ${c}`).join(" · ")}`, "");
+
+  lines.push("### Weekly totals", "", "| Week | Phase | Lift min | Run min | Run distance | Long run | Total min |", "|---|---|---|---|---|---|---|");
+  for (const w of plan.weeks) {
+    const t = w.totals;
+    lines.push(
+      `| ${w.week} | ${w.phase.name} | ${t.liftMinutes} | ${t.runMinutes} | ${t.runDistance ? `${t.runDistance.display.km} / ${t.runDistance.display.mi}` : "—"} | ${t.longRunMinutes ?? "—"} | ${t.totalMinutes} |`,
+    );
+  }
+  lines.push("", "### At a glance", "", `| | ${plan.atAGlance.columns.map((c) => c.replace("Week ", "W")).join(" | ")} |`, `|---|${plan.atAGlance.columns.map(() => "---").join("|")}|`);
+  for (const r of plan.atAGlance.rows) lines.push(`| ${r.label} · ${both(r.sub)} | ${r.cells.map(both).join(" | ")} |`);
+
+  for (const wk of [1, 8]) {
+    const w = plan.weeks[wk - 1];
+    lines.push("", `### Week ${wk} — ${w.phase.name} (${w.phase.range})`, "", `_${w.phase.focus}_`, "", `Week note: ${w.note}`, "");
+    for (const d of w.days) lines.push(...day(d));
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+const header = [
+  "# Blueprint plan engine — sample plans",
+  "",
+  "Generated by `scripts/printBlueprintSamples.ts` from `lib/blueprint` (Phase A: engine only).",
+  "Athletes are fictional and scored against the simulated test dataset in `lib/blueprint/devSample.ts`.",
+  "Where km and mi text differ, both are shown as `km — mi`; where kg and lb text differ, as `kg — lb`.",
+  "",
+  "",
+].join("\n");
+
+process.stdout.write(header + SAMPLES.map((s) => render(s.id, s.title, buildTrainingPlan(athleteInput(s.spec)))).join("\n"));

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Performance Blueprint</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="background: #0A0B0E; color: #F5F7FA; font-family: Geist, Inter, system-ui, sans-serif; font-feature-settings: 'tnum' 1; min-height: 100%; padding: 24px 20px 96px; box-sizing: border-box">
+<div style="max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 72px">
+
+<div style="display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<div style="font-size: 15px; font-weight: 600; letter-spacing: 0.01em">Strendex</div>
+<div style="font-size: 13px; color: #858C97">Fitness, measured</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding-top: 24px">
+<div style="font-size: 14px; color: #858C97">8-week block · built from your results</div>
+<h1 style="margin: 0; font-size: 48px; line-height: 1.05; font-weight: 600; letter-spacing: -0.04em">Your Performance Blueprint</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #A3A9B3; max-width: 640px">An 8-week plan built around your bench goal, with your running held steady. Strendex scoring works out every weight and pace from your numbers, and a cutting-edge frontier AI model turns them into a plan written for you.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 380px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); border-radius: 24px; padding: 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap">
+<div style="position: relative; width: 140px; height: 140px; flex: none">
+<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Hybrid Score 80 out of 100"><defs><linearGradient id="dial" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2FF7A"></stop><stop offset="1" stop-color="#DFFF00"></stop></linearGradient></defs><circle cx="70" cy="70" r="60" fill="none" stroke="#1E2128" stroke-width="10"></circle><circle cx="70" cy="70" r="60" fill="none" stroke="url(#dial)" stroke-width="10" stroke-linecap="round" stroke-dasharray="301.6 377" transform="rotate(-90 70 70)"></circle></svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><div style="font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1">80</div><div style="font-size: 12px; color: #858C97; margin-top: 4px">Hybrid Score</div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 200px; flex: 1">
+<div style="font-size: 16px; line-height: 1.5; color: #A3A9B3">A <span style="color: #F5F7FA; font-weight: 500">strong lifter who runs well</span>. Elite overall. Running is where your score has the most room.</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="color: #A3A9B3">Strength</span><span style="font-weight: 500">Stronger than 98 in 100</span></div><div style="height: 5px; background: #1E2128; border-radius: 9px"><div style="width: 98%; height: 5px; background: #6E9BFF; border-radius: 9px"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="color: #A3A9B3">Running</span><span style="font-weight: 500">Faster than 62 in 100</span></div><div style="height: 5px; background: #1E2128; border-radius: 9px"><div style="width: 62%; height: 5px; background: #FF9F4A; border-radius: 9px"></div></div></div>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
+<div style="font-size: 13px; color: #858C97">Goal by week 8</div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 52px; font-weight: 600; letter-spacing: -0.04em; line-height: 1">{{ goalBench }}</div><div style="font-size: 14px; color: #A3A9B3">bench press, up from {{ nowBench }}</div></div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #A3A9B3; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px"><div style="display: flex; justify-content: space-between"><span>Squat</span><span style="color: #F5F7FA">{{ nowSquat }} → {{ goalSquat }}</span></div><div style="display: flex; justify-content: space-between"><span>Deadlift</span><span style="color: #F5F7FA">{{ nowDead }} → {{ goalDead }}</span></div><div style="display: flex; justify-content: space-between"><span>5K</span><span style="color: #F5F7FA">hold 22:30, test in week 8</span></div></div>
+</div>
+</div>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.03em">Your training, week by week</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Pick a week. Every session shows that week's exact weights, run times, paces and distances.</p></div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="8"><button type="button" onClick="{{ tab.pick }}" style="{{ tab.style }}"><span style="display: block; font-size: 11px; opacity: 0.7">Week</span><span style="display: block; font-size: 18px; font-weight: 600">{{ tab.n }}</span></button></sc-for>
+</div>
+
+<div style="background: #121419; border: 1px solid rgba(255,255,255,0.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); border-radius: 24px; padding: 24px 24px 10px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 18px">
+<div style="font-size: 13px; color: #858C97">{{ phaseRange }}</div>
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.025em">Week {{ weekN }} · {{ phase }}</div>
+<div style="font-size: 15px; color: #A3A9B3; line-height: 1.55">{{ weekFocus }}</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-bottom: 20px">
+<div style="background: #0E1014; border-radius: 14px; padding: 14px"><div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">{{ benchThisWeek }}</div><div style="font-size: 12px; color: #858C97; margin-top: 2px">bench weight</div></div>
+<div style="background: #0E1014; border-radius: 14px; padding: 14px"><div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: #FF9F4A">{{ runKm }} km</div><div style="font-size: 12px; color: #858C97; margin-top: 2px">running this week</div></div>
+<div style="background: #0E1014; border-radius: 14px; padding: 14px"><div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">{{ longRun }}</div><div style="font-size: 12px; color: #858C97; margin-top: 2px">long run</div></div>
+<div style="background: #0E1014; border-radius: 14px; padding: 14px"><div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">{{ weekHours }}</div><div style="font-size: 12px; color: #858C97; margin-top: 2px">total training</div></div>
+</div>
+<sc-for list="{{ sessions }}" as="s" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 20px 0; border-top: 1px solid rgba(255,255,255,0.06)">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 3px"><div style="font-size: 14px; font-weight: 500; color: #A3A9B3">{{ s.day }}</div><div style="width: 8px; height: 8px; border-radius: 9px; background: {{ s.dot }}"></div></div>
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><div style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{ s.title }}</div><div style="font-size: 13px; color: #858C97; flex: none">{{ s.mins }}</div></div>
+<div style="font-size: 14px; color: #A3A9B3; line-height: 1.55">{{ s.line }}</div>
+<sc-if value="{{ s.hasItems }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; background: #0E1014; border-radius: 14px; padding: 12px 14px"><sc-for list="{{ s.items }}" as="it" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap"><span style="font-weight: 500">{{ it.name }}</span><span style="color: #C9CED6; text-align: right">{{ it.spec }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ s.hasHow }}" hint-placeholder-val="{{ true }}"><details style="font-size: 14px; color: #A3A9B3"><summary style="list-style: none; cursor: pointer; color: #F5F7FA; font-weight: 500; padding: 2px 0">How to do it ›</summary><div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 0 2px; line-height: 1.55"><sc-for list="{{ s.how }}" as="h" hint-placeholder-count="3"><div>{{ h.t }}</div></sc-for></div></details></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 24px; padding: 22px 24px 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap"><div style="font-size: 18px; font-weight: 600; letter-spacing: -0.015em">All 8 weeks at a glance</div><div style="font-size: 12px; color: #858C97">Tap a week number to open it</div></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; text-align: center">
+<thead><tr><th style="text-align: left; font-weight: 400; color: #858C97; font-size: 12px; padding: 14px 0; width: 150px">Week</th><sc-for list="{{ headCells }}" as="hc" hint-placeholder-count="8"><th style="padding: 8px 2px"><button type="button" onClick="{{ hc.pick }}" style="{{ hc.style }}">{{ hc.n }}</button></th></sc-for></tr></thead>
+<tbody><sc-for list="{{ glanceRows }}" as="row" hint-placeholder-count="7"><tr style="border-top: 1px solid rgba(255,255,255,0.06)"><td style="text-align: left; padding: 14px 0"><div style="font-weight: 500; color: {{ row.color }}">{{ row.name }}</div><div style="font-size: 12px; color: #858C97">{{ row.sub }}</div></td><sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="8"><td style="{{ c.style }}">{{ c.v }}</td></sc-for></tr></sc-for></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">Why the plan is built this way</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Bench is your goal, so it comes first three times a week. You were lifting 6 days; 3 focused days leave room to recover. Your running drops from the 36–50 km a week you reported to about 24–27 km. Keeping the weekly tempo run is what holds your 5K while the volume is lower.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px"><div style="font-size: 13px; color: #858C97">Weeks 1–2</div><div style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Find your footing</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Lifts start at about 75–80% of your best. Nothing should feel close to failing. You're learning the routine.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px"><div style="font-size: 13px; color: #858C97">Weeks 3–6</div><div style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Build</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Lifts step up every two weeks. Easy and long runs get 5 minutes longer, and tempo efforts grow from 8 to 10 minutes.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px"><div style="font-size: 13px; color: #858C97">Weeks 7–8</div><div style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Peak and test</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Week 7 is your heaviest. Week 8 is lighter, then you test your lifts and your 5K to see how far you've come.</div></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">Your running paces</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Worked out from your 5K of 22:30 using standard training-pace tables. If a pace and the feeling disagree, trust the feeling.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #FF9F4A; font-weight: 500">Easy · Tue and Sat</div><div style="font-size: 34px; font-weight: 600; letter-spacing: -0.03em">5:45–6:10<span style="font-size: 15px; color: #858C97; font-weight: 400"> /km</span></div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">You can talk in full sentences. Most of your running happens here. It should feel too slow.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #FF9F4A; font-weight: 500">Tempo · Thursday</div><div style="font-size: 34px; font-weight: 600; letter-spacing: -0.03em">4:45–4:55<span style="font-size: 15px; color: #858C97; font-weight: 400"> /km</span></div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Comfortably hard. A pace you could hold for about an hour in a race. A few words at a time.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #FF9F4A; font-weight: 500">5K pace · week 8 test</div><div style="font-size: 34px; font-weight: 600; letter-spacing: -0.03em">4:30<span style="font-size: 15px; color: #858C97; font-weight: 400"> /km</span></div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Your current best effort. Run it evenly; starting too fast is the most common way to lose time.</div></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">Lifting well</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Warm up the same way every session, then three things to focus on for each lift. Warm-up weights below are for week 1 and scale with your working weight.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px"><sc-for list="{{ liftCards }}" as="lc" hint-placeholder-count="3"><div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px"><div style="font-size: 18px; font-weight: 600">{{ lc.name }}</div><div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; background: #0E1014; border-radius: 12px; padding: 12px"><div style="font-size: 12px; color: #858C97">Warm-up</div><sc-for list="{{ lc.steps }}" as="st" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #C9CED6">{{ st.w }}</span><span style="font-weight: 500">{{ st.r }}</span></div></sc-for></div><div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: #A3A9B3"><sc-for list="{{ lc.cues }}" as="cu" hint-placeholder-count="3"><div>{{ cu.t }}</div></sc-for></div></div></sc-for></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">When things don't go to plan</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">They won't always. Here's what to do.</p></div>
+<div style="background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 24px; padding: 6px 24px">
+<div style="display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.06)"><div style="font-size: 15px; font-weight: 600">Missed a session</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Skip it and carry on with the next one. Never cram two sessions into one day.</div></div>
+<div style="display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.06)"><div style="font-size: 15px; font-weight: 600">Couldn't get 5 reps</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Repeat that weight next week instead of moving up. Missed it two weeks running? Go back one step and build again.</div></div>
+<div style="display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.06)"><div style="font-size: 15px; font-weight: 600">Feeling run down</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Do one less set on each lift and make Thursday an easy run. Back to normal next week.</div></div>
+<div style="display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.06)"><div style="font-size: 15px; font-weight: 600">Travelling or busy</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Keep Monday's bench session, Thursday's tempo and Saturday's long run. Those three matter most.</div></div>
+<div style="display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 18px 0"><div style="font-size: 15px; font-weight: 600">Sick or injured</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Stop and rest. When you're back, repeat the last full week you completed. Pain that doesn't go away needs a professional, not this plan.</div></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">Recovery basics</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Training is the signal. Recovery is when you actually get stronger.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 17px; font-weight: 600">Sleep</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Aim for 7–9 hours. You said your sleep is fair, so this is your easiest win.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 17px; font-weight: 600">Food</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Protein at every meal and enough carbs on run days. If your lifts stall and you feel flat, you're probably not eating enough.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 17px; font-weight: 600">Rest day</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Sunday is part of the plan. A walk is fine. Extra training is not.</div></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.03em">After week 8</h2><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #A3A9B3; max-width: 660px">Your week 8 tests tell you what to do next.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #858C97">More bench reps, 5K held</div><div style="font-size: 17px; font-weight: 600">It worked. Go again.</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Retake your Hybrid Score with your new numbers and get a new Blueprint from a higher starting point.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #858C97">Bench up, 5K slower</div><div style="font-size: 17px; font-weight: 600">Rebalance.</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Make your next block lean toward running. It's also the fastest way to raise your score.</div></div>
+<div style="flex: 1 1 240px; min-width: 0; background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #858C97">Little change</div><div style="font-size: 17px; font-weight: 600">Check the basics.</div><div style="font-size: 14px; line-height: 1.55; color: #A3A9B3">Sleep, food and missed sessions explain most stalls. Fix those before changing the plan.</div></div>
+</div>
+</section>
+
+<section style="background: #121419; border: 1px solid rgba(255,255,255,0.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); border-radius: 24px; padding: 28px 24px; display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-start">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><div style="font-size: 13px; color: #DFFF00; font-weight: 500">How this Blueprint was made</div><div style="font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">Fitness and technology, working together.</div></div>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.6; color: #A3A9B3">
+<div><span style="color: #F5F7FA; font-weight: 500">The numbers come from Strendex.</span> Your Hybrid Score, percentiles, every weight, pace, distance and week of progression are calculated by the Strendex scoring engine from the results you entered. They're exact, not guessed.</div>
+<div><span style="color: #F5F7FA; font-weight: 500">The coaching comes from frontier AI.</span> A cutting-edge frontier AI model reads your results and your answers, then writes the guidance around those numbers so the plan fits you, not an average athlete.</div>
+</div>
+</section>
+
+<details style="background: #121419; border: 1px solid rgba(255,255,255,0.06); border-radius: 24px; padding: 20px 24px">
+<summary style="list-style: none; cursor: pointer; font-size: 16px; font-weight: 600">What would move your score most? ›</summary>
+<div style="display: flex; flex-direction: column; margin-top: 12px; font-size: 14px">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.06)"><span style="color: #A3A9B3">Get your 5K down to about 21:35</span><span style="font-weight: 600">80 → 85</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.06)"><span style="color: #A3A9B3">A bit of both: 5K about 22:00, lifts up 3%</span><span style="font-weight: 600">80 → 83</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.06)"><span style="color: #A3A9B3">This plan: bench {{ goalBench }}</span><span style="font-weight: 600">80 → 81</span></div>
+<div style="font-size: 13px; color: #858C97; line-height: 1.55; padding-top: 8px">Your strength is already near the top, so lifting more barely moves the score. This plan follows your goal, not the score.</div>
+</div>
+</details>
+
+<p style="margin: -40px 0 0; font-size: 12px; color: #6F7682; text-align: center">Training guidance, not medical advice. Based on the results you entered.</p>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"units":{"editor":"enum","options":["kg","lb"],"default":"kg"},"$preview":{"width":1280,"height":6900}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const units = st.units || this.props.units || 'kg';
+const week = typeof st.week === 'number' ? st.week : 0;
+const lbOf = (kg) => Math.round(kg * 2.20462 / 5) * 5;
+const r25 = (kg) => Math.round(kg / 2.5) * 2.5;
+const num = (kg) => units === 'kg' ? (kg % 1 ? kg.toFixed(1) : String(kg)) : String(lbOf(kg));
+const w = (kg) => num(kg) + ' ' + units;
+const bar = units === 'kg' ? '20 kg bar' : '45 lb bar';
+const EASY_P = '5:45–6:10 /km', TEMPO_P = '4:45–4:55 /km';
+const kmEasy = (min) => min / 6;
+const kmTempo = (min) => min / 4.83;
+const km1 = (x) => (Math.round(x * 2) / 2).toFixed(1).replace('.0', '');
+const B = [77.5, 77.5, 80, 80, 82.5, 82.5, 85];
+const SQ = [110, 110, 112.5, 112.5, 115, 115, 117.5];
+const SQL = [105, 105, 105, 107.5, 107.5, 110, 110];
+const DL = [140, 140, 142.5, 142.5, 145, 145, 147.5];
+const DLL = [135, 135, 135, 137.5, 137.5, 140, 140];
+const EASY = [45, 45, 50, 50, 50, 50, 50, 40];
+const LONG = [55, 55, 60, 60, 65, 65, 65, 45];
+const TEMPO = [8, 8, 9, 9, 10, 10, 10];
+const LIFT = '#6E9BFF', RUN = '#FF9F4A', REST = '#3A3F49';
+const S = (o) => Object.assign({ hasItems: !!(o.items && o.items.length), hasHow: !!(o.how && o.how.length), items: o.items || [], how: o.how || [], km: 0, run: 0 }, o);
+const warm = (kg) => 'Warm up: ' + bar + ' × 10, ' + w(r25(kg * 0.6)) + ' × 5, ' + w(r25(kg * 0.8)) + ' × 3.';
+const easyRun = (day, title, min, line) => S({ day: day, dot: RUN, title: title, mins: min + ' min', run: min, km: kmEasy(min), line: line, items: [{ name: 'Time', spec: min + ' min, no stopping' }, { name: 'Pace', spec: EASY_P }, { name: 'Distance', spec: 'about ' + km1(kmEasy(min)) + ' km' }], how: [{ t: 'Talk test: you should be able to say full sentences. If you can’t, slow down, even if that means going slower than the pace shown.' }] });
+const i = week;
+let sessions;
+if (i < 7) {
+const t = TEMPO[i];
+const tMin = 10 + t + 3 + t + 10;
+const tKm = kmEasy(23) + kmTempo(2 * t);
+const up = i > 0 && B[i] > B[i - 1];
+sessions = [
+S({ day: 'Mon', dot: LIFT, title: 'Bench + squat', mins: '50 min', line: up ? 'Bench steps up to ' + w(B[i]) + ' this week. Stop every set when you could still do 2–3 more reps.' : 'Your main bench day. Stop every set when you could still do 2–3 more reps.', items: [{ name: 'Bench press', spec: '4 sets of 5–8 reps at ' + w(B[i]) }, { name: 'Squat', spec: '3 sets of 5 reps at ' + w(SQ[i]) }], how: [{ t: '1. ' + warm(B[i]) }, { t: '2. Do your 4 bench sets, resting 2 minutes between them.' }, { t: '3. Got fewer than 5 reps on any set? Repeat this weight next week.' }, { t: '4. Squat last, with the same 2–3 reps left in the tank.' }] }),
+easyRun('Tue', 'Easy run', EASY[i], i >= 2 && EASY[i] > EASY[i - 1] ? 'Five minutes longer than last week. Same easy pace.' : 'Slow and steady. This builds your engine without tiring your legs for lifting.'),
+S({ day: 'Wed', dot: LIFT, title: 'Bench + deadlift', mins: '50 min', line: 'Bench again, then deadlift to keep your pulling strength.', items: [{ name: 'Bench press', spec: '4 sets of 5–8 reps at ' + w(B[i]) }, { name: 'Deadlift', spec: '3 sets of 5 reps at ' + w(DL[i]) }], how: [{ t: '1. Same bench routine as Monday.' }, { t: '2. ' + warm(DL[i]) }, { t: '3. Rest 2–3 minutes between deadlift sets. Reset on the floor each rep.' }] }),
+S({ day: 'Thu', dot: RUN, title: 'Tempo run', mins: tMin + ' min', run: tMin, km: tKm, line: 'Your one hard run of the week: two ' + t + '-minute efforts at tempo pace. This is what keeps your 5K sharp.', items: [{ name: 'Warm-up', spec: '10 min easy' }, { name: 'Main set', spec: '2 × ' + t + ' min at ' + TEMPO_P }, { name: 'Between', spec: '3 min easy jog' }, { name: 'Cool-down', spec: '10 min easy' }, { name: 'Distance', spec: 'about ' + km1(tKm) + ' km' }], how: [{ t: 'Tempo should feel comfortably hard: steady breathing, only a few words at a time. Both efforts should be the same pace. If the second one is much slower, start the first one slower next week.' }] }),
+S({ day: 'Fri', dot: LIFT, title: 'Bench + light legs', mins: '50 min', line: 'Third bench session. Legs are lighter today so you’re fresh for the long run.', items: [{ name: 'Bench press', spec: '4 sets of 5–8 reps at ' + w(B[i]) }, { name: 'Squat', spec: '2 sets of 5 reps at ' + w(SQL[i]) }, { name: 'Deadlift', spec: '2 sets of 5 reps at ' + w(DLL[i]) }], how: [{ t: 'Bench as on Monday. Short on time? Skip the last deadlift set.' }] }),
+easyRun('Sat', 'Long run', LONG[i], i >= 2 && LONG[i] > LONG[i - 1] ? 'Your longest run, now ' + LONG[i] + ' minutes. Same easy pace as Tuesday.' : 'Your longest run of the week, at the same easy pace as Tuesday.'),
+S({ day: 'Sun', dot: REST, title: 'Rest', mins: '', line: 'A walk is fine. No training.' })
+];
+} else {
+const testKm = kmEasy(15) + 5;
+sessions = [
+S({ day: 'Mon', dot: LIFT, title: 'Bench + squat test', mins: '40 min', line: 'One all-out set of each at your week 1 weight. Count your reps.', items: [{ name: 'Bench press', spec: '1 set, max reps at ' + w(B[0]) }, { name: 'Squat', spec: '1 set, max reps at ' + w(SQ[0]) }], how: [{ t: '1. ' + warm(B[0]) }, { t: '2. One set, as many clean reps as you can. Stop when your form breaks.' }, { t: '3. Write it down. In week 1 you did 5–8 reps at this weight.' }] }),
+easyRun('Tue', 'Easy run', EASY[7], 'Short and easy. Saving your legs for Thursday’s test.'),
+S({ day: 'Wed', dot: LIFT, title: 'Deadlift test + light bench', mins: '40 min', line: 'Max reps on deadlift at your week 1 weight, then easy bench.', items: [{ name: 'Deadlift', spec: '1 set, max reps at ' + w(DL[0]) }, { name: 'Bench press', spec: '2 sets of 5 at ' + w(r25(B[0] * 0.9)) }], how: [{ t: '1. ' + warm(DL[0]) }, { t: '2. One set, as many clean reps as you can. Stop the moment your back rounds.' }] }),
+S({ day: 'Thu', dot: RUN, title: '5K test', mins: '45 min', run: 45, km: testKm, line: 'Run 5K at an even, hard effort on the same route as your 22:30. This is your new benchmark.', items: [{ name: 'Warm-up', spec: '10 min easy + 4 × 20 s faster' }, { name: 'Test', spec: '5K at about 4:30 /km' }, { name: 'Cool-down', spec: '5 min easy' }, { name: 'Target', spec: 'under 22:30' }], how: [{ t: 'Run the first kilometre at 4:30, not faster. Speed up only in the last kilometre if you feel good. Write down your time.' }] }),
+S({ day: 'Fri', dot: LIFT, title: 'Light bench', mins: '30 min', line: 'An easy session to finish the block fresh.', items: [{ name: 'Bench press', spec: '3 sets of 5 at ' + w(r25(B[0] * 0.9)) }] }),
+easyRun('Sat', 'Easy run', LONG[7], 'Easy pace. The block is done.'),
+S({ day: 'Sun', dot: REST, title: 'Rest', mins: '', line: 'Then retake your Hybrid Score with your new numbers.' })
+];
+}
+const totalMin = sessions.reduce((a, s) => a + (parseInt(s.mins, 10) || 0), 0);
+const runKmWeek = sessions.reduce((a, s) => a + (s.km || 0), 0);
+const weekKm = (k) => k < 7 ? kmEasy(EASY[k]) + kmEasy(23) + kmTempo(2 * TEMPO[k]) + kmEasy(LONG[k]) : kmEasy(EASY[7]) + kmEasy(15) + 5 + kmEasy(LONG[7]);
+const PH = ['Find your footing', 'Find your footing', 'Build', 'Build', 'Build', 'Build', 'Peak', 'Test'];
+const PR = ['Phase 1 of 3 · weeks 1–2', 'Phase 1 of 3 · weeks 1–2', 'Phase 2 of 3 · weeks 3–6', 'Phase 2 of 3 · weeks 3–6', 'Phase 2 of 3 · weeks 3–6', 'Phase 2 of 3 · weeks 3–6', 'Phase 3 of 3 · weeks 7–8', 'Phase 3 of 3 · weeks 7–8'];
+const FOCUS = ['Weights start at about 75–80% of your best. Nothing should feel close to failing. Learn the routine.', 'Same weights and runs as week 1. Aim to get more reps on every bench set.', 'First step up: every lift goes up a little, and your easy and long runs get 5 minutes longer.', 'Same as week 3. Own these weights before the next step.', 'Second step up: lifts go up again, your long run reaches 65 minutes and tempo efforts reach 10 minutes.', 'Same as week 5. Hitting your reps here means you’re on track.', 'Your heaviest week. Still stop every set with 2–3 reps left.', 'A lighter week, then you test your lifts and your 5K.'];
+const tabStyle = (on) => 'border: 1px solid ' + (on ? '#DFFF00' : 'rgba(255,255,255,0.07)') + '; background: ' + (on ? '#DFFF00' : '#121419') + '; color: ' + (on ? '#0A0B0E' : '#F5F7FA') + '; border-radius: 14px; padding: 10px 0; cursor: pointer; font-family: inherit; text-align: center;';
+const headStyle = (on) => 'border: 0; width: 34px; height: 30px; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; background: ' + (on ? '#DFFF00' : '#1A1D23') + '; color: ' + (on ? '#0A0B0E' : '#C9CED6') + ';';
+const pill = (on) => 'border: 0; border-radius: 999px; padding: 6px 14px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: ' + (on ? '#F5F7FA' : 'transparent') + '; color: ' + (on ? '#0A0B0E' : '#A3A9B3') + ';';
+const cellStyle = (k, muted) => 'padding: 14px 2px; font-weight: ' + (k === week ? '700' : '500') + '; color: ' + (k === week ? '#DFFF00' : (muted ? '#858C97' : '#F5F7FA')) + '; background: ' + (k === week ? 'rgba(223,255,0,0.06)' : 'transparent') + ';';
+const liftRow = (name, sub, arr) => ({ name: name, sub: sub + ' · ' + units, color: '#F5F7FA', cells: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => k < 7 ? { v: num(arr[k]), style: cellStyle(k, false) } : { v: 'Test', style: cellStyle(k, true) }) });
+const runRow = (name, sub, fn) => ({ name: name, sub: sub, color: '#FF9F4A', cells: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ v: fn(k), style: cellStyle(k, k === 7) })) });
+const card = (name, kg, cues) => ({ name: name, steps: [{ w: bar, r: '× 10' }, { w: w(r25(kg * 0.6)), r: '× 5' }, { w: w(r25(kg * 0.8)), r: '× 3' }], cues: cues.map((c) => ({ t: c })) });
+return {
+setKg: () => this.setState({ units: 'kg' }),
+setLb: () => this.setState({ units: 'lb' }),
+kgStyle: pill(units === 'kg'),
+lbStyle: pill(units === 'lb'),
+goalBench: w(107.5), nowBench: w(100), nowSquat: w(140), goalSquat: w(143.5), nowDead: w(180), goalDead: w(184.5),
+tabs: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: String(k + 1), style: tabStyle(k === week), pick: () => this.setState({ week: k }) })),
+headCells: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: String(k + 1), style: headStyle(k === week), pick: () => this.setState({ week: k }) })),
+weekN: String(week + 1), phase: PH[week], phaseRange: PR[week], weekFocus: FOCUS[week],
+benchThisWeek: week < 7 ? w(B[week]) : 'Test',
+runKm: km1(runKmWeek),
+longRun: LONG[week] + ' min',
+weekHours: Math.floor(totalMin / 60) + 'h ' + String(totalMin % 60).padStart(2, '0') + 'm',
+sessions: sessions,
+glanceRows: [
+liftRow('Bench press', '4 × 5–8', B),
+liftRow('Squat', '3 × 5', SQ),
+liftRow('Deadlift', '3 × 5', DL),
+runRow('Easy run', 'Tuesday · min', (k) => String(EASY[k])),
+runRow('Tempo', 'Thursday · main set', (k) => k < 7 ? '2×' + TEMPO[k] : '5K test'),
+runRow('Long run', 'Saturday · min', (k) => String(LONG[k])),
+runRow('Running', 'per week · km', (k) => km1(weekKm(k)))
+],
+liftCards: [
+card('Bench press', B[0], ['Squeeze your shoulder blades back and down before you unrack.', 'Lower the bar to your lower chest with control, about 2 seconds.', 'Keep your feet planted and drive through the floor as you press.']),
+card('Squat', SQ[0], ['Take a big breath and brace before every rep.', 'Knees track over your toes; hips reach knee height or just below.', 'If a rep slows down a lot, that was your last one for the set.']),
+card('Deadlift', DL[0], ['Bar over the middle of your foot, shins close to the bar.', 'Pull the slack out of the bar before it leaves the floor.', 'Reset on the floor every rep. No bouncing.'])
+]
+};
+}
+}
+</script>
+</body>
+</html>

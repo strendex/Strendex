@@ -29,6 +29,8 @@
  */
 
 /** Raw benchmark inputs. Kilograms, matching the engine's internal unit. */
+import { BLUEPRINT_DELIVERABLES } from "@/lib/athleteReview/contents";
+
 export const DEMO_INPUTS = {
   bodyweightKg: 82,
   strength: [
@@ -105,26 +107,13 @@ export const REVIEW_EXAMPLE = {
   hybridScore: { from: DEMO.hybridScore, to: 69 },
   scoreDelta: 4,
   primaryScenario: "balanced",
-  limiter: "Endurance is the lower side, 14 points behind strength.",
+  limiter: "Endurance is the lower side of this profile.",
   focus:
-    "A balanced build is the better fit here — improve endurance while still moving strength forward.",
+    "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
 } as const;
 
-/** The rest of the review, in the language of the results-page invitation. */
-export const REVIEW_CONTENTS = [
-  {
-    title: "The change most likely to raise it",
-    detail: "Compare realistic improvements against your current score.",
-  },
-  {
-    title: "What to keep doing",
-    detail: "See what’s already carrying your profile.",
-  },
-  {
-    title: "Your next training focus",
-    detail: "Turn the analysis into a practical direction for your next block.",
-  },
-] as const;
+/** The rest of the Blueprint: the same list the intro and paywall show. */
+export const REVIEW_CONTENTS = BLUEPRINT_DELIVERABLES;
 
 /**
  * Illustrative standings. Handles are obviously non-identifying placeholders,

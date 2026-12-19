@@ -53,7 +53,7 @@ describe("assessment section shows no pretend result", () => {
   });
 
   it("explains where you stand, what kind of athlete you are and what holds you back", () => {
-    for (const title of ["Where you stand", "What kind of athlete you are", "What’s holding you back"]) {
+    for (const title of ["Where you stand", "How your two sides compare", "What’s holding you back"]) {
       assert.ok(section.includes(`title="${title}"`), title);
     }
   });
@@ -67,7 +67,7 @@ describe("homepage copy", () => {
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {
-    for (const file of ["../components/Header.tsx", "../components/home/Hero.tsx", "../components/home/FinalCTA.tsx"]) {
+    for (const file of ["../components/HeaderTestButton.tsx", "../components/home/Hero.tsx", "../components/home/FinalCTA.tsx", "../components/home/MobileStickyCta.tsx"]) {
       const source = flat(file);
       assert.match(source, /Test yourself/, file);
       assert.doesNotMatch(source, /Get your Hybrid Score/, file);

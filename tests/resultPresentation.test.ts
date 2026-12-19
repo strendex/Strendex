@@ -7,13 +7,16 @@
 // internals — labels, versions, kinds, ids — may leak into consumer copy.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
+  betterThanLine,
   leaderboardExclusion,
   leaderboardStanding,
   placementLine,
   scoreExplanation,
+  wholePercent,
 } from "../lib/tool/resultPresentation";
 import type { ScoreResultView } from "../lib/tool/scoreSubmission";
 
@@ -202,13 +205,14 @@ describe("results page: score explanation popover", () => {
 
   it("quotes the athlete's own endurance percentile in the worked example", () => {
     // The definition has to be anchored to a number the athlete can see on
-    // screen, or "27.5th percentile" keeps reading like a low score.
+    // screen, or "28th percentile" keeps reading like a low score.
     for (const percentile of [0, 27.5, 99.9, 100]) {
+      const shown = wholePercent(percentile);
       const text = joined(result({ endurancePercentile: percentile }));
-      assert.match(text, new RegExp(`sit above ${percentile.toFixed(1)}%`));
+      assert.match(text, new RegExp(`sit above ${shown}`));
       // Quoted twice: once as the value, once in the worked sentence.
       assert.ok(
-        text.split(`${percentile.toFixed(1)}%`).length - 1 >= 2,
+        text.split(shown).length - 1 >= 2,
         "the percentile should appear in both the value and the explanation",
       );
     }
@@ -216,15 +220,23 @@ describe("results page: score explanation popover", () => {
 });
 
 describe("results page: percentile wording", () => {
-  // The results screen and the share card both render this exact phrasing for
-  // the two COMPONENT percentiles. Nothing else on either surface gets it.
-  const rendered = (p: number) => `Better than ${p.toFixed(1)}% of athletes`;
+  // Under the two COMPONENT percentile tiles on the results screen, nowhere else.
+  const rendered = betterThanLine;
 
-  it("formats the boundaries exactly, with no rounding surprises", () => {
-    assert.equal(rendered(0), "Better than 0.0% of athletes");
-    assert.equal(rendered(27.5), "Better than 27.5% of athletes");
-    assert.equal(rendered(99.9), "Better than 99.9% of athletes");
-    assert.equal(rendered(100), "Better than 100.0% of athletes");
+  it("is a whole number, kept between 1 and 99", () => {
+    assert.equal(rendered(0), "Better than 1% of athletes");
+    assert.equal(rendered(0.4), "Better than 1% of athletes");
+    assert.equal(rendered(27.5), "Better than 28% of athletes");
+    assert.equal(rendered(72.4), "Better than 72% of athletes");
+    assert.equal(rendered(99.6), "Better than 99% of athletes");
+    assert.equal(rendered(100), "Better than 99% of athletes");
+  });
+
+  it("each tile uses its own percentile", () => {
+    const tool = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
+    assert.match(tool, /label="Strength percentile" value=\{wholePercent\(result\.strengthPercentile\)\} note=\{betterThanLine\(result\.strengthPercentile\)\}/);
+    assert.match(tool, /label="Endurance percentile" value=\{wholePercent\(result\.endurancePercentile\)\} note=\{betterThanLine\(result\.endurancePercentile\)\}/);
+    assert.equal(tool.match(/betterThanLine\(/g)?.length, 2);
   });
 
   it("keeps the percentage as one unbreakable token", () => {
@@ -232,7 +244,7 @@ describe("results page: percentile wording", () => {
     // number and its "%" must never be split across two lines.
     for (const p of [0, 27.5, 99.9, 100]) {
       const numeric = rendered(p).split(" ").find((word) => word.endsWith("%"));
-      assert.equal(numeric, `${p.toFixed(1)}%`);
+      assert.match(numeric ?? "", /^\d{1,2}%$/);
     }
   });
 
@@ -256,8 +268,8 @@ describe("results page: percentile wording", () => {
     // whatever the score is, it never renders through this phrasing.
     const r = result({ hybridScore: 75, strengthPercentile: 90, endurancePercentile: 60 });
 
-    assert.equal(rendered(r.strengthPercentile), "Better than 90.0% of athletes");
-    assert.equal(rendered(r.endurancePercentile), "Better than 60.0% of athletes");
+    assert.equal(rendered(r.strengthPercentile), "Better than 90% of athletes");
+    assert.equal(rendered(r.endurancePercentile), "Better than 60% of athletes");
     // 75 is the average of 90 and 60 — and is not a percentile of anything.
     assert.equal((r.strengthPercentile + r.endurancePercentile) / 2, r.hybridScore);
   });

@@ -24,6 +24,7 @@ const ALLOWED_FIELDS = new Set([
   "eligible",
   "bucket",
   "reason",
+  "source",
 ]);
 
 export type LogFields = Record<string, string | number | boolean | undefined>;

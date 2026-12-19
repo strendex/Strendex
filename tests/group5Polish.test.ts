@@ -22,13 +22,13 @@ describe("homepage copy", () => {
     assert.match(home, /3 miles, 5K, 10K, half or full marathon/);
   });
 
-  it("says publishing to the leaderboard is optional", () => {
-    assert.match(home, /Publishing your result is optional and does not affect your assessment\./);
+  it("says nothing about publishing while rankings are closed", () => {
+    assert.doesNotMatch(home, /Publishing your result/);
   });
 
   it("makes only the approved time estimate, and none in the calculator intro", () => {
     // Group 2 reinstated one estimate on the homepage, by explicit decision.
-    assert.match(home, /About 2 minutes\./);
+    assert.match(home, /Takes 2 minutes\./);
     assert.doesNotMatch(home, /about a minute/i);
     assert.doesNotMatch(tool, /about a minute/i);
   });
@@ -68,9 +68,11 @@ describe("calculator", () => {
 
   it("maps every field the validator can name to the step that owns it", () => {
     const map = tool.slice(tool.indexOf("const FIELD_STEP"), tool.indexOf("};", tool.indexOf("const FIELD_STEP")));
-    for (const field of ["display_name", "bodyweight", "bench", "squat", "deadlift", "run_distance", "run_seconds"]) {
+    for (const field of ["bodyweight", "bench", "squat", "deadlift", "run_distance", "run_seconds"]) {
       assert.match(map, new RegExp(`\\b${field}: [1-3],`), field);
     }
+    // The optional display name lives on the review step (funnel session 1).
+    assert.match(map, /\bdisplay_name: 4,/);
   });
 });
 
@@ -79,6 +81,7 @@ describe("required-field message", () => {
     const built = buildScoreRequestDraft({
       displayName: "",
       unitSystem: "kg",
+      sex: "male",
       bodyweight: "",
       bench: "100",
       squat: "140",

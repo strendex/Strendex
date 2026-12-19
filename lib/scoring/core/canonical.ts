@@ -12,13 +12,11 @@ import {
   REVIEW_THRESHOLD,
   SCORE_VERSION,
 } from "./constants";
+import { engineFor } from "./engines";
 import { ScoringError } from "./errors";
 import {
   canonicalScoreFromPercentiles,
-  computeEnduranceIndex,
-  computeStrengthIndex,
   datasetConfidence,
-  getArchetype,
   getTier,
   percentileMidrank,
 } from "./formulas";
@@ -29,6 +27,7 @@ import type {
   ModerationStatus,
   ScoringDatasetSnapshot,
 } from "./types";
+import type { Sex } from "./v3/strength";
 
 /** Server-owned moderation rule. Hybrid Score >= 90 needs a human. */
 export function moderationStatusForScore(hybridScore: number): ModerationStatus {
@@ -63,7 +62,7 @@ export function assertDatasetIntegrity(dataset: ScoringDatasetSnapshot): void {
     corrupt("malformed dataset hash");
   }
 
-  const { strengthReference: strength, enduranceReference: endurance } = dataset;
+  const { strengthReference: strength, enduranceReference: endurance, female } = dataset;
 
   if (!Array.isArray(strength) || !Array.isArray(endurance)) {
     corrupt("missing reference arrays");
@@ -80,7 +79,25 @@ export function assertDatasetIntegrity(dataset: ScoringDatasetSnapshot): void {
     corrupt("sample size does not match reference arrays");
   }
 
-  for (const value of [...strength, ...endurance]) {
+  // Ranked within sex or not at all: never women against a mixed or male group.
+  if (engineFor(dataset.scoreVersion).usesSex !== (female !== undefined)) {
+    corrupt("reference arrays do not match the score version");
+  }
+  if (
+    female &&
+    (!Array.isArray(female.strengthReference) ||
+      !Array.isArray(female.enduranceReference) ||
+      female.strengthReference.length !== strength.length ||
+      female.enduranceReference.length !== strength.length)
+  ) {
+    corrupt("reference array lengths differ");
+  }
+
+  for (const value of [
+    ...strength,
+    ...endurance,
+    ...(female ? [...female.strengthReference, ...female.enduranceReference] : []),
+  ]) {
     if (
       typeof value !== "number" ||
       !Number.isFinite(value) ||
@@ -101,8 +118,11 @@ export function assertDatasetIntegrity(dataset: ScoringDatasetSnapshot): void {
  * be big enough before it can be used. There is no hidden fallback regime — each
  * failure is an explicit typed error.
  */
-export function assertDatasetUsable(dataset: ScoringDatasetSnapshot): void {
-  if (dataset.scoreVersion !== SCORE_VERSION) {
+export function assertDatasetUsable(
+  dataset: ScoringDatasetSnapshot,
+  scoreVersion: string = SCORE_VERSION,
+): void {
+  if (dataset.scoreVersion !== scoreVersion) {
     throw new ScoringError(
       "SCORE_VERSION_MISMATCH",
       "The active dataset was built for a different scoring version.",
@@ -121,29 +141,49 @@ export function assertDatasetUsable(dataset: ScoringDatasetSnapshot): void {
   }
 }
 
+/** The people an athlete is ranked against. */
+export function referenceFor(
+  dataset: ScoringDatasetSnapshot,
+  sex: Sex | undefined,
+): { strength: number[]; endurance: number[] } {
+  if (dataset.female) {
+    if (sex === undefined) {
+      throw new ScoringError("MISSING_FIELD", "Sex must be 'male' or 'female'.", "sex");
+    }
+    if (sex === "female") {
+      return { strength: dataset.female.strengthReference, endurance: dataset.female.enduranceReference };
+    }
+  }
+  return { strength: dataset.strengthReference, endurance: dataset.enduranceReference };
+}
+
 export function computeCanonicalScore(
   benchmark: CanonicalBenchmark,
   dataset: ScoringDatasetSnapshot,
+  scoreVersion: string = SCORE_VERSION,
 ): CanonicalScore {
-  assertDatasetUsable(dataset);
+  assertDatasetUsable(dataset, scoreVersion);
+  const engine = engineFor(scoreVersion);
+  const reference = referenceFor(dataset, benchmark.sex);
 
-  const strengthIndex = computeStrengthIndex({
+  const strengthIndex = engine.strengthIndex({
+    sex: benchmark.sex,
     bodyweightKg: benchmark.bodyweightKg,
     benchKg: benchmark.benchKg,
     squatKg: benchmark.squatKg,
     deadliftKg: benchmark.deadliftKg,
   });
 
-  const enduranceIndex = computeEnduranceIndex(
+  const enduranceIndex = engine.enduranceIndex(
     benchmark.canonicalEnduranceSeconds,
   );
 
   const strengthPercentile = percentileMidrank(
-    dataset.strengthReference,
+    reference.strength,
     strengthIndex,
   );
   const endurancePercentile = percentileMidrank(
-    dataset.enduranceReference,
+    reference.endurance,
     enduranceIndex,
   );
 
@@ -153,7 +193,7 @@ export function computeCanonicalScore(
   );
 
   return {
-    scoreVersion: SCORE_VERSION,
+    scoreVersion,
     datasetVersionId: dataset.datasetVersionId,
     datasetLabel: dataset.label,
     datasetKind: dataset.kind,
@@ -165,7 +205,7 @@ export function computeCanonicalScore(
     endurancePercentile,
     hybridScore,
     tier: getTier(hybridScore),
-    archetype: getArchetype(strengthPercentile, endurancePercentile),
+    archetype: engine.archetype(strengthPercentile, endurancePercentile),
     moderationStatus: moderationStatusForScore(hybridScore),
   };
 }

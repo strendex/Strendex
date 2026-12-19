@@ -5,42 +5,43 @@
 
 import {
   clamp,
-  computeEnduranceIndex,
   computeScore,
-  strengthScoreFromRatio,
   type ScoringDataset,
   type ScoringInput,
   type ScoringResult,
 } from "@/lib/scoring";
-import {
-  ENDURANCE_INDEX_MIN_SEC,
-  SUBMISSION_CANONICAL_ENDURANCE_SECONDS,
-} from "@/lib/scoring/core";
+import { engineFor, type ScoreEngine, type ScoreVersion } from "@/lib/scoring/core";
 import type { GoalOption, PriorityLift, Scenario, ScenarioId } from "./types";
 
 const HORIZON_WEEKS = 8;
 
-// Floor for a projected run time: the time that already earns the maximum
-// endurance index (a faster one scores nothing more). It sits inside the
-// submission window, so a projected athlete is always one POST /api/score
-// would accept.
-const MIN_ENDURANCE_SEC = Math.max(
-  ENDURANCE_INDEX_MIN_SEC,
-  SUBMISSION_CANONICAL_ENDURANCE_SECONDS.min,
-);
+// The size of each run cut, in the seconds that score version stores: half
+// marathon in 2.0.0, 5K in 3.0.0. The 3.0.0 limits are the 2.0.0 ones shrunk
+// from a half marathon to a 5K (÷ 4.6), so the same athlete gets a similar target.
+const RUN_CUTS: Record<ScoreVersion, { pushMin: number; pushMax: number; balancedMin: number }> = {
+  "2.0.0": { pushMin: 120, pushMax: 480, balancedMin: 60 },
+  "3.0.0": { pushMin: 26, pushMax: 104, balancedMin: 13 },
+};
 
 const AT_ENDURANCE_CAP =
   "Your run time already earns the maximum endurance index, so a faster time would not raise your Hybrid Score.";
 
 /**
  * The projected faster time, or null when there is no improvement to project:
- * the endurance index is already at 100 (Group 2 accepts times well below
- * ENDURANCE_INDEX_MIN_SEC), or the floor leaves nothing to cut. Never returns a
- * time that is slower than, or equal to, the athlete's own.
+ * endurance is already at its top, or the floor leaves nothing to cut. The floor
+ * is the time that already earns the most (a faster one scores nothing more). It
+ * sits inside the submission window, so a projected athlete is always one POST
+ * /api/score would accept. Never returns a time that is slower than, or equal
+ * to, the athlete's own.
  */
-function fasterEnduranceSeconds(current: number, cut: number): number | null {
-  if (computeEnduranceIndex(current) >= 100) return null;
-  const projected = Math.max(MIN_ENDURANCE_SEC, current - cut);
+function fasterEnduranceSeconds(
+  engine: ScoreEngine,
+  reference: number[],
+  current: number,
+  cut: number,
+): number | null {
+  if (engine.atRunTop(current, reference)) return null;
+  const projected = Math.max(engine.fastestUseful(reference), current - cut);
   return projected < current ? projected : null;
 }
 
@@ -75,41 +76,14 @@ function formatSeconds(totalSeconds: number): string {
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
 
-// Pick the entered lift with the weakest ratio-derived sub-index, using the same
-// thresholds computeStrengthIndex uses.
-function weakestLift(input: ScoringInput): LiftKey | null {
-  const bw = input.bodyweightKg;
-  const candidates: { key: LiftKey; idx: number }[] = [];
-  if (input.benchKg !== null) {
-    candidates.push({
-      key: "bench",
-      idx: strengthScoreFromRatio(input.benchKg / bw, 0.75, 1.25, 1.75),
-    });
-  }
-  if (input.squatKg !== null) {
-    candidates.push({
-      key: "squat",
-      idx: strengthScoreFromRatio(input.squatKg / bw, 1.0, 1.75, 2.5),
-    });
-  }
-  if (input.deadliftKg !== null) {
-    candidates.push({
-      key: "deadlift",
-      idx: strengthScoreFromRatio(input.deadliftKg / bw, 1.25, 2.25, 3.0),
-    });
-  }
-  if (candidates.length === 0) return null;
-  candidates.sort((a, b) => a.idx - b.idx);
-  return candidates[0].key;
-}
-
 function project(
   base: Scenario,
   modified: ScoringInput,
   dataset: ScoringDataset,
   current: ScoringResult,
+  version: ScoreVersion,
 ): Scenario {
-  const scored = computeScore(modified, dataset);
+  const scored = computeScore(modified, dataset, version);
   return {
     ...base,
     projected: {
@@ -136,13 +110,17 @@ export function computeScenarios(args: {
   current: ScoringResult;
   primaryGoal: GoalOption;
   priorityLift?: PriorityLift;
+  /** The version `current` was scored with. */
+  version?: ScoreVersion;
 }): Scenario[] {
-  const { input, dataset, current, primaryGoal, priorityLift } = args;
+  const { input, dataset, current, primaryGoal, priorityLift, version = "2.0.0" } = args;
+  const engine = engineFor(version);
+  const cuts = RUN_CUTS[version];
   const hasEndurance = input.enduranceSeconds !== null;
   const hasLift =
     input.benchKg !== null || input.squatKg !== null || input.deadliftKg !== null;
 
-  // --- Endurance push: ~4% faster (clamped 2:00–8:00 off), lifts held ---
+  // --- Endurance push: ~4% faster (clamped 2:00–8:00 off a half marathon), lifts held ---
   let endurancePush: Scenario = {
     id: "endurance_push",
     title: `${HORIZON_WEEKS}-week endurance push`,
@@ -161,8 +139,10 @@ export function computeScenarios(args: {
   const pushSeconds =
     input.enduranceSeconds !== null
       ? fasterEnduranceSeconds(
+          engine,
+          dataset.enduranceScores,
           input.enduranceSeconds,
-          clamp(Math.round(input.enduranceSeconds * 0.04), 120, 480),
+          clamp(Math.round(input.enduranceSeconds * 0.04), cuts.pushMin, cuts.pushMax),
         )
       : null;
   if (input.enduranceSeconds !== null && pushSeconds === null) {
@@ -189,6 +169,7 @@ export function computeScenarios(args: {
       { ...input, enduranceSeconds: newSeconds },
       dataset,
       current,
+      version,
     );
   }
 
@@ -214,7 +195,7 @@ export function computeScenarios(args: {
       ? null
       : priorityLift && input[`${priorityLift}Kg`] !== null
         ? priorityLift
-        : weakestLift(input);
+        : engine.weakestLift(input);
 
     const pctFor = (key: LiftKey): number => {
       if (input[`${key}Kg`] === null) return 0;
@@ -254,10 +235,11 @@ export function computeScenarios(args: {
       },
       dataset,
       current,
+      version,
     );
   }
 
-  // --- Balanced: endurance −2% (min 1:00) and entered lifts +3% ---
+  // --- Balanced: endurance −2% (min 1:00 off a half marathon) and entered lifts +3% ---
   let balanced: Scenario = {
     id: "balanced",
     title: `${HORIZON_WEEKS}-week balanced build`,
@@ -277,8 +259,10 @@ export function computeScenarios(args: {
   const balancedSeconds =
     input.enduranceSeconds !== null
       ? fasterEnduranceSeconds(
+          engine,
+          dataset.enduranceScores,
           input.enduranceSeconds,
-          Math.max(60, Math.round(input.enduranceSeconds * 0.02)),
+          Math.max(cuts.balancedMin, Math.round(input.enduranceSeconds * 0.02)),
         )
       : null;
   if (input.enduranceSeconds !== null && hasLift && balancedSeconds === null) {
@@ -312,24 +296,29 @@ export function computeScenarios(args: {
       },
       dataset,
       current,
+      version,
     );
   }
 
   // --- Primary selection: goal override first, then percentile gap ---
   const gap = current.strengthPercentile - current.endurancePercentile;
   let primaryId: ScenarioId;
-  if (primaryGoal === "strength") primaryId = "strength_push";
+  let reason: NonNullable<Scenario["selectedFor"]>;
+  if (primaryGoal === "strength") [primaryId, reason] = ["strength_push", "goal"];
   else if (primaryGoal === "endurance" || primaryGoal === "race_prep")
-    primaryId = "endurance_push";
-  else if (gap >= 15) primaryId = "endurance_push";
-  else if (gap <= -15) primaryId = "strength_push";
-  else primaryId = "balanced";
+    [primaryId, reason] = ["endurance_push", "goal"];
+  else if (gap >= 15) [primaryId, reason] = ["endurance_push", "lower_side"];
+  else if (gap <= -15) [primaryId, reason] = ["strength_push", "lower_side"];
+  else [primaryId, reason] = ["balanced", "close_profile"];
 
   const ordered = [endurancePush, strengthPush, balanced];
-  const chosen =
-    ordered.find((s) => s.id === primaryId && s.available) ??
-    ordered.find((s) => s.available);
-  if (chosen) chosen.isPrimary = true;
+  const intended = ordered.find((s) => s.id === primaryId && s.available);
+  const chosen = intended ?? ordered.find((s) => s.available);
+  if (chosen) {
+    chosen.isPrimary = true;
+    // Why it was chosen — the rule above, recorded for the report to explain.
+    chosen.selectedFor = intended ? reason : "only_option";
+  }
 
   // Primary first, remaining in stable order.
   return ordered.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));

@@ -83,8 +83,18 @@ export function diagnose(
           projectedTier: primary.projected.tier,
           reachesHigherTier: tierIndex(primary.projected.tier) > tierIndex(tier),
           targets: targets[primary.id]!,
+          selectedFor: primary.selectedFor ?? "only_option",
         }
       : null;
+
+  // The largest modelled change among the projected scenarios — a pick from
+  // their own numbers, null when none is projected or the top value is shared.
+  const projectedDeltas = scenarios
+    .filter((s) => s.available && s.projected !== null && targets[s.id])
+    .map((s) => ({ id: s.id, delta: s.projected!.hqDelta }));
+  const top = Math.max(...projectedDeltas.map((p) => p.delta));
+  const leaders = projectedDeltas.filter((p) => p.delta === top);
+  const largestModelled = leaders.length === 1 && top > 0 ? leaders[0].id : null;
 
   const nextTier = nextTierFor(computed.hq);
 
@@ -100,6 +110,7 @@ export function diagnose(
     benchmark: currentBenchmark(athlete),
     scenarioTargets: targets,
     bestFit,
+    largestModelled,
     nextTier,
     topTierReached: nextTier === null,
   };

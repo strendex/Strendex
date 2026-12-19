@@ -19,8 +19,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   MIN_DATASET_SIZE,
-  SCORE_VERSION,
-  computeCanonicalScore,
   computeStrengthIndex,
   computeEnduranceIndex,
   percentileMidrank,
@@ -30,6 +28,7 @@ import {
 import { computeScore, type ScoringDataset } from "../lib/scoring";
 import { computeDatasetHash } from "../lib/server/hashing";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
+import { SCORE_VERSION, computeCanonicalScore } from "./helpers/v2";
 
 const DATASET_ID = "44444444-4444-4444-4444-444444444444";
 const OTHER_DATASET_ID = "55555555-5555-5555-5555-555555555555";
@@ -197,7 +196,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // What /api/score computes.
     const canonical = computeCanonicalScore(BENCHMARK, frozen);
 
-    // What /api/athlete-review computes, via the adapter the route now uses:
+    // What a Blueprint computes, via the adapter generateReport.ts uses:
     // the frozen reference arrays, used verbatim.
     const reviewDataset: ScoringDataset = {
       strengthScores: frozen.strengthReference,
@@ -253,7 +252,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // percentiles from whatever was approved at that instant — a third moving
     // benchmark. This asserts that query is gone and the frozen loader is used.
     const source = readFileSync(
-      new URL("../app/api/athlete-review/route.ts", import.meta.url),
+      new URL("../lib/server/blueprint/generateReport.ts", import.meta.url),
       "utf8",
     );
 
@@ -268,7 +267,7 @@ describe("the Athlete Review shares the benchmark", () => {
     // Group 3: the review loads the frozen version the SAVED result was scored
     // against — never whichever is active now (tests/group3Review.test.ts).
     assert.ok(
-      /loadDatasetVersion\(\s*benchmark\.datasetVersionId\s*\)/.test(source),
+      /loadDatasetVersion\(\s*benchmark\.datasetVersionId\s*,\s*version\s*\)/.test(source),
       "the review must load the frozen dataset version the saved result used",
     );
     assert.ok(
@@ -279,7 +278,7 @@ describe("the Athlete Review shares the benchmark", () => {
 
   it("stays read-only with respect to submissions", () => {
     const source = readFileSync(
-      new URL("../app/api/athlete-review/route.ts", import.meta.url),
+      new URL("../lib/server/blueprint/generateReport.ts", import.meta.url),
       "utf8",
     );
     for (const write of ["insert(", "update(", "delete(", "upsert("]) {
@@ -345,8 +344,8 @@ describe("the calculator holds no scoring math of its own", () => {
     // only from the saved result's `leaderboard`, via placementLine. It is
     // withheld on screen again while rankings are temporarily hidden.
     assert.ok(
-      /LEADERBOARD_PLACEMENT_AVAILABLE = false/.test(source),
-      "placement is withheld while rankings are hidden",
+      /LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;/.test(source),
+      "placement follows the shared rankings switch",
     );
     assert.ok(/placementLine\(result\)/.test(source), "placement is rendered by the tested helper");
     assert.ok(

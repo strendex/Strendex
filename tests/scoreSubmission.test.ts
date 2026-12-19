@@ -33,6 +33,7 @@ function form(overrides: Partial<ScoreFormValues> = {}): ScoreFormValues {
   return {
     displayName: "Ryan",
     unitSystem: "lb",
+    sex: "male",
     bodyweight: "195",
     bench: "275",
     squat: "365",

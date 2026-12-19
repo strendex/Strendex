@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { ARCHETYPES, SCORE_VERSION, ScoringError, TIERS } from "../lib/scoring/core";
+import { ARCHETYPES, ScoringError, TIERS } from "../lib/scoring/core";
 import { computeDatasetHash } from "../lib/server/hashing";
 import {
   RepositoryError,
@@ -10,6 +10,7 @@ import {
   generatePublicResultId,
   type PersistResultInput,
 } from "../lib/server/scoreRepository";
+import { SCORE_VERSION } from "./helpers/v2";
 
 type QueryResult = { data: unknown; error: unknown };
 

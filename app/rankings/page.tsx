@@ -6,6 +6,8 @@
 // with the current score version — the same rule calculator placement uses
 // (lib/leaderboard.ts). Legacy rows and the reference dataset are never listed.
 
+import { redirect } from "next/navigation";
+import { RANKINGS_OPEN } from "@/lib/leaderboard";
 import { getSupabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { loadRankings, type RankingsData } from "@/lib/server/rankings";
 import RankingsView from "./RankingsView";
@@ -14,6 +16,10 @@ import RankingsView from "./RankingsView";
 export const dynamic = "force-dynamic";
 
 export default async function RankingsPage() {
+  // Closed: no empty "Global leaderboard". A temporary redirect, so old links
+  // and bookmarks land on the calculator and work again once rankings open.
+  if (!RANKINGS_OPEN) redirect("/tool");
+
   let data: RankingsData;
   try {
     data = await loadRankings(getSupabaseAdmin());

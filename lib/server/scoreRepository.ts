@@ -24,6 +24,8 @@ import {
   UNIT_SYSTEMS,
   VERIFICATION_STATUSES,
   VISIBILITIES,
+  engineFor,
+  isScoreVersion,
   isSha256Hex,
 } from "@/lib/scoring/core";
 import type {
@@ -34,6 +36,7 @@ import type {
   Provenance,
   RunDistance,
   ScoringDatasetSnapshot,
+  Sex,
   Tier,
   UnitSystem,
   VerificationStatus,
@@ -62,6 +65,8 @@ export type PersistResultInput = {
   requestFingerprint: string;
   publicResultId: string;
   athleteName: string;
+  /** Only for score versions that rank within sex. */
+  sex?: Sex;
   bodyweightKg: number;
   benchKg: number;
   squatKg: number;
@@ -155,8 +160,10 @@ export interface ScoreRepository {
    * draft — hash-verified exactly like the active one. Null when no such frozen
    * version exists. The Athlete Review uses it to reuse the dataset a saved
    * result was scored against, even after a newer one is activated.
+   * `scoreVersion` is the version that result was scored with; a dataset split
+   * by sex cannot be read without it.
    */
-  loadDatasetVersion(datasetVersionId: string): Promise<ScoringDatasetSnapshot | null>;
+  loadDatasetVersion(datasetVersionId: string, scoreVersion?: string): Promise<ScoringDatasetSnapshot | null>;
 
   /**
    * Calculator placement for `score` within this scope, from ONE database
@@ -386,6 +393,20 @@ const DATASET_COLUMNS =
   "id,label,kind,score_version,strength_reference,endurance_reference,eligible_sample_size,dataset_hash,confidence";
 
 /**
+ * The women's columns exist only once the 3.0.0 migration has been applied, so
+ * they are asked for only by a version that needs them.
+ */
+function datasetColumns(scoreVersion: string | undefined): string {
+  return splitBySex(scoreVersion)
+    ? `${DATASET_COLUMNS},strength_reference_female,endurance_reference_female`
+    : DATASET_COLUMNS;
+}
+
+function splitBySex(scoreVersion: string | undefined): boolean {
+  return isScoreVersion(scoreVersion) && engineFor(scoreVersion).usesSex;
+}
+
+/**
  * Parse a scoring_dataset_versions row and prove its content still matches the
  * hash it was frozen with. Shared by the active-dataset and by-id loaders.
  */
@@ -414,6 +435,14 @@ function verifiedDataset(data: unknown): ScoringDatasetSnapshot {
         row.endurance_reference,
         "endurance_reference",
       ),
+      ...(splitBySex(readString(row, "score_version"))
+        ? {
+            female: {
+              strengthReference: readReferenceArray(row.strength_reference_female, "strength_reference_female"),
+              enduranceReference: readReferenceArray(row.endurance_reference_female, "endurance_reference_female"),
+            },
+          }
+        : {}),
       eligibleSampleSize: readInteger(
         row,
         "eligible_sample_size",
@@ -436,6 +465,7 @@ function verifiedDataset(data: unknown): ScoringDatasetSnapshot {
     eligibleSampleSize: snapshot.eligibleSampleSize,
     strengthReference: snapshot.strengthReference,
     enduranceReference: snapshot.enduranceReference,
+    female: snapshot.female,
   });
 
   if (expected !== snapshot.datasetHash) {
@@ -539,7 +569,7 @@ export function createSupabaseScoreRepository(
     async loadActiveDataset(scoreVersion) {
       const { data, error } = await supabase
         .from("scoring_dataset_versions")
-        .select(DATASET_COLUMNS)
+        .select(datasetColumns(scoreVersion))
         .eq("score_version", scoreVersion)
         .eq("lifecycle", "active")
         .eq("frozen", true)
@@ -553,13 +583,13 @@ export function createSupabaseScoreRepository(
       return verifiedDataset(data);
     },
 
-    async loadDatasetVersion(datasetVersionId) {
+    async loadDatasetVersion(datasetVersionId, scoreVersion) {
       // Not a UUID: it cannot name a dataset, and must not reach the query.
       if (!UUID_PATTERN.test(datasetVersionId)) return null;
 
       const { data, error } = await supabase
         .from("scoring_dataset_versions")
-        .select(DATASET_COLUMNS)
+        .select(datasetColumns(scoreVersion))
         .eq("id", datasetVersionId)
         .eq("frozen", true)
         .in("lifecycle", ["active", "retired"])
@@ -580,6 +610,8 @@ export function createSupabaseScoreRepository(
           request_fingerprint: input.requestFingerprint,
           public_result_id: input.publicResultId,
           athlete_name: input.athleteName,
+          // Sent only when the score version asks for it.
+          ...(input.sex === undefined ? {} : { sex: input.sex }),
           bodyweight: input.bodyweightKg,
           bench: input.benchKg,
           squat: input.squatKg,

@@ -1,17 +1,16 @@
 // Athlete-facing performance targets for the Athlete Review. Pure module — no I/O.
 //
-// Scenarios are scored on internal values: kilograms, and a canonical
-// (half-marathon-equivalent) run time. Athletes train their own distance in
+// Scenarios are scored on internal values: kilograms, and a run time converted
+// to one distance (half marathon in score version 2.0.0, 5K in 3.0.0). Athletes train their own distance in
 // their own units, so this translates a scenario's EXACT projected inputs —
 // the ones computeScore was given — back into the athlete's run distance and
 // unit system. Display only: nothing here feeds a score.
 
 import {
-  CANONICAL_RUN_DISTANCE,
-  RIEGEL_EXPONENT,
-  distanceMetres,
+  engineFor,
   kilogramsToPounds,
   type RunDistance,
+  type ScoreVersion,
   type UnitSystem,
 } from "@/lib/scoring/core";
 import type { Scenario } from "./types";
@@ -35,6 +34,8 @@ export type AthleteBenchmark = {
   squatKg: number | null;
   deadliftKg: number | null;
   run: { distance: RunDistance; seconds: number } | null;
+  /** The version the scenarios were scored with; their run times are in its seconds. */
+  scoreVersion?: ScoreVersion;
 };
 
 export type CurrentBenchmark = {
@@ -58,13 +59,15 @@ export type ScenarioTargets = {
 };
 
 /**
- * Inverse of toCanonicalEnduranceSeconds: the time at `distance` that converts
- * to `canonicalSeconds`. Same constants, same Riegel model, rounded to whole
- * seconds like the forward conversion.
+ * Inverse of the score version's run conversion: the time at `distance` that
+ * converts to `canonicalSeconds`, rounded to whole seconds like the forward one.
  */
-export function fromCanonicalEnduranceSeconds(canonicalSeconds: number, distance: RunDistance): number {
-  const ratio = distanceMetres(CANONICAL_RUN_DISTANCE) / distanceMetres(distance);
-  return Math.round(canonicalSeconds / Math.pow(ratio, RIEGEL_EXPONENT));
+export function fromCanonicalEnduranceSeconds(
+  canonicalSeconds: number,
+  distance: RunDistance,
+  version: ScoreVersion = "2.0.0",
+): number {
+  return engineFor(version).storedToRun(canonicalSeconds, distance);
 }
 
 export function formatRunTime(totalSeconds: number): string {
@@ -119,7 +122,7 @@ export function scenarioTargets(scenario: Scenario, b: AthleteBenchmark): Scenar
     const projectedCanonical = projected.inputs.enduranceSeconds;
     const changed =
       projectedCanonical !== null && scenario.changes.enduranceSecondsDelta !== null;
-    const targetSeconds = changed ? fromCanonicalEnduranceSeconds(projectedCanonical, b.run.distance) : null;
+    const targetSeconds = changed ? fromCanonicalEnduranceSeconds(projectedCanonical, b.run.distance, b.scoreVersion) : null;
     // A cut too small to survive rounding at a short distance is still shown
     // as faster, never as an unchanged or slower time.
     const faster = targetSeconds !== null && targetSeconds < b.run.seconds;

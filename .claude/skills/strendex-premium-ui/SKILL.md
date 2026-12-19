@@ -9,7 +9,7 @@ Apply whenever touching UI. The feel is restrained and premium (WHOOP / Apple Fi
 ## Tokens (use these; never invent colors)
 - Background base #0E1014; surface #16191F; elevated #21252D.
 - Text primary #F5F7FA; secondary #A0A6B0. Borders: hairline rgba(255,255,255,0.09).
-- Accent lime #DFFF00 only on the primary CTA and the score number. No emerald, green, blue, or violet theme colors anywhere, including the leaderboard.
+- Colours and fonts: follow the Brand / UI section of CLAUDE.md. Lime only on the primary CTA, the Hybrid Score number and the logo; strength blue and endurance orange only to tell those two kinds of data apart. No other theme colours anywhere, including the leaderboard.
 
 ## Layout
 - Mobile-first: design the narrow view first, then scale up. Generous tap targets.

@@ -47,10 +47,10 @@ describe("homepage Athlete Review example is pinned to the engine", () => {
     assert.equal(REVIEW_EXAMPLE.scoreDelta, 4);
   });
 
-  it("names the lower side and the real gap", () => {
+  it("names the lower side, and states no percentile difference", () => {
     assert.equal(DEMO_LIMITER.side, "Endurance");
-    assert.equal(DEMO_LIMITER.gap, 14);
-    assert.equal(REVIEW_EXAMPLE.limiter, `Endurance is the lower side, ${DEMO_LIMITER.gap} points behind strength.`);
+    assert.equal(REVIEW_EXAMPLE.limiter, `${DEMO_LIMITER.side} is the lower side of this profile.`);
+    assert.doesNotMatch(text, /\d+ (percentile )?points? (behind|ahead|lower|higher)/);
   });
 
   it("recommends the scenario the real selection logic picks", () => {
@@ -103,7 +103,7 @@ describe("homepage Athlete Review example is pinned to the engine", () => {
   });
 });
 
-describe("homepage Athlete Review section renders", () => {
+describe("homepage Performance Blueprint section renders", () => {
   it("shows the example numbers, labelled EXAMPLE", () => {
     assert.match(text, /Example/);
     assert.match(text, /Fictional athlete\. Not a real result\./);
@@ -113,42 +113,54 @@ describe("homepage Athlete Review section renders", () => {
   });
 
   it("leads with the outcome headline and the short support line", () => {
-    assert.match(text, /Your score shows where you stand\. Athlete Review shows what to train next\./);
-    assert.match(text, /Built from your Strendex result, then shaped by how you train, recover and what you’re working toward\./);
+    assert.match(text, /Your next 8 weeks, built from your numbers\./);
+    assert.match(text, /Your lifts, run, training history and goals, turned into an 8-week plan with exact weights and guided runs\./);
   });
 
   it("shows both findings and the rest of the report", () => {
     for (const line of [
-      "What’s holding the score back",
+      "What’s limiting the score",
       REVIEW_EXAMPLE.limiter,
-      "What to focus on",
-      "A balanced build is the better fit here — improve endurance while still moving strength forward.",
-      "The change most likely to raise it",
-      "What to keep doing",
-      "Your next training focus",
+      "Training focus",
+      "A balanced build is the better fit here: raise endurance while strength keeps progressing.",
+      "Every session for 8 weeks",
+      "Guided runs",
+      "How-to tips and warm-ups",
+      "Recovery, and what to do when things go wrong",
+      "A week 8 retest",
     ]) {
       assert.ok(text.includes(line), line);
     }
   });
 
-  it("offers 'Build my Athlete Review' with the free line", () => {
-    assert.match(text, /Build my Athlete Review/);
-    assert.match(text, /Free · uses your existing results/);
+  it("offers 'Build my Blueprint' and says nothing about payment", () => {
+    assert.match(text, /Performance Blueprint/);
+    assert.match(text, /Build my Blueprint/);
+    assert.match(text, /Starts with your Hybrid Score\./);
+    // No hint of a price before the paywall.
+    assert.doesNotMatch(text, /\bfree\b/i);
+    assert.doesNotMatch(text, /paid|purchase|bought|price|Blueprint is free/i);
+    assert.doesNotMatch(text, /\$|USD|5\.00|one-time|subscription/);
+    assert.doesNotMatch(text, /Athlete Review|Free · uses your existing results/);
     assert.match(html, /href="\/athlete-review"/);
   });
 
   it("puts the one CTA after the example's findings and before the rest of the report", () => {
     const order = [
-      "Score scenario",
-      "What’s holding the score back",
-      "What to focus on",
-      "Build my Athlete Review",
-      "Free · uses your existing results",
-      "Also in the full review",
+      "What-if scenario",
+      "What’s limiting the score",
+      "Training focus",
+      "Build my Blueprint",
+      "Starts with your Hybrid Score.",
+      "Also in your Blueprint",
     ].map((marker) => text.indexOf(marker));
     assert.ok(order.every((i) => i >= 0), "every marker is present");
     assert.deepEqual([...order].sort((a, b) => a - b), order);
     assert.equal(html.match(/href="\/athlete-review"/g)?.length, 1, "the CTA is not duplicated");
+  });
+
+  it("makes no likelihood or prediction claim", () => {
+    assert.doesNotMatch(text, /most likely|predict|guarantee|realistic improvements/i);
   });
 
   it("drops the old copy", () => {

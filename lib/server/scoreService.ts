@@ -9,6 +9,7 @@
 // fully testable without a database.
 
 import {
+  RANKINGS_OPEN,
   isLeaderboardEligible,
   type LeaderboardScope,
 } from "@/lib/leaderboard";
@@ -18,6 +19,7 @@ import {
   SCORE_VERSION,
   ScoringError,
   computeCanonicalScore,
+  engineFor,
   parseCanonicalBenchmark,
   parseDisplayName,
   parseIdempotencyKey,
@@ -42,6 +44,8 @@ import {
 
 /** Exactly the fields POST /api/score accepts. Anything else is rejected. */
 export type ScoreRequestFields = {
+  /** Accepted only by score versions that rank within sex. */
+  sex?: unknown;
   display_name?: unknown;
   unit_system?: unknown;
   bodyweight?: unknown;
@@ -54,7 +58,7 @@ export type ScoreRequestFields = {
   idempotency_key?: unknown;
 };
 
-export const SCORE_REQUEST_FIELDS = [
+const BASE_REQUEST_FIELDS = [
   "display_name",
   "unit_system",
   "bodyweight",
@@ -66,6 +70,12 @@ export const SCORE_REQUEST_FIELDS = [
   "visibility",
   "idempotency_key",
 ] as const;
+
+export function scoreRequestFields(scoreVersion: string): readonly string[] {
+  return engineFor(scoreVersion).usesSex ? [...BASE_REQUEST_FIELDS, "sex"] : BASE_REQUEST_FIELDS;
+}
+
+export const SCORE_REQUEST_FIELDS = scoreRequestFields(SCORE_VERSION);
 
 /**
  * What the browser is allowed to see. Deliberately omits the athlete's raw
@@ -112,9 +122,18 @@ export type CreateCanonicalResult = {
 export async function createCanonicalResult(
   repository: ScoreRepository,
   fields: ScoreRequestFields,
+  /** Replaced only in tests, to run a version that is not switched on. */
+  scoreVersion: string = SCORE_VERSION,
+  /** Replaced only in tests, to exercise open rankings. */
+  rankingsOpen: boolean = RANKINGS_OPEN,
 ): Promise<CreateCanonicalResult> {
   const idempotencyKey = parseIdempotencyKey(fields.idempotency_key);
-  const visibility = parseVisibility(fields.visibility, DEFAULT_VISIBILITY);
+  // While rankings are closed a "public" request is saved as "private" rather
+  // than refused, so no caller breaks and nothing public accumulates unseen.
+  // Before the fingerprint, so retries of the same request still match.
+  const requested = parseVisibility(fields.visibility, DEFAULT_VISIBILITY);
+  const visibility: Visibility =
+    requested === "public" && !rankingsOpen ? "private" : requested;
 
   const displayName = parseDisplayName(fields.display_name);
   if (findBannedWord(displayName)) {
@@ -126,6 +145,7 @@ export async function createCanonicalResult(
   }
 
   const benchmark = parseCanonicalBenchmark({
+    sex: fields.sex,
     unitSystem: fields.unit_system,
     bodyweight: fields.bodyweight,
     bench: fields.bench,
@@ -133,15 +153,16 @@ export async function createCanonicalResult(
     deadlift: fields.deadlift,
     runDistance: fields.run_distance,
     runSeconds: fields.run_seconds,
-  });
+  }, scoreVersion);
 
   // Fingerprint of the request's INPUTS, computed server-side from the values
   // we validated — not from anything the client labelled as a fingerprint.
   // Reusing one idempotency key for two different submissions is a conflict,
   // not a retry, and must never return the wrong athlete's result.
   const requestFingerprint = computeRequestFingerprint({
-    scoreVersion: SCORE_VERSION,
+    scoreVersion,
     displayName,
+    sex: benchmark.sex,
     unitSystem: benchmark.unitSystem,
     bodyweight: benchmark.originalBodyweight,
     bench: benchmark.originalBench,
@@ -152,7 +173,7 @@ export async function createCanonicalResult(
     visibility,
   });
 
-  const dataset = await repository.loadActiveDataset(SCORE_VERSION);
+  const dataset = await repository.loadActiveDataset(scoreVersion);
   if (!dataset) {
     throw new ScoringError(
       "DATASET_UNAVAILABLE",
@@ -161,7 +182,7 @@ export async function createCanonicalResult(
     );
   }
 
-  const score = computeCanonicalScore(benchmark, dataset);
+  const score = computeCanonicalScore(benchmark, dataset, scoreVersion);
 
   const totalLiftKg = Number(
     (benchmark.benchKg + benchmark.squatKg + benchmark.deadliftKg).toFixed(2),
@@ -172,6 +193,7 @@ export async function createCanonicalResult(
     requestFingerprint,
     publicResultId: generatePublicResultId(),
     athleteName: displayName,
+    sex: benchmark.sex,
     bodyweightKg: Number(benchmark.bodyweightKg.toFixed(2)),
     benchKg: Number(benchmark.benchKg.toFixed(2)),
     squatKg: Number(benchmark.squatKg.toFixed(2)),
@@ -219,7 +241,7 @@ export async function createCanonicalResult(
   // replayed result from an older dataset gets no placement.
   const scope: LeaderboardScope = {
     datasetVersionId: dataset.datasetVersionId,
-    scoreVersion: SCORE_VERSION,
+    scoreVersion,
   };
 
   let leaderboard: { rank: number; total: number } | null = null;

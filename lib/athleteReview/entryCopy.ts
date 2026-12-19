@@ -1,8 +1,17 @@
-// Copy for the Athlete Review entry points: the invitation on the results page,
-// the intro once a result has carried over, and the landing for direct visitors.
-// Pure module — no I/O — so the copy decisions can be unit tested.
+// Copy for the Performance Blueprint entry points: the invitation on the
+// results page, the intro once a result has carried over, and the landing for
+// direct visitors. Pure module — no I/O — so the copy decisions can be unit
+// tested.
+//
+// Internally the feature is still "athlete review" (routes, modules, analytics
+// events). Everything an athlete reads says Performance Blueprint.
 
+import { kilogramsToPounds, isRunDistance } from "@/lib/scoring/core";
+import { wholePercentile } from "@/lib/tool/resultPresentation";
+import { currentBenchmark } from "./targets";
 import type { ResultSnapshotV1 } from "./types";
+
+export const BLUEPRINT_NAME = "Performance Blueprint";
 
 export type TensionVariant = "gap" | "balanced" | "incomplete";
 
@@ -17,15 +26,34 @@ export type TensionInput = {
   >;
 };
 
-/**
- * The question the athlete cannot answer from the basic result alone, built
- * from their own percentiles. "Balanced" follows the archetype the engine
- * assigned, so this line never contradicts the athlete type shown beside it.
- */
-export function ctaTension(p: TensionInput): {
+export type Tension = {
   variant: TensionVariant;
+  /** A factual statement about the athlete's own profile, with the gap where there is one. */
+  summary: string;
+  /** What the Blueprint does about it. Never a projection. */
   copy: string;
-} {
+  /** The lower side, when there is one. */
+  trailing: "strength" | "endurance" | null;
+};
+
+const FOCUS_COPY =
+  "Your Blueprint sets the training focus that fits your goals, then plans 8 weeks around it.";
+
+/**
+ * What the athlete's own percentiles say, and why the Blueprint helps.
+ *
+ * Describes the lower side as a fact — it never claims the lower side is the
+ * biggest or best opportunity. The scenario engine picks its best-fit plan from
+ * the athlete's GOAL first and only then from the gap (lib/athleteReview/
+ * scenarios.ts), so a strength-focused athlete with a lower endurance
+ * percentile is rightly steered to a strength block. The copy therefore
+ * promises a recommendation that fits their goals, not a particular side.
+ *
+ * "Balanced" follows the archetype the engine assigned, so this line never
+ * contradicts the athlete type shown beside it. The only number is the
+ * gap between the two percentiles as the athlete sees them.
+ */
+export function ctaTension(p: TensionInput): Tension {
   const { strengthPercentile: sp, endurancePercentile: ep, inputs } = p;
   const missingLifts = [inputs.benchKg, inputs.squatKg, inputs.deadliftKg].filter(
     (v) => v === null,
@@ -34,64 +62,64 @@ export function ctaTension(p: TensionInput): {
   if (inputs.enduranceSeconds === null || missingLifts >= 2 || sp === null || ep === null) {
     return {
       variant: "incomplete",
-      copy: "Part of your performance picture is still unresolved. Athlete Review shows what is most useful to test or improve next.",
+      summary: "Part of your profile is still missing.",
+      copy: "Your Blueprint plans 8 weeks from the results you have and the goals you set.",
+      trailing: null,
     };
   }
 
-  const gap = Math.round(Math.abs(sp - ep));
+  // From the whole numbers on screen, so the sentence always matches them.
+  const gap = Math.abs(wholePercentile(sp) - wholePercentile(ep));
   if (p.archetype !== "BALANCED HYBRID" && gap >= 1) {
-    const [trailing, leading] = ep < sp ? ["endurance", "strength"] : ["strength", "endurance"];
+    const [trailing, leading] =
+      ep < sp ? (["endurance", "strength"] as const) : (["strength", "endurance"] as const);
     return {
       variant: "gap",
-      copy: `Your ${trailing} trails your ${leading} by ${gap} percentile point${gap === 1 ? "" : "s"}. Athlete Review shows which realistic change is most likely to move your score.`,
+      summary: `Your ${trailing} trails your ${leading} by ${gap} percentile point${gap === 1 ? "" : "s"}.`,
+      copy: FOCUS_COPY,
+      trailing,
     };
   }
 
   return {
     variant: "balanced",
-    copy: "Your two sides are close. That makes the next move less obvious — Athlete Review compares the smaller levers to show where your next points are most likely to come from.",
+    summary: "Your strength and endurance are closely matched.",
+    copy: FOCUS_COPY,
+    trailing: null,
   };
 }
 
-export type ReviewRow = { title: string; detail: string; primary?: boolean };
+export { BLUEPRINT_DELIVERABLES, type BlueprintRow } from "./contents";
 
-/** Results-page invitation: what the review gives back. */
-export const CTA_PREVIEW_ROWS: readonly ReviewRow[] = [
-  {
-    title: "What’s holding your score back",
-    detail: "See which part of your profile is costing you the most.",
-  },
-  {
-    title: "The change most likely to raise it",
-    detail: "Compare realistic improvement scenarios against your score.",
-  },
-  {
-    title: "Your next training focus",
-    detail: "Turn the result into a practical direction for your next block.",
-  },
-];
+export type BaselineStat = { label: string; value: string };
 
-/** Intro and landing: what the finished review answers. */
-export const REVIEW_ANSWERS: readonly ReviewRow[] = [
-  {
-    title: "What’s holding your score back",
-    detail: "The parts of your profile costing you the most points.",
-  },
-  {
-    title: "The one change most likely to raise it",
-    detail: "Chosen for your goals, training and recovery.",
-    primary: true,
-  },
-  {
-    title: "Estimated score scenarios",
-    detail: "Realistic improvements, scored by the same Strendex engine.",
-  },
-  {
-    title: "What you should keep doing",
-    detail: "The habits already carrying your profile.",
-  },
-  {
-    title: "Your next training focus",
-    detail: "A practical direction for your next block.",
-  },
-];
+const half = (n: number) => Math.round(n * 2) / 2;
+
+/**
+ * The athlete's carried-over benchmark in their own unit, exactly as the
+ * Blueprint report will describe it (lib/athleteReview/targets.ts).
+ */
+export function baselineStats(inputs: ResultSnapshotV1["inputs"]): BaselineStat[] {
+  const unit = inputs.unitSystem;
+  const run =
+    inputs.enduranceSeconds !== null &&
+    isRunDistance(inputs.runDistance) &&
+    inputs.runSeconds !== null
+      ? { distance: inputs.runDistance, seconds: inputs.runSeconds }
+      : null;
+  const bench = currentBenchmark({
+    unitSystem: unit,
+    benchKg: inputs.benchKg,
+    squatKg: inputs.squatKg,
+    deadliftKg: inputs.deadliftKg,
+    run,
+  });
+  const bodyweight =
+    unit === "lb" ? Math.round(kilogramsToPounds(inputs.bodyweightKg)) : half(inputs.bodyweightKg);
+
+  return [
+    { label: "Bodyweight", value: `${bodyweight} ${unit}` },
+    ...bench.lifts.map((l) => ({ label: l.label, value: `${l.value} ${unit}` })),
+    ...(bench.run ? [{ label: bench.run.label, value: bench.run.time }] : []),
+  ];
+}

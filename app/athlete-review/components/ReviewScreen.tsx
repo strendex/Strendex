@@ -1,23 +1,17 @@
 "use client";
 
-// Pre-generation review: summarize benchmark data + assessment answers with
-// per-section edit links, show the disclaimer, then generate.
+// Check-your-answers screen: the carried-over benchmark plus every answer, with
+// an edit link per section, then on to the paywall.
 
-import { optionLabel, visibleQuestions } from "@/lib/athleteReview/questions";
+import { baselineStats } from "@/lib/athleteReview/entryCopy";
+import { STEPS, STEP_META, optionLabel, visibleQuestions, type StepNumber } from "@/lib/athleteReview/questions";
+import { weeklyRunVolumeLabel, type DistanceUnit, type WeeklyRunVolume } from "@/lib/athleteReview/runVolume";
 import type {
   AssessmentAnswers,
   ResultSnapshotV1,
 } from "@/lib/athleteReview/types";
-import { Kicker } from "./primitives";
-
-const KG_TO_LB = 2.2046226218;
-
-function formatWeight(kg: number | null, unitSystem: "lb" | "kg"): string {
-  if (kg === null) return "—";
-  return unitSystem === "lb"
-    ? `${Math.round(kg * KG_TO_LB)} lb`
-    : `${Math.round(kg)} kg`;
-}
+import { PlanAssumptions } from "./notices";
+import { FOCUS_RING, Kicker, PRIMARY_BUTTON } from "./primitives";
 
 function SectionCard({
   title,
@@ -29,45 +23,50 @@ function SectionCard({
   rows: { label: string; value: string }[];
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-      <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold text-white">{title}</div>
+    <section className="rounded-2xl border border-white/10 bg-white/[0.02] px-5 pb-4 pt-3">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-white">{title}</h2>
         {onEdit ? (
           <button
             type="button"
             onClick={onEdit}
-            className="text-xs font-semibold text-white/55 underline-offset-2 transition hover:text-white hover:underline"
+            aria-label={`Edit ${title.toLowerCase()}`}
+            className={`-mr-2 rounded-lg px-2 py-2 text-xs font-semibold text-white/60 underline-offset-4 transition hover:text-white hover:underline ${FOCUS_RING}`}
           >
             Edit
           </button>
         ) : null}
       </div>
-      <dl className="mt-3 space-y-1.5">
+      <dl className="mt-1 space-y-2">
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between gap-4 text-sm">
             <dt className="text-white/50">{r.label}</dt>
-            <dd className="text-right text-white/85">{r.value}</dd>
+            <dd className="min-w-0 text-right text-white/90">{r.value}</dd>
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
 
 function answerRows(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
   unitSystem: "lb" | "kg",
+  runUnit: DistanceUnit,
 ): { label: string; value: string }[] {
   return visibleQuestions(step, answers).map((q) => {
     const value = answers[q.id];
     let display = "—";
     if (value !== undefined) {
-      if (q.kind === "options") {
-        display = optionLabel(q, value, unitSystem);
-      } else if (q.kind === "freetext") {
-        const text = String(value);
-        display = text.length > 60 ? `${text.slice(0, 60)}…` : text;
+      if (q.distanceUnitToggle && runUnit === "mi" && value !== "none") {
+        // Miles are an approximate reading of the km band the answer stores.
+        const band = value as WeeklyRunVolume;
+        display = `${weeklyRunVolumeLabel(band, "mi")} (${weeklyRunVolumeLabel(band, "km")})`;
+      } else if (q.kind === "options") {
+        display = optionLabel(q, value, q.distanceUnitToggle ? runUnit : unitSystem);
+      } else if (q.id === "targetLiftValue") {
+        display = `${value} ${unitSystem}`;
       } else {
         display = String(value);
       }
@@ -76,91 +75,68 @@ function answerRows(
   });
 }
 
+/** Named exactly as the steps are, so "Edit" leads somewhere recognisable. */
+const STEP_SECTIONS = STEPS.map((step) => ({ title: STEP_META[step].title, step }));
+
 export default function ReviewScreen({
   snapshot,
   answers,
-  isGenerating,
+  runUnit,
   onEditStep,
-  onGenerate,
+  onContinue,
 }: {
   snapshot: ResultSnapshotV1;
   answers: Partial<AssessmentAnswers>;
-  isGenerating: boolean;
-  onEditStep: (step: 1 | 2 | 3 | 4 | 5) => void;
-  onGenerate: () => void;
+  runUnit: DistanceUnit;
+  onEditStep: (step: StepNumber) => void;
+  onContinue: () => void;
 }) {
   const { inputs, display } = snapshot;
-  const unitSystem = inputs.unitSystem;
-
   const benchmarkRows = [
     { label: "Hybrid Score", value: String(display.hybridScore) },
     { label: "Tier", value: display.tier },
     { label: "Athlete type", value: display.archetype },
-    { label: "Bodyweight", value: formatWeight(inputs.bodyweightKg, unitSystem) },
-    { label: "Bench", value: formatWeight(inputs.benchKg, unitSystem) },
-    { label: "Squat", value: formatWeight(inputs.squatKg, unitSystem) },
-    { label: "Deadlift", value: formatWeight(inputs.deadliftKg, unitSystem) },
-    {
-      label: "Run",
-      value:
-        inputs.runTimeText && inputs.runDistance
-          ? `${inputs.runDistance.toUpperCase()} · ${inputs.runTimeText}`
-          : inputs.enduranceSeconds !== null
-            ? "Provided"
-            : "Not provided",
-    },
+    // Sex changes the score, and this is the one place a mis-tap can be caught.
+    // Absent on a 2.0.0 result, which never asked.
+    ...(inputs.sex ? [{ label: "Sex", value: inputs.sex === "male" ? "Male" : "Female" }] : []),
+    ...baselineStats(inputs),
   ];
-
-  const stepSections: { title: string; step: 1 | 2 | 3 | 4 | 5 }[] = [
-    { title: "Athlete context", step: 1 },
-    { title: "Current training", step: 2 },
-    { title: "Goals", step: 3 },
-    { title: "Recovery and constraints", step: 4 },
-    { title: "Final context", step: 5 },
-  ];
-
-  // Hide the free-text section entirely when nothing was written.
-  const visibleSections = stepSections.filter(
-    ({ step }) =>
-      step !== 5 ||
-      visibleQuestions(5, answers).some((q) => answers[q.id] !== undefined),
-  );
 
   return (
     <div>
-      <Kicker>REVIEW · CONFIRM</Kicker>
-      <h1 className="mt-3 text-xl font-semibold text-white">
-        Confirm your review inputs
+      <Kicker>Performance Blueprint · Check</Kicker>
+      <h1
+        data-screen-heading
+        tabIndex={-1}
+        className="type-h3 mt-3 text-white outline-none"
+      >
+        Check your answers
       </h1>
-      <p className="mt-1 text-sm text-white/55">
-        Your Hybrid Score is recomputed server-side from your raw benchmark —
-        the review is built on your verified numbers.
+      <p className="mt-1.5 text-sm leading-relaxed text-white/55">
+        Check these before we build your Blueprint.
       </p>
 
       <div className="mt-6 space-y-3">
-        <SectionCard title="Your benchmark" rows={benchmarkRows} />
-        {visibleSections.map(({ title, step }) => (
+        <SectionCard title="Your result" rows={benchmarkRows} />
+        {STEP_SECTIONS.map(({ title, step }) => (
           <SectionCard
             key={step}
             title={title}
             onEdit={() => onEditStep(step)}
-            rows={answerRows(step, answers, unitSystem)}
+            rows={answerRows(step, answers, inputs.unitSystem, runUnit)}
           />
         ))}
       </div>
 
-      <p className="mt-6 text-xs leading-relaxed text-white/45">
-        Strendex Athlete Review provides informational training guidance and is
-        not medical advice.
+      <PlanAssumptions className="mt-6" />
+
+      <p className="mt-6 text-xs leading-relaxed text-white/65">
+        The Performance Blueprint provides informational training guidance and
+        is not medical advice.
       </p>
 
-      <button
-        type="button"
-        onClick={onGenerate}
-        disabled={isGenerating}
-        className="mt-4 w-full rounded-2xl bg-[#DFFF00] px-4 py-3.5 text-sm font-semibold text-black transition hover:opacity-90 disabled:opacity-40"
-      >
-        Generate My Athlete Review
+      <button type="button" onClick={onContinue} className={`${PRIMARY_BUTTON} mt-4 w-full`}>
+        Continue
       </button>
     </div>
   );

@@ -14,14 +14,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  MIN_DATASET_SIZE,
-  SCORE_VERSION,
-  assertDatasetUsable,
-  computeCanonicalScore,
-  type CanonicalBenchmark,
-  type ScoringDatasetSnapshot,
-} from "../lib/scoring/core";
+import { MIN_DATASET_SIZE, type CanonicalBenchmark, type ScoringDatasetSnapshot } from "../lib/scoring/core";
 import { computeScore, type ScoringDataset } from "../lib/scoring";
 import { computeDatasetHash } from "../lib/server/hashing";
 import {
@@ -34,6 +27,7 @@ import {
   type ScoreRequestDraft,
   type ScoreResultView,
 } from "../lib/tool/scoreSubmission";
+import { SCORE_VERSION, assertDatasetUsable, computeCanonicalScore } from "./helpers/v2";
 
 // --- fixtures ----------------------------------------------------------------
 
@@ -41,6 +35,7 @@ function form(overrides: Partial<ScoreFormValues> = {}): ScoreFormValues {
   return {
     displayName: "Ryan",
     unitSystem: "lb",
+    sex: "male",
     bodyweight: "195",
     bench: "275",
     squat: "365",

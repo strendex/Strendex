@@ -22,6 +22,7 @@
 // current production depends on.
 
 import { MIN_DATASET_SIZE, SCORE_WEIGHTS } from "./core/constants";
+import { engineFor, type ScoreVersion } from "./core/engines";
 import {
   canonicalScoreFromPercentiles,
   clamp,
@@ -32,6 +33,7 @@ import {
   percentileMidrank,
   strengthScoreFromRatio,
 } from "./core/formulas";
+import type { Sex } from "./core/v3/strength";
 
 export {
   SCORE_WEIGHTS,
@@ -46,6 +48,8 @@ export {
 };
 
 export type ScoringInput = {
+  /** Needed by score versions that rank within sex. */
+  sex?: Sex;
   bodyweightKg: number;
   benchKg: number | null;
   squatKg: number | null;
@@ -72,19 +76,25 @@ export type ScoringResult = {
  * @deprecated Group 3 — use computeCanonicalScore from "@/lib/scoring/core".
  * Kept byte-for-byte behaviour-compatible with the shipped v1 endpoint,
  * including the below-minimum-sample endurance fallback.
+ *
+ * Scores with the formulas of `version`. `dataset` holds the people this
+ * athlete is ranked against: for a version split by sex, only their own.
  */
 export function computeScore(
   input: ScoringInput,
   dataset: ScoringDataset,
+  version: ScoreVersion = "2.0.0",
 ): ScoringResult {
-  const strengthIndex = computeStrengthIndex({
+  const engine = engineFor(version);
+  const strengthIndex = engine.strengthIndex({
+    sex: input.sex,
     bodyweightKg: input.bodyweightKg,
     benchKg: input.benchKg,
     squatKg: input.squatKg,
     deadliftKg: input.deadliftKg,
   });
 
-  const enduranceIndex = computeEnduranceIndex(input.enduranceSeconds);
+  const enduranceIndex = input.enduranceSeconds === null ? 0 : engine.enduranceIndex(input.enduranceSeconds);
 
   const strengthPercentile = percentileMidrank(
     dataset.strengthScores,
@@ -111,7 +121,7 @@ export function computeScore(
     endurancePercentile,
     hq,
     tier: getTier(hq),
-    archetype: getArchetype(strengthPercentile, endurancePercentile),
+    archetype: engine.archetype(strengthPercentile, endurancePercentile),
   };
 }
 

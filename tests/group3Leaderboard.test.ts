@@ -94,6 +94,8 @@ function datasetRow(id = ACTIVE) {
     score_version: SCORE_VERSION,
     strength_reference: strength,
     endurance_reference: endurance,
+    strength_reference_female: strength,
+    endurance_reference_female: endurance,
     eligible_sample_size: 40,
     confidence: datasetConfidence(40),
     dataset_hash: computeDatasetHash({
@@ -102,6 +104,7 @@ function datasetRow(id = ACTIVE) {
       eligibleSampleSize: 40,
       strengthReference: strength,
       enduranceReference: endurance,
+      female: { strengthReference: strength, enduranceReference: endurance },
     }),
   };
 }
@@ -316,7 +319,7 @@ describe("/rankings view", () => {
   it("describes the population honestly and never as the benchmark", () => {
     const html = render({ status: "ok", total: 0, entries: [] });
     assert.match(html, /self-reported results/);
-    assert.match(html, /separate reference dataset, which is not listed here/);
+    assert.match(html, /The reference dataset is separate and is not listed here/);
     assert.doesNotMatch(html, /simulated data/);
     assert.doesNotMatch(html, /517|519/);
   });
@@ -595,7 +598,7 @@ describe("placement SQL and the application share one eligibility rule", () => {
     for (const [file, marker] of [
       ["../lib/server/rateLimit.ts", null],
       ["../app/api/score/route.ts", "getSupabaseAdmin()"],
-      ["../app/api/athlete-review/route.ts", "createClient(supabaseUrl, serviceRoleKey"],
+      ["../app/api/blueprint/report/route.ts", "getSupabaseAdmin()"],
     ] as const) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       if (marker) assert.ok(source.includes(marker), `${file} uses the service role`);

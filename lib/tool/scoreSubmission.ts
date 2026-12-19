@@ -38,6 +38,7 @@ import {
 } from "@/lib/scoring/core";
 import type {
   RunDistance,
+  Sex,
   UnitSystem,
   Visibility,
 } from "@/lib/scoring/core";
@@ -77,6 +78,8 @@ export const ANONYMOUS_NAME = "Anonymous";
 export type ScoreFormValues = {
   displayName: string;
   unitSystem: UnitSystem;
+  /** Null until chosen: there is no default. */
+  sex: Sex | null;
   bodyweight: string;
   bench: string;
   squat: string;
@@ -96,6 +99,7 @@ export type ScoreFormValues = {
 export type ScoreRequestDraft = {
   display_name: string;
   unit_system: UnitSystem;
+  sex: Sex;
   bodyweight: number;
   bench: number;
   squat: number;
@@ -132,6 +136,7 @@ export type SubmissionOutcome =
 
 const FIELD_LABELS: Record<string, string> = {
   display_name: "Display name",
+  sex: "Sex",
   bodyweight: "Bodyweight",
   bench: "Bench",
   squat: "Squat",
@@ -218,15 +223,34 @@ export function formatRunTime(totalSeconds: number): string {
     : `${minutes}:${seconds}`;
 }
 
-/** The accepted entered-time window for a distance, e.g. "5K: 11:40–1:44:20". */
+const MINUTES_ONLY_LIMIT_SECONDS = 100 * 60;
+
+/** Distances entered as mm : ss only: their window ends at 99:59. */
+export function isMinutesOnly(distance: RunDistance): boolean {
+  return RUN_DISTANCES[distance].maxSeconds < MINUTES_ONLY_LIMIT_SECONDS;
+}
+
+/** A limit as the athlete would enter it: 99:59 rather than 1:39:59 for mm : ss. */
+function formatLimit(seconds: number, distance: RunDistance): string {
+  return isMinutesOnly(distance)
+    ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+    : formatRunTime(seconds);
+}
+
+/** Set when a time is 100 minutes or more for a distance entered as mm : ss. */
+export function runTimeTooLong(seconds: number, distance: RunDistance): string | null {
+  return isMinutesOnly(distance) && seconds >= MINUTES_ONLY_LIMIT_SECONDS ? "Enter a time under 100 minutes." : null;
+}
+
+/** The accepted entered-time window for a distance, e.g. "5K: 11:40–99:59". */
 export function runTimeRangeText(distance: RunDistance): string {
   const window = RUN_DISTANCES[distance];
-  return `${RUN_DISTANCE_LABELS[distance]}: ${formatRunTime(window.minSeconds)}–${formatRunTime(window.maxSeconds)}`;
+  return `${RUN_DISTANCE_LABELS[distance]}: ${formatLimit(window.minSeconds, distance)}–${formatLimit(window.maxSeconds, distance)}`;
 }
 
 function runTimeRangeMessage(distance: RunDistance): string {
   const window = RUN_DISTANCES[distance];
-  return `${RUN_DISTANCE_LABELS[distance]} time must be between ${formatRunTime(window.minSeconds)} and ${formatRunTime(window.maxSeconds)}.`;
+  return `${RUN_DISTANCE_LABELS[distance]} time must be between ${formatLimit(window.minSeconds, distance)} and ${formatLimit(window.maxSeconds, distance)}.`;
 }
 
 function runTimeError(message: string, code = "INVALID_NUMBER"): SubmissionError {
@@ -462,7 +486,12 @@ export function buildScoreRequestDraft(
     const result = parseWeightField(raw, field);
     if (!result.ok) return { ok: false, error: result.error };
     parsed[field] = result.value;
+    // Asked beside bodyweight, so it is checked there, before the later steps.
+    if (field === "bodyweight" && values.sex === null) {
+      return { ok: false, error: describeScoringFailure("MISSING_FIELD", "", "sex", values.unitSystem) };
+    }
   }
+  const sex = values.sex as Sex;
 
   if (values.runSeconds === null) {
     // Say what is wrong with a malformed time rather than calling it missing.
@@ -487,6 +516,9 @@ export function buildScoreRequestDraft(
     };
   }
 
+  const tooLong = runTimeTooLong(values.runSeconds, values.runDistance);
+  if (tooLong) return { ok: false, error: runTimeError(tooLong, "OUT_OF_RANGE") };
+
   // The canonical validator, not a browser copy of it. Anything it rejects the
   // server would reject too, so this costs the athlete nothing but a round trip.
   let displayName: string;
@@ -498,6 +530,7 @@ export function buildScoreRequestDraft(
       values.displayName.trim() ? values.displayName : ANONYMOUS_NAME,
     );
     parseCanonicalBenchmark({
+      sex,
       unitSystem: values.unitSystem,
       bodyweight: parsed.bodyweight,
       bench: parsed.bench,
@@ -539,6 +572,7 @@ export function buildScoreRequestDraft(
     draft: {
       display_name: displayName,
       unit_system: values.unitSystem,
+      sex,
       bodyweight: parsed.bodyweight,
       bench: parsed.bench,
       squat: parsed.squat,

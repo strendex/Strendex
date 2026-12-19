@@ -14,6 +14,7 @@ import type {
   VISIBILITIES,
 } from "./constants";
 import type { RUN_DISTANCE_IDS } from "./units";
+import type { Sex } from "./v3/strength";
 
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 export type RunDistance = (typeof RUN_DISTANCE_IDS)[number];
@@ -51,7 +52,9 @@ export type CanonicalBenchmark = {
   deadliftKg: number;
   runDistance: RunDistance;
   runSeconds: number;
-  /** Half-marathon-equivalent seconds (Riegel). */
+  /** Given when, and only when, the score version ranks within sex. */
+  sex?: Sex;
+  /** The run as this score version stores it: half-marathon seconds in 2.0.0, 5K seconds in 3.0.0. */
   canonicalEnduranceSeconds: number;
 };
 
@@ -61,8 +64,11 @@ export type ScoringDatasetSnapshot = {
   label: string;
   kind: DatasetKind;
   scoreVersion: string;
+  /** Everyone in 2.0.0. Men only when `female` is present. */
   strengthReference: number[];
   enduranceReference: number[];
+  /** 3.0.0 ranks within sex: women's values, the same number of them as men's. */
+  female?: { strengthReference: number[]; enduranceReference: number[] };
   eligibleSampleSize: number;
   datasetHash: string;
   confidence: DatasetConfidence;

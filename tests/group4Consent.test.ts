@@ -16,16 +16,17 @@ import {
   placementLine,
   savedStatusText,
 } from "../lib/tool/resultPresentation";
-import { createCanonicalResult, type ScoreRequestFields } from "../lib/server/scoreService";
+import { type ScoreRequestFields } from "../lib/server/scoreService";
 import type { PersistResultInput, PersistedResult, ScoreRepository } from "../lib/server/scoreRepository";
 import type { ScoreResultView } from "../lib/tool/scoreSubmission";
 import { around, makeSnapshot } from "./helpers/dataset";
+import { createCanonicalResultRankingsOpen as createCanonicalResult } from "./helpers/v2";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 
 function form(overrides: Partial<ScoreFormValues> = {}): ScoreFormValues {
   return {
-    displayName: "Ryan", unitSystem: "lb", bodyweight: "195", bench: "275", squat: "365", deadlift: "425",
+    displayName: "Ryan", unitSystem: "lb", sex: "male", bodyweight: "195", bench: "275", squat: "365", deadlift: "425",
     runDistance: "5k", runSeconds: 1350, runTimeText: "22:30", visibility: submissionVisibility(false),
     ...overrides,
   };
@@ -164,7 +165,7 @@ describe("opt-in publication: calculator wiring", () => {
   it("the checkbox starts unticked and sends the choice", () => {
     assert.match(source, /useState<boolean>\(false\)/);
     assert.match(source, /const \[publishToLeaderboard, setPublishToLeaderboard\] = useState<boolean>\(false\);/);
-    assert.match(source, /Include my result when public rankings open/);
+    assert.match(source, /Add me to the public rankings\./);
     assert.match(source, /checked=\{publishToLeaderboard\}/);
     assert.match(source, /visibility: submissionVisibility\(publishToLeaderboard\)/);
   });

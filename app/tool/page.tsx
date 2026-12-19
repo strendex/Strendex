@@ -2,32 +2,53 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import StrendexChart from "./StrendexChart";
-import AthleteReviewCTA from "@/components/AthleteReviewCTA";
-import { createResultViewTracker, scoreBand } from "@/lib/athleteReview/analytics";
-import { EASE, usePrefersReducedMotion } from "@/components/home/motion";
+import RunTimeInput from "./RunTimeInput";
+import ScoreCountUp from "./ScoreCountUp";
+import KeyboardDock, { useKeyboardInset } from "@/components/KeyboardDock";
+import Spinner from "@/components/Spinner";
+import AthleteReviewCTA, {
+  ATHLETE_REVIEW_CTA_ID,
+  startBlueprint,
+  type AthleteReviewCTAProps,
+} from "@/components/AthleteReviewCTA";
+import { createResultViewTracker, scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
+import { REPS_TOO_HIGH_MESSAGE, estimatedMaxInput, parseReps } from "@/lib/scoring/oneRepMax";
+import { haptic } from "@/lib/haptics";
+import { blurField, bringIntoView, focusNextField, keepFieldVisible, showScreen } from "@/lib/ui/screen";
+import {
+  EMPTY_RUN_TIME,
+  boxesFromText,
+  boxesToText,
+  fitBoxes,
+  type RunTimeBoxes,
+} from "@/lib/tool/runTimeBoxes";
+import { clearSnapshot } from "@/lib/athleteReview/snapshot";
+import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
+import { RANKINGS_OPEN } from "@/lib/leaderboard";
 import { toPng } from "html-to-image";
 import {
-  STRENGTH_RATIO_THRESHOLDS,
+  engineFor,
+  isRunDistance,
   kilogramsToPounds,
   poundsToKilograms,
-  strengthScoreFromRatio,
-  toCanonicalEnduranceSeconds,
   type Archetype,
   type RunDistance,
+  type Sex,
   type Tier,
   type UnitSystem,
 } from "@/lib/scoring/core";
 import {
-  ANONYMOUS_NAME,
   submissionVisibility,
   buildScoreRequestDraft,
   createSubmissionSession,
   parseRunTime,
   runTimeRangeText,
+  runTimeTooLong,
   submissionSignature,
   submitScore,
   type ScoreFormValues,
@@ -36,9 +57,11 @@ import {
   type SubmissionError,
 } from "@/lib/tool/scoreSubmission";
 import {
+  betterThanLine,
   placementLine,
   savedStatusText,
   scoreExplanation,
+  wholePercent,
 } from "@/lib/tool/resultPresentation";
 
 // Tier, Archetype, RunDistance and UnitSystem are imported from the canonical
@@ -62,25 +85,6 @@ function formatSecondsToTime(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${minutes}:${ss}`;
 }
 
-function formatDigitsToTime(digitsRaw: string): string {
-  const digits = digitsRaw.replace(/\D/g, "").slice(0, 6);
-  if (!digits) return "";
-
-  if (digits.length <= 2) {
-    const min = Number(digits);
-    if (!Number.isFinite(min)) return "";
-    return `${min}:00`;
-  }
-
-  // Digits are laid out as typed, never clamped: "2275" stays 22:75 so
-  // parseRunTime can reject it, rather than silently becoming 22:59.
-  if (digits.length <= 4) {
-    return `${Number(digits.slice(0, -2))}:${digits.slice(-2)}`;
-  }
-
-  return `${Number(digits.slice(0, -4))}:${digits.slice(-4, -2)}:${digits.slice(-2)}`;
-}
-
 // Distance metres, the Riegel conversion, the pound/kilogram factor, getTier and
 // getArchetype all used to be reimplemented here. They are gone: the server
 // derives the score, tier, archetype and both percentiles, and the calculator
@@ -98,8 +102,8 @@ function kgToLb(kg: number): number {
 
 const tierMeta: Record<Tier, { pill: string; glow: string }> = {
   "WORLD CLASS": {
-    pill: "border-[#DFFF00]/25 bg-[#DFFF00]/10 text-[#DFFF00]",
-    glow: "shadow-[0_0_50px_rgba(223,255,0,0.12)]",
+    pill: "border-white/15 bg-white/[0.04] text-white/80",
+    glow: "",
   },
   ELITE: {
     pill: "border-white/15 bg-white/[0.04] text-white/80",
@@ -129,16 +133,37 @@ type Step = 1 | 2 | 3 | 4;
  * of the form. Errors naming nothing here stay under the submit button.
  */
 const FIELD_STEP: Record<string, Step> = {
-  display_name: 1,
+  display_name: 4,
   bodyweight: 1,
+  sex: 1,
   bench: 2,
   squat: 2,
   deadlift: 2,
+  bench_reps: 2,
+  squat_reps: 2,
+  deadlift_reps: 2,
   run_distance: 3,
   run_seconds: 3,
 };
 
 const fieldId = (field: string) => `field-${field}`;
+
+// Each lift is entered as a known max, or as a set of weight × reps that is
+// converted to an estimated max (lib/scoring/oneRepMax.ts) before the score
+// request is built — the request and the server only ever see a max.
+type Lift = "bench" | "squat" | "deadlift";
+type LiftMode = "max" | "reps";
+const LIFTS: Lift[] = ["bench", "squat", "deadlift"];
+const LIFT_LABEL: Record<Lift, string> = { bench: "Bench", squat: "Squat", deadlift: "Deadlift" };
+// Example numbers in the athlete's chosen unit: the same lifts, about 275 / 365 / 425 lb.
+const LIFT_PLACEHOLDER: Record<UnitSystem, Record<Lift, string>> = {
+  lb: { bench: "e.g., 275", squat: "e.g., 365", deadlift: "e.g., 425" },
+  kg: { bench: "e.g., 125", squat: "e.g., 165", deadlift: "e.g., 195" },
+};
+const BODYWEIGHT_PLACEHOLDER: Record<UnitSystem, string> = { lb: "e.g., 195", kg: "e.g., 88" };
+const SEX_LABEL: Record<Sex, string> = { male: "Male", female: "Female" };
+const NO_REPS: Record<Lift, string> = { bench: "", squat: "", deadlift: "" };
+const ALL_MAX: Record<Lift, LiftMode> = { bench: "max", squat: "max", deadlift: "max" };
 
 const DISTANCE_LABEL: Record<RunDistance, string> = {
   "3mi": "3 miles",
@@ -165,8 +190,9 @@ const STEP_COPY: Record<Step, { title: string; sub: string }> = {
 // ranks), verified against each other on staging — see
 // docs/group-3-leaderboard-moderation.md. When shown, the UI shows only what
 // the server returned: a rank and total when there is one, otherwise the
-// reason there is none (placementLine). Set to true when rankings open.
-const LEADERBOARD_PLACEMENT_AVAILABLE = false as const;
+// reason there is none (placementLine). Opens with RANKINGS_OPEN in
+// lib/leaderboard.ts, together with /rankings and public saves.
+const LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;
 
 /** What the empty result panel promises — descriptions, never values. */
 const RESULT_PREVIEW: Array<{ term: string; detail: string; placement?: true }> = [
@@ -195,29 +221,28 @@ const RESULT_PREVIEW: Array<{ term: string; detail: string; placement?: true }> 
 // neutral. Focus is a visible white ring on every control.
 const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
-const PRESS =
-  "transition-[filter,background-color,border-color,opacity,transform,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100";
-const BTN_PRIMARY = `inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#DFFF00] px-4 py-3 text-sm font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
-const BTN_SECONDARY = `inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+const PRESS = "press";
+const BTN_PRIMARY = `inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-black hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+const BTN_SECONDARY = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
+// Phones: Continue full width with Back under it; from sm, Back sits left.
+const STEP_NAV = "mt-2 flex flex-col gap-4 sm:flex-row-reverse sm:items-center sm:gap-2";
 const INPUT =
-  "w-full rounded-2xl border bg-black/30 px-4 py-3.5 text-[16px] text-white placeholder:text-white/30 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-2";
+  "w-full rounded-2xl border bg-black/30 px-4 py-3.5 text-base text-white placeholder:text-white/30 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-2";
 const INPUT_OK = "border-white/10 focus:border-white/40 focus:ring-white/10";
 const INPUT_ERROR = "border-white/60 focus:border-white/80 focus:ring-white/15";
 
-/** Step changes: short, and the outgoing step leaves before the next arrives. */
-const STEP_ENTER = { duration: 0.24, ease: EASE };
-const STEP_EXIT = { duration: 0.12, ease: EASE };
-
 /**
- * Scroll `el` to just below the sticky header, but only when it is not already
- * comfortably in view — so nothing moves when it doesn't need to.
+ * A new step or result. Phones always start at its heading; on laptops the form
+ * and the result sit side by side, so the page moves only when it has to.
  */
-function bringIntoView(el: HTMLElement, reducedMotion: boolean) {
-  const rect = el.getBoundingClientRect();
-  const headerBottom =
-    document.querySelector("body > div header")?.getBoundingClientRect().bottom ?? 0;
-  if (rect.top >= headerBottom + 8 && rect.bottom <= window.innerHeight - 8) return;
-  el.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+function revealScreen(heading: HTMLElement | null) {
+  if (!heading) return;
+  if (window.matchMedia("(min-width: 1024px)").matches) {
+    heading.focus({ preventScroll: true });
+    bringIntoView(heading.closest<HTMLElement>("[data-screen-top]"));
+  } else {
+    showScreen(heading);
+  }
 }
 
 async function downloadCard(node: HTMLElement) {
@@ -240,7 +265,8 @@ async function downloadCard(node: HTMLElement) {
 // ---------- Page ----------
 
 export default function ToolPage() {
-  const reducedMotion = usePrefersReducedMotion();
+  const keyboardOpen = useKeyboardInset() > 0;
+  const router = useRouter();
 
   // identity + units
   const [displayName, setDisplayName] = useState<string>("");
@@ -248,17 +274,33 @@ export default function ToolPage() {
 
   // inputs (strings to keep empties)
   const [weight, setWeight] = useState<string>("");
+  // No default. Never put in the share link or sent to analytics.
+  const [sex, setSex] = useState<Sex | null>(null);
 
   const [bench, setBench] = useState<string>("");
   const [squat, setSquat] = useState<string>("");
   const [deadlift, setDeadlift] = useState<string>("");
+  // Per lift: a typed max, or weight × reps (the fields above then hold the weight).
+  const [liftMode, setLiftMode] = useState<Record<Lift, LiftMode>>(ALL_MAX);
+  const [liftReps, setLiftReps] = useState<Record<Lift, string>>(NO_REPS);
+  // "Don't know your max?" reveals the per-lift pills.
+  const [showRepsPicker, setShowRepsPicker] = useState(false);
+  const anyRepsLift = LIFTS.some((lift) => liftMode[lift] === "reps");
+  const liftWeight: Record<Lift, string> = { bench, squat, deadlift };
+  const setLiftWeight: Record<Lift, (v: string) => void> = { bench: setBench, squat: setSquat, deadlift: setDeadlift };
+  // The max each lift is scored with: as typed, or estimated from the set.
+  const liftMax = (lift: Lift) =>
+    liftMode[lift] === "reps" ? estimatedMaxInput(liftWeight[lift], liftReps[lift]) : liftWeight[lift];
+  const benchMax = liftMax("bench");
+  const squatMax = liftMax("squat");
+  const deadliftMax = liftMax("deadlift");
 
   const [runDistance, setRunDistance] = useState<RunDistance>("5k");
-  const [runTimeDigits, setRunTimeDigits] = useState<string>("");
+  const [runTime, setRunTime] = useState<RunTimeBoxes>(EMPTY_RUN_TIME);
   // Opt-in publication (Group 4). Unticked = private. Applies to the NEXT
   // submission only: it never changes or removes a result already saved.
   const [publishToLeaderboard, setPublishToLeaderboard] = useState<boolean>(false);
-  const runTimeText = formatDigitsToTime(runTimeDigits);
+  const runTimeText = boxesToText(runTime);
 
   // UX flow
   const [step, setStep] = useState<Step>(1);
@@ -314,6 +356,7 @@ export default function ToolPage() {
   // cannot produce two rows. A ref, not state, because changing it must not
   // re-render and it must never be reset by one.
   const sessionRef = useRef(createSubmissionSession());
+  const submitting = useRef(false);
 
   const [siteLabel, setSiteLabel] = useState<string>("strendex");
   const [arIntent, setArIntent] = useState<boolean>(false);
@@ -322,19 +365,17 @@ export default function ToolPage() {
   // Focus and scroll requests. Each is set by an explicit action (a step
   // button, an error, a finished request) and applied once the element it
   // targets exists — never on an ordinary edit.
-  const stepRegionRef = useRef<HTMLDivElement | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const revealResultPending = useRef(false);
-  const cardDownloadPending = useRef(false);
-  const detailsScrollPending = useRef(false);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // parsed
   const wInput = Number(weight) || 0;
-  const bInput = Number(bench) || 0;
-  const sInput = Number(squat) || 0;
-  const dInput = Number(deadlift) || 0;
+  const bInput = Number(benchMax) || 0;
+  const sInput = Number(squatMax) || 0;
+  const dInput = Number(deadliftMax) || 0;
 
   // normalize to LB for local ratios / display
   const wLb = unitSystem === "kg" ? kgToLb(wInput) : wInput;
@@ -347,13 +388,13 @@ export default function ToolPage() {
   const displaySquat = unitSystem === "kg" ? sInput : sLb;
   const displayDeadlift = unitSystem === "kg" ? dInput : dLb;
   const displayTotalLift = displayBench + displaySquat + displayDeadlift;
-  const unitLabel = unitSystem.toUpperCase();
+  const unitLabel = unitSystem;
 
   const parsedRunTime = parseRunTime(runTimeText);
   const runSeconds = parsedRunTime.ok ? parsedRunTime.seconds : 0;
   // Shown under the time field only once something is typed.
   const runTimeProblem =
-    runTimeText && !parsedRunTime.ok ? parsedRunTime.error.message : null;
+    !runTimeText ? null : parsedRunTime.ok ? runTimeTooLong(parsedRunTime.seconds, runDistance) : parsedRunTime.error.message;
 
   const totalLift = bLb + sLb + dLb;
 
@@ -372,27 +413,26 @@ export default function ToolPage() {
     if (!saved) return null;
     const i = saved.inputs;
     const toKg = (v: number) => (i.unit_system === "lb" ? lbToKg(v) : v);
-    const bwKg = toKg(i.bodyweight);
-
-    const bar = (
-      weight: number,
-      t: { mid: number; strong: number; elite: number },
-    ) => (bwKg > 0 ? strengthScoreFromRatio(toKg(weight) / bwKg, t.mid, t.strong, t.elite) : 0);
+    const lifts = {
+      sex: i.sex,
+      bodyweightKg: toKg(i.bodyweight),
+      benchKg: toKg(i.bench),
+      squatKg: toKg(i.squat),
+      deadliftKg: toKg(i.deadlift),
+    };
+    const engine = engineFor(saved.result.scoreVersion);
 
     return {
       displayName: i.display_name,
-      unitLabel: i.unit_system.toUpperCase(),
+      unitLabel: i.unit_system,
       bodyweight: i.bodyweight,
       totalLift: i.bench + i.squat + i.deadlift,
       runDistance: i.run_distance,
       runTimeText: formatSecondsToTime(i.run_seconds),
-      bodyweightKg: bwKg,
-      benchKg: toKg(i.bench),
-      squatKg: toKg(i.squat),
-      deadliftKg: toKg(i.deadlift),
-      benchBar: bar(i.bench, STRENGTH_RATIO_THRESHOLDS.bench),
-      squatBar: bar(i.squat, STRENGTH_RATIO_THRESHOLDS.squat),
-      deadliftBar: bar(i.deadlift, STRENGTH_RATIO_THRESHOLDS.deadlift),
+      ...lifts,
+      enduranceSeconds: engine.runToStored(i.run_seconds, i.run_distance),
+      liftBars: engine.liftBars(lifts),
+      runBar: engine.runBar(saved.result),
     };
   }, [saved]);
 
@@ -403,16 +443,17 @@ export default function ToolPage() {
     () => ({
       displayName,
       unitSystem,
+      sex,
       bodyweight: weight,
-      bench,
-      squat,
-      deadlift,
+      bench: benchMax,
+      squat: squatMax,
+      deadlift: deadliftMax,
       runDistance,
       runSeconds: runSeconds > 0 ? runSeconds : null,
       runTimeText,
       visibility: submissionVisibility(publishToLeaderboard),
     }),
-    [displayName, unitSystem, weight, bench, squat, deadlift, runDistance, runSeconds, runTimeText, publishToLeaderboard],
+    [displayName, unitSystem, sex, weight, benchMax, squatMax, deadliftMax, runDistance, runSeconds, runTimeText, publishToLeaderboard],
   );
 
   // True when the displayed result no longer describes the form. Only a
@@ -438,12 +479,12 @@ export default function ToolPage() {
   // scoring redrew three axes and left the fourth behind.
   const chartData = useMemo(() => {
     return [
-      { subject: "Bench", value: savedView?.benchBar ?? 0 },
-      { subject: "Squat", value: savedView?.squatBar ?? 0 },
-      { subject: "Deadlift", value: savedView?.deadliftBar ?? 0 },
-      { subject: "Endurance", value: saved?.result.enduranceIndex ?? 0 },
-    ];
-  }, [savedView, saved]);
+      { subject: "Bench", value: savedView?.liftBars.bench ?? 0, side: "strength" },
+      { subject: "Squat", value: savedView?.liftBars.squat ?? 0, side: "strength" },
+      { subject: "Deadlift", value: savedView?.liftBars.deadlift ?? 0, side: "strength" },
+      { subject: "Endurance", value: savedView?.runBar ?? 0, side: "endurance" },
+    ] as const;
+  }, [savedView]);
 
   const nameError = findBannedWord(displayName)
     ? "Please choose a different display name."
@@ -462,17 +503,16 @@ export default function ToolPage() {
   function flushPendingFocus() {
     const target = pendingFocus.current;
     if (!target) return;
-    const el =
-      target === "step" ? stepRegionRef.current : document.getElementById(target);
-    // Not mounted yet: the outgoing step is still animating away. This runs
-    // again once it has gone and when the incoming step starts to animate.
+    if (target === "step") {
+      pendingFocus.current = null;
+      revealScreen(stepHeadingRef.current);
+      return;
+    }
+    const el = document.getElementById(target);
     if (!el) return;
     pendingFocus.current = null;
     el.focus({ preventScroll: true });
-    bringIntoView(
-      target === "step" ? el : ((el.closest("[data-field]") as HTMLElement | null) ?? el),
-      reducedMotion,
-    );
+    bringIntoView(el.closest<HTMLElement>("[data-field]") ?? el);
   }
 
   // Same-step focus requests (an error on the step already shown) resolve on
@@ -481,36 +521,22 @@ export default function ToolPage() {
     flushPendingFocus();
   });
 
+  // A different step always starts at its heading, never in a field: on iOS
+  // that would reopen the keyboard and scroll to the field. `focusTarget` is
+  // for a field on the step already showing.
   function goToStep(next: Step, focusTarget: string = "step") {
-    pendingFocus.current = focusTarget;
+    if (next !== step) blurField();
+    pendingFocus.current = next === step ? focusTarget : "step";
     setStep(next);
   }
 
   // After a successful save, move focus to the result's heading so it is
-  // announced, and bring it into view below the sticky header if it isn't.
+  // announced, and bring it into view below the sticky header.
   useEffect(() => {
     if (!revealResultPending.current || !saved) return;
     revealResultPending.current = false;
-    const el = resultHeadingRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    bringIntoView(document.getElementById("results") ?? el, reducedMotion);
-  }, [saved, reducedMotion]);
-
-  // The mobile bar's "Card" and "Details" open the breakdown first; the card
-  // only exists once it is rendered, so the download waits for that.
-  useEffect(() => {
-    if (!showDetails) return;
-    if (cardDownloadPending.current && cardRef.current) {
-      cardDownloadPending.current = false;
-      void downloadCard(cardRef.current);
-    }
-    if (detailsScrollPending.current) {
-      detailsScrollPending.current = false;
-      const el = document.getElementById("result-details");
-      if (el) el.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
-    }
-  }, [showDetails, reducedMotion]);
+    revealScreen(resultHeadingRef.current);
+  }, [saved]);
 
   useEffect(
     () => () => {
@@ -544,11 +570,39 @@ export default function ToolPage() {
    * present, which is why an out-of-range entry can send the athlete back.
    */
   function advance(from: Step) {
-    if (from === 1 && nameError) {
-      // Already shown inline; nothing re-renders, so focus it directly.
-      pendingFocus.current = fieldId("display_name");
-      flushPendingFocus();
-      return;
+    // Reps for a weight × reps lift are checked first: until they are valid
+    // there is no estimated max for the canonical validator to check.
+    if (from === 2) {
+      // Reps first: until they are valid there is no estimated max to check.
+      for (const lift of LIFTS) {
+        if (liftMode[lift] !== "reps") continue;
+        const reps = parseReps(liftReps[lift]);
+        if (!reps.ok) {
+          showError({ code: "INVALID_REPS", field: `${lift}_reps`, message: reps.message, canRetry: false });
+          return;
+        }
+      }
+      // Every lift, typed or estimated, must pass its limits before Continue,
+      // with the validator's own message. The full form can't be checked yet
+      // (no run time), so check each lift alone through the SAME canonical
+      // validator: the other lifts set to bodyweight and a stand-in run, so
+      // the only thing that can fail here is that lift.
+      for (const lift of LIFTS) {
+        const probe = buildScoreRequestDraft({
+          ...currentForm,
+          bench: weight,
+          squat: weight,
+          deadlift: weight,
+          [lift]: liftMax(lift),
+          runDistance: "5k",
+          runSeconds: 25 * 60,
+          runTimeText: "25:00",
+        });
+        if (!probe.ok && probe.error.field === lift) {
+          showError(probe.error);
+          return;
+        }
+      }
     }
     const built = buildScoreRequestDraft(currentForm);
     if (!built.ok) {
@@ -559,6 +613,8 @@ export default function ToolPage() {
       }
     }
     setFieldError(null);
+    haptic("continue");
+    trackAthleteReview("calculator_step_completed", { step: from });
     goToStep((from + 1) as Step);
   }
 
@@ -592,7 +648,8 @@ export default function ToolPage() {
    * and a request already in flight makes this a no-op.
    */
   async function generateProfile() {
-    if (isWorking) return;
+    // The ref, not only the state: a second tap can land before a re-render.
+    if (isWorking || submitting.current) return;
 
     // The athlete's OWN numbers, unconverted. The server converts from these and
     // re-validates; a browser-side conversion is never trusted or sent.
@@ -600,12 +657,21 @@ export default function ToolPage() {
     // Pre-flight through the SAME canonical validator the server runs, so an
     // impossible entry is caught without spending one of the athlete's five
     // requests per minute. The server still re-validates everything.
+    if (nameError) {
+      // Already shown inline beside the name; nothing re-renders, so focus it.
+      pendingFocus.current = fieldId("display_name");
+      flushPendingFocus();
+      return;
+    }
     const built = buildScoreRequestDraft(currentForm);
     if (!built.ok) {
       showError(built.error);
       return;
     }
+    trackAthleteReview("calculator_step_completed", { step: 4 });
 
+    blurField();
+    submitting.current = true;
     setIsWorking(true);
     setStatus(null);
     setFieldError(null);
@@ -643,7 +709,10 @@ export default function ToolPage() {
       });
       setShowDetails(false);
       setShowExplainer(false);
-      flashStatus(savedStatusText(outcome.result, outcome.replayed));
+      trackAthleteReview("calculator_score_submitted", { replayed: outcome.replayed });
+      // "Saved privately…" only means something once rankings exist.
+      if (LEADERBOARD_PLACEMENT_AVAILABLE) flashStatus(savedStatusText(outcome.result, outcome.replayed));
+      haptic("score");
       revealResultPending.current = true;
     } catch (e: unknown) {
       // submitScore converts every expected failure into an outcome, so this is
@@ -653,6 +722,7 @@ export default function ToolPage() {
         text: e instanceof Error ? e.message : "Something went wrong.",
       });
     } finally {
+      submitting.current = false;
       setIsWorking(false);
     }
   }
@@ -664,14 +734,21 @@ export default function ToolPage() {
     // afterwards. (The response itself is already safe — it carries its own
     // captured inputs — but the UI state would be confusing.)
     if (isWorking) return;
+    setSex(null);
     setWeight("");
     setBench("");
     setSquat("");
     setDeadlift("");
-    setRunTimeDigits("");
+    setLiftMode(ALL_MAX);
+    setLiftReps(NO_REPS);
+    setShowRepsPicker(false);
+    setRunTime(EMPTY_RUN_TIME);
     // One assignment clears every scored value, because there is only one
     // place they live now.
     setSaved(null);
+    // The result on screen is being discarded, so it stops carrying over to the
+    // Blueprint too. With no result on screen there is nothing to discard.
+    if (saved) clearSnapshot();
     // The submission session is deliberately NOT reset. The stored key is
     // keyed to the INPUTS: re-entering the same numbers is the same logical
     // submission and must replay the existing row, not write a second one,
@@ -689,27 +766,6 @@ export default function ToolPage() {
 
   async function downloadScorecard() {
     if (cardRef.current) await downloadCard(cardRef.current);
-  }
-
-  function downloadFromBar() {
-    if (showDetails && cardRef.current) {
-      void downloadCard(cardRef.current);
-      return;
-    }
-    cardDownloadPending.current = true;
-    setShowDetails(true);
-  }
-
-  function openDetailsFromBar() {
-    detailsScrollPending.current = true;
-    if (showDetails) {
-      document
-        .getElementById("result-details")
-        ?.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
-      detailsScrollPending.current = false;
-      return;
-    }
-    setShowDetails(true);
   }
 
   const copyShareLink = async () => {
@@ -756,7 +812,7 @@ export default function ToolPage() {
     const sharedD = params.get("d");
 
     const sharedU = params.get("u") as UnitSystem | null;
-    const sharedDist = params.get("dist") as RunDistance | null;
+    const sharedDist = params.get("dist");
     const sharedT = params.get("t");
 
     const hasSharedStats = Boolean(sharedBw || sharedB || sharedS || sharedD || sharedT);
@@ -770,10 +826,9 @@ export default function ToolPage() {
     }
 
     if (sharedU === "lb" || sharedU === "kg") setUnitSystem(sharedU);
-    if (sharedDist && ["3mi", "5k", "10k", "half", "marathon"].includes(sharedDist)) {
-      setRunDistance(sharedDist);
-    }
-    if (sharedT) setRunTimeDigits(sharedT.replace(/\D/g, "").slice(0, 6));
+    const distance: RunDistance = isRunDistance(sharedDist) ? sharedDist : "5k";
+    setRunDistance(distance);
+    if (sharedT) setRunTime(boxesFromText(sharedT, distance) ?? EMPTY_RUN_TIME);
 
     if (sharedBw) setWeight(sharedBw);
     if (sharedB) setBench(sharedB);
@@ -783,6 +838,81 @@ export default function ToolPage() {
     if (hasSharedStats) setStep(4);
   }, []);
 
+  // The Blueprint handoff for the SAVED result, shared by the inline card and
+  // the mobile result bar so both carry over exactly the same thing.
+  const blueprintProps: AthleteReviewCTAProps | null = useMemo(() => {
+    if (!saved || !savedView || isWorking) return null;
+    return {
+      /* Scores from the SAVED row, inputs from the SAME submission.
+         Both halves come out of one piece of state, so the review can
+         never be handed a saved score beside edited inputs. */
+      hybridScore: saved.result.hybridScore,
+      strengthPercentile: saved.result.strengthPercentile,
+      endurancePercentile: saved.result.endurancePercentile,
+      strengthIndex: saved.result.strengthIndex,
+      enduranceIndex: saved.result.enduranceIndex,
+      tier: saved.result.tier,
+      archetype: saved.result.archetype,
+      /* Placement only as the server returned it; the review must
+         not imply a standing otherwise. */
+      rank: saved.result.leaderboard?.rank ?? null,
+      totalAthletes: saved.result.leaderboard?.total ?? null,
+      betterThanPercent: null,
+      inputs: {
+        sex: savedView.sex,
+        bodyweightKg: savedView.bodyweightKg,
+        benchKg: savedView.benchKg,
+        squatKg: savedView.squatKg,
+        deadliftKg: savedView.deadliftKg,
+        /* The canonical conversion, from the one implementation that
+           defines it — the same function and the same validated
+           seconds the server scored, so the snapshot cannot describe a
+           different run than the score. */
+        enduranceSeconds: savedView.enduranceSeconds,
+        runDistance: saved.inputs.run_distance,
+        runTimeText: savedView.runTimeText,
+        /* The run as entered, so the review can talk about this
+           distance and time; the server re-converts it. */
+        runSeconds: saved.inputs.run_seconds,
+        unitSystem: saved.inputs.unit_system,
+      },
+      /* The benchmark this saved result was scored against, so the
+         review re-scores against the same frozen dataset. */
+      benchmark: {
+        datasetVersionId: saved.result.datasetVersionId,
+        scoreVersion: saved.result.scoreVersion,
+      },
+      emphasized: arIntent,
+    };
+  }, [saved, savedView, isWorking, arIntent]);
+
+  // The mobile result bar repeats "Build my Blueprint", so it stays hidden
+  // while the inline card is on screen: never two identical lime buttons in
+  // view. Starts hidden (true) so the bar cannot flash in before the first
+  // observation of a newly shown card.
+  // It also gives way to the footer, so it never covers the last item on the page.
+  const [ctaOnScreen, setCtaOnScreen] = useState(true);
+  const barHidden = ctaOnScreen || keyboardOpen;
+  const ctaMounted = blueprintProps !== null;
+  const ctaKey = saved?.result.resultId ?? null;
+  useEffect(() => {
+    if (!ctaMounted) return;
+    const card = document.getElementById(ATHLETE_REVIEW_CTA_ID);
+    const footer = document.querySelector("footer");
+    if (!card || typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<Element, boolean>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
+      setCtaOnScreen([...seen.values()].some(Boolean));
+    });
+    observer.observe(card);
+    if (footer) observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      setCtaOnScreen(true);
+    };
+  }, [ctaMounted, ctaKey]);
+
   const submitLabel = isWorking
     ? "Calculating…"
     : saved && resultIsStale
@@ -791,14 +921,16 @@ export default function ToolPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <section className={`mx-auto max-w-7xl ${hasResults && !isWorking ? "pb-20 lg:pb-0" : ""}`}>
+    <section
+      className={`mx-auto max-w-7xl ${hasResults && !isWorking ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0" : ""}`}
+    >
       {/* One line of context, then straight into the form. */}
       <div className="mb-5 sm:mb-6">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-white sm:text-3xl">
+        <h1 className="type-h1 text-white sm:text-3xl">
           Get your Hybrid Score
         </h1>
-        <p className="mt-1.5 hidden text-[15px] text-white/65 sm:block">
-          Your result is private unless you choose to publish it.
+        <p className="mt-1.5 hidden text-base text-white/65 sm:block">
+          Four quick steps. Your result stays private.
         </p>
       </div>
 
@@ -809,7 +941,8 @@ export default function ToolPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE }}
-            className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
+            data-screen-top
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-4">
               <div className="text-sm font-medium text-white/60">Step {step} of 4</div>
@@ -824,39 +957,28 @@ export default function ToolPage() {
             </div>
             <StepProgress step={step} />
 
-            {/*
-              The step region is the focus target when the step changes, so a
-              keyboard or screen-reader user lands on the new step's heading.
-              It stays mounted; only its contents animate.
-            */}
-            <div
-              ref={stepRegionRef}
-              tabIndex={-1}
-              role="group"
-              aria-labelledby="step-title"
-              className="mt-5 scroll-mt-24 outline-none"
-            >
-              <AnimatePresence
-                mode="wait"
-                initial={false}
-                // The incoming step renders just after this fires, hence the frame.
-                onExitComplete={() => requestAnimationFrame(flushPendingFocus)}
-              >
-                <motion.div
-                  key={step}
-                  onAnimationStart={flushPendingFocus}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0, transition: STEP_ENTER }}
-                  exit={{ opacity: 0, y: -4, transition: STEP_EXIT }}
-                >
-                  <h2 id="step-title" className="text-2xl font-semibold text-white">
+            <div role="group" aria-labelledby="step-title" className="mt-5">
+              <div key={step} className="screen-in">
+                  <h2 id="step-title" ref={stepHeadingRef} tabIndex={-1}
+                    // Sent back to fix an entry: say what is wrong with it.
+                    aria-describedby={fieldError ? `${fieldId(fieldError.field)}-error` : undefined}
+                    className="type-h3 text-white outline-none"
+                  >
                     {STEP_COPY[step].title}
                   </h2>
-                  <p className="mt-1 text-[15px] text-white/65">{STEP_COPY[step].sub}</p>
+                  <p className="mt-1 text-base text-white/65">{STEP_COPY[step].sub}</p>
 
                   <form
                     noValidate
                     className="mt-5 space-y-4"
+                    onFocus={(e) => keepFieldVisible(e.target)}
+                    onKeyDown={(e) => {
+                      // The keyboard's Next / Go: the next field, or Continue.
+                      if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                      if (!(e.target instanceof HTMLInputElement) || e.target.type === "checkbox") return;
+                      e.preventDefault();
+                      if (!focusNextField(e.currentTarget, e.target)) e.currentTarget.requestSubmit();
+                    }}
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (step === 4) void generateProfile();
@@ -866,24 +988,10 @@ export default function ToolPage() {
                     {/* STEP 1 */}
                     {step === 1 && (
                       <>
-                        <TextField
-                          id={fieldId("display_name")}
-                          label="Display name (optional)"
-                          placeholder="e.g., Ryan"
-                          value={displayName}
-                          onChange={(value) => {
-                            setDisplayName(value);
-                            localStorage.setItem("strendex_name", value);
-                            clearFieldError("display_name");
-                          }}
-                          hint="Shown on your athlete card, and on the leaderboard only if you publish."
-                          error={nameError ?? errorFor("display_name")}
-                        />
-
                         <Field
                           id={fieldId("bodyweight")}
                           label={`Bodyweight (${unitLabel})`}
-                          placeholder="e.g., 195"
+                          placeholder={BODYWEIGHT_PLACEHOLDER[unitSystem]}
                           value={weight}
                           onChange={(value) => {
                             setWeight(value);
@@ -893,48 +1001,104 @@ export default function ToolPage() {
                           error={errorFor("bodyweight")}
                         />
 
-                        <button type="submit" className={`mt-2 ${BTN_PRIMARY}`}>
-                          Continue
-                        </button>
+                        <SexField
+                          value={sex}
+                          onChange={(value) => {
+                            setSex(value);
+                            clearFieldError("sex");
+                          }}
+                          error={errorFor("sex")}
+                        />
+
+                        <KeyboardDock className="mt-2">
+                          <button type="submit" className={BTN_PRIMARY}>
+                            Continue
+                          </button>
+                        </KeyboardDock>
                       </>
                     )}
 
                     {/* STEP 2 */}
                     {step === 2 && (
                       <>
-                        <Field
-                          id={fieldId("bench")}
-                          label={`Bench (${unitLabel})`}
-                          placeholder="e.g., 275"
-                          value={bench}
-                          onChange={(value) => {
-                            setBench(value);
-                            clearFieldError("bench");
-                          }}
-                          error={errorFor("bench")}
-                        />
-                        <Field
-                          id={fieldId("squat")}
-                          label={`Squat (${unitLabel})`}
-                          placeholder="e.g., 365"
-                          value={squat}
-                          onChange={(value) => {
-                            setSquat(value);
-                            clearFieldError("squat");
-                          }}
-                          error={errorFor("squat")}
-                        />
-                        <Field
-                          id={fieldId("deadlift")}
-                          label={`Deadlift (${unitLabel})`}
-                          placeholder="e.g., 425"
-                          value={deadlift}
-                          onChange={(value) => {
-                            setDeadlift(value);
-                            clearFieldError("deadlift");
-                          }}
-                          error={errorFor("deadlift")}
-                        />
+                        {/* Each lift is a single max field unless the athlete picks
+                            it here to enter as weight × reps. */}
+                        <div className="-mt-2">
+                          <button
+                            type="button"
+                            aria-expanded={showRepsPicker}
+                            aria-controls="reps-picker"
+                            onClick={() => {
+                              // Stays open while a lift is picked, so no
+                              // weight × reps entry is hidden.
+                              if (showRepsPicker && anyRepsLift) return;
+                              setShowRepsPicker((v) => !v);
+                            }}
+                            className={`rounded text-xs text-white/55 underline underline-offset-4 transition-colors duration-150 hover:text-white/80 ${FOCUS_RING}`}
+                          >
+                            Don&apos;t know your max?
+                          </button>
+                          {showRepsPicker ? (
+                            <div id="reps-picker" className="mt-3">
+                              <p id="reps-picker-hint" className="text-xs text-white/55">
+                                Tap the lifts you&apos;ll enter as weight × reps
+                              </p>
+                              <div role="group" aria-labelledby="reps-picker-hint" className="mt-2 flex flex-wrap gap-2">
+                                {LIFTS.map((lift) => {
+                                  const picked = liftMode[lift] === "reps";
+                                  return (
+                                    <button
+                                      key={lift}
+                                      type="button"
+                                      aria-pressed={picked}
+                                      onClick={() => {
+                                        setLiftMode((prev) => ({ ...prev, [lift]: picked ? "max" : "reps" }));
+                                        // Unpicking clears the lift, so a set's weight
+                                        // never silently becomes a max.
+                                        if (picked) {
+                                          setLiftReps((prev) => ({ ...prev, [lift]: "" }));
+                                          setLiftWeight[lift]("");
+                                        }
+                                        clearFieldError(lift);
+                                        clearFieldError(`${lift}_reps`);
+                                      }}
+                                      className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
+                                        picked
+                                          ? "border-[#F5F7FA] bg-[#F5F7FA] text-[#0E1014]"
+                                          : "border-[#2A2E36] text-white/65 hover:text-white/85"
+                                      }`}
+                                    >
+                                      {LIFT_LABEL[lift]}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {LIFTS.map((lift) => (
+                          <LiftField
+                            key={lift}
+                            lift={lift}
+                            unitSystem={unitSystem}
+                            mode={liftMode[lift]}
+                            weight={liftWeight[lift]}
+                            onWeightChange={(value) => {
+                              setLiftWeight[lift](value);
+                              clearFieldError(lift);
+                            }}
+                            reps={liftReps[lift]}
+                            onRepsChange={(value) => {
+                              setLiftReps((prev) => ({ ...prev, [lift]: value }));
+                              clearFieldError(`${lift}_reps`);
+                              clearFieldError(lift);
+                            }}
+                            estimate={liftMax(lift)}
+                            error={errorFor(lift)}
+                            repsError={errorFor(`${lift}_reps`)}
+                          />
+                        ))}
 
                         <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm">
                           <div className="flex items-center justify-between">
@@ -951,12 +1115,14 @@ export default function ToolPage() {
                           </div>
                         </div>
 
-                        <div className="mt-2 flex gap-2">
+                        <div className={STEP_NAV}>
+                          <KeyboardDock>
+                            <button type="submit" className={BTN_PRIMARY}>
+                              Continue
+                            </button>
+                          </KeyboardDock>
                           <button type="button" onClick={() => goToStep(1)} className={BTN_SECONDARY}>
                             Back
-                          </button>
-                          <button type="submit" className={BTN_PRIMARY}>
-                            Continue
                           </button>
                         </div>
                       </>
@@ -977,7 +1143,9 @@ export default function ToolPage() {
                               id={fieldId("run_distance")}
                               value={runDistance}
                               onChange={(e) => {
-                                setRunDistance(e.target.value as RunDistance);
+                                const next = e.target.value as RunDistance;
+                                setRunDistance(next);
+                                setRunTime((time) => fitBoxes(time, next));
                                 clearFieldError("run_distance");
                                 // The accepted time range depends on the distance.
                                 clearFieldError("run_seconds");
@@ -1009,77 +1177,29 @@ export default function ToolPage() {
 
                         <div data-field className="scroll-mt-24">
                           <label
+                            id={`${fieldId("run_seconds")}-label`}
                             htmlFor={fieldId("run_seconds")}
                             className="mb-1.5 block text-sm font-medium text-white/75"
                           >
                             Time
                           </label>
-                          <input
+                          <RunTimeInput
                             id={fieldId("run_seconds")}
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            value={runTimeText}
-                            placeholder="e.g., 2230 for 22:30"
-                            aria-invalid={runTimeProblem || errorFor("run_seconds") ? true : undefined}
-                            aria-describedby={[
+                            labelledBy={`${fieldId("run_seconds")}-label`}
+                            describedBy={[
                               runTimeProblem || errorFor("run_seconds") ? `${fieldId("run_seconds")}-error` : null,
                               `${fieldId("run_seconds")}-hint`,
                             ]
                               .filter(Boolean)
                               .join(" ")}
-                            onChange={(e) => {
-                              const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
-                              setRunTimeDigits(digits);
+                            invalid={Boolean(runTimeProblem || errorFor("run_seconds"))}
+                            distance={runDistance}
+                            value={runTime}
+                            onChange={(next) => {
+                              setRunTime(next);
                               clearFieldError("run_seconds");
                             }}
-                            className={`${INPUT} ${runTimeProblem || errorFor("run_seconds") ? INPUT_ERROR : INPUT_OK} tabular-nums`}
-                            onKeyDown={(e) => {
-                              const key = e.key;
-                              if (
-                                key === "Tab" ||
-                                key === "Enter" ||
-                                key === "ArrowLeft" ||
-                                key === "ArrowRight" ||
-                                key === "ArrowUp" ||
-                                key === "ArrowDown" ||
-                                key === "Home" ||
-                                key === "End" ||
-                                // Keyboard shortcuts (paste, select all, …) keep
-                                // their normal behaviour.
-                                e.metaKey ||
-                                e.ctrlKey
-                              ) {
-                                return;
-                              }
-                              const el = e.currentTarget;
-                              const allSelected = el.selectionStart === 0 && el.selectionEnd === el.value.length;
-
-                              if (key === "Backspace") {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                if (allSelected) return setRunTimeDigits("");
-                                return setRunTimeDigits((prev) => prev.slice(0, -1));
-                              }
-                              if (key === "Delete") {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                return setRunTimeDigits("");
-                              }
-                              if (/^\d$/.test(key)) {
-                                e.preventDefault();
-                                clearFieldError("run_seconds");
-                                return setRunTimeDigits((prev) => (prev + key).slice(0, 6));
-                              }
-                              e.preventDefault();
-                            }}
-                            onPaste={(e) => {
-                              e.preventDefault();
-                              const pasted = e.clipboardData.getData("text") || "";
-                              const digits = pasted.replace(/\D/g, "").slice(0, 6);
-                              setRunTimeDigits(digits);
-                              clearFieldError("run_seconds");
-                            }}
+                            className={`${INPUT} ${runTimeProblem || errorFor("run_seconds") ? INPUT_ERROR : INPUT_OK}`}
                           />
                           {runTimeProblem || errorFor("run_seconds") ? (
                             <FieldError
@@ -1088,16 +1208,18 @@ export default function ToolPage() {
                             />
                           ) : null}
                           <p id={`${fieldId("run_seconds")}-hint`} className="mt-1.5 text-sm text-white/55">
-                            Digits only. Accepted range: {runTimeRangeText(runDistance)}.
+                            Accepted range: {runTimeRangeText(runDistance)}.
                           </p>
                         </div>
 
-                        <div className="mt-2 flex gap-2">
+                        <div className={STEP_NAV}>
+                          <KeyboardDock>
+                            <button type="submit" className={BTN_PRIMARY}>
+                              Continue
+                            </button>
+                          </KeyboardDock>
                           <button type="button" onClick={() => goToStep(2)} className={BTN_SECONDARY}>
                             Back
-                          </button>
-                          <button type="submit" className={BTN_PRIMARY}>
-                            Continue
                           </button>
                         </div>
                       </>
@@ -1107,17 +1229,51 @@ export default function ToolPage() {
                     {step === 4 && (
                       <>
                         <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
-                          <div className="grid grid-cols-1 gap-3 text-[15px]">
-                            <Row label="Name" value={displayName.trim() ? displayName.trim() : ANONYMOUS_NAME} />
+                          <div className="grid grid-cols-1 gap-3 text-base">
+                            <Row label="Sex" value={sex ? SEX_LABEL[sex] : "—"} />
                             <Row label="Bodyweight" value={displayWeight > 0 ? `${Math.round(displayWeight)} ${unitLabel}` : "—"} />
-                            <Row label="Lifts" value={displayTotalLift > 0 ? `${Math.round(displayTotalLift)} ${unitLabel} total` : "—"} />
+                            {LIFTS.map((lift) => {
+                              const max = liftMax(lift);
+                              return (
+                                <Row
+                                  key={lift}
+                                  label={LIFT_LABEL[lift]}
+                                  value={
+                                    Number(max) > 0
+                                      ? `${max} ${unitLabel}${liftMode[lift] === "reps" ? " est." : ""}`
+                                      : "—"
+                                  }
+                                />
+                              );
+                            })}
                             <Row
                               label="Run"
-                              value={runTimeText.trim() ? `${DISTANCE_LABEL[runDistance]} · ${runTimeText.trim()}` : "—"}
+                              value={runTimeText ? `${DISTANCE_LABEL[runDistance]} · ${runTimeText}` : "—"}
                             />
                           </div>
                         </div>
 
+                        <TextField
+                          id={fieldId("display_name")}
+                          label="Display name (optional)"
+                          placeholder="e.g., Ryan"
+                          value={displayName}
+                          onChange={(value) => {
+                            setDisplayName(value);
+                            localStorage.setItem("strendex_name", value);
+                            clearFieldError("display_name");
+                          }}
+                          hint={
+                            LEADERBOARD_PLACEMENT_AVAILABLE
+                              ? "Shown on your athlete card, and on the leaderboard only if you publish."
+                              : "Shown on your athlete card."
+                          }
+                          error={nameError ?? errorFor("display_name")}
+                        />
+
+                        {/* Publication consent, hidden while rankings are closed:
+                            visibility stays private (the default) until then. */}
+                        {LEADERBOARD_PLACEMENT_AVAILABLE ? (
                         <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition-colors duration-150 hover:bg-white/[0.05] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/70">
                           <input
                             type="checkbox"
@@ -1129,23 +1285,26 @@ export default function ToolPage() {
                           />
                           <span>
                             <span className="block text-sm font-semibold text-white">
-                              Include my result when public rankings open
+                              Add me to the public rankings.
                             </span>
                             <span className="mt-1 block text-xs text-white/55">
                               Rankings are temporarily hidden while the athlete dataset grows. Publishing now makes your result eligible to appear when rankings open. Changing this later won&apos;t remove a result you&apos;ve already published.
                             </span>
                           </span>
                         </label>
+                        ) : null}
 
-                        <button
-                          type="submit"
-                          disabled={isWorking}
-                          aria-busy={isWorking}
-                          className={saved && !resultIsStale && !isWorking ? BTN_SECONDARY : BTN_PRIMARY}
-                        >
-                          {isWorking ? <Spinner /> : null}
-                          {submitLabel}
-                        </button>
+                        <KeyboardDock>
+                          <button
+                            type="submit"
+                            disabled={isWorking}
+                            aria-busy={isWorking}
+                            className={saved && !resultIsStale && !isWorking ? BTN_SECONDARY : BTN_PRIMARY}
+                          >
+                            {isWorking ? <Spinner /> : null}
+                            {submitLabel}
+                          </button>
+                        </KeyboardDock>
 
                         {/* A save confirmation describes the saved result, so it
                             gives way to the consent line once the entries change. */}
@@ -1160,13 +1319,13 @@ export default function ToolPage() {
                               {status.text}
                             </div>
                           )
-                        ) : (
+                        ) : LEADERBOARD_PLACEMENT_AVAILABLE ? (
                           <div className="text-sm text-white/60">
                             {publishToLeaderboard
                               ? "Your result will be saved for the public rankings. Higher scores may be reviewed before appearing."
                               : "Your result stays private. You’ll still receive your full score and performance breakdown."}
                           </div>
-                        )}
+                        ) : null}
 
                         <div className="flex gap-2">
                           <button type="button" onClick={() => goToStep(3)} className={BTN_SECONDARY}>
@@ -1184,8 +1343,7 @@ export default function ToolPage() {
                       </>
                     )}
                   </form>
-                </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
           </motion.div>
         </div>
@@ -1194,11 +1352,12 @@ export default function ToolPage() {
         <div className="lg:col-span-7">
           <motion.div
             id="results"
+            data-screen-top
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay: 0.05 }}
             aria-busy={isWorking}
-            className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
+            className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
           >
             {!result ? (
               isWorking ? <ResultLoading /> : <ResultPreview />
@@ -1245,7 +1404,7 @@ export default function ToolPage() {
                   key={result.resultId}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, ease: EASE }}
+                  transition={{ duration: 0.18, ease: EASE }}
                 >
                   <div className="mt-4 flex items-end justify-between gap-4">
                     <h2
@@ -1255,20 +1414,25 @@ export default function ToolPage() {
                     >
                       <span className="block text-sm font-medium text-white/60">Hybrid Score</span>
                       <span className="mt-1 flex items-baseline gap-2">
-                        <span className="text-6xl font-semibold tracking-tight tabular-nums text-[#DFFF00]">
-                          {result.hybridScore}
+                        <span className="type-score text-[64px] leading-none text-accent">
+                          <ScoreCountUp value={result.hybridScore} />
                         </span>
-                        <span className="text-[16px] font-medium text-white/50">/ 100</span>
+                        <span className="text-base font-medium text-white/50">/ 100</span>
                       </span>
                     </h2>
 
                     <div className="text-right">
                       <div className="text-sm text-white/55">Tier</div>
-                      <div className="mt-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold tracking-widest text-white/85">
+                      <div className="mt-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 type-label text-white/85">
                         {result.tier}
                       </div>
                     </div>
                   </div>
+
+                  {/* The Blueprint sits directly under the score row, above the
+                      tiles and the breakdown, so on a phone its button is on the
+                      first screen after the result appears. */}
+                  {blueprintProps ? <AthleteReviewCTA {...blueprintProps} /> : null}
 
                   {/* The score explanation, behind a real disclosure. Built from
                       the SAVED row, so it describes the dataset this result was
@@ -1320,8 +1484,8 @@ export default function ToolPage() {
                     below the tiles, and it never shows a percentage.
                   */}
                   <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile label="Strength percentile" value={`${result.strengthPercentile.toFixed(1)}%`} note="of the reference dataset" />
-                    <StatTile label="Endurance percentile" value={`${result.endurancePercentile.toFixed(1)}%`} note="of the reference dataset" />
+                    <StatTile side="strength" label="Strength percentile" value={wholePercent(result.strengthPercentile)} note={betterThanLine(result.strengthPercentile)} />
+                    <StatTile side="endurance" label="Endurance percentile" value={wholePercent(result.endurancePercentile)} note={betterThanLine(result.endurancePercentile)} />
                     <StatTile
                       label="Athlete type"
                       value={result.archetype}
@@ -1338,55 +1502,6 @@ export default function ToolPage() {
                     </div>
                   ) : null}
                 </motion.div>
-
-                {/* Athlete Review sits under the key result and above the
-                    breakdown: the score stays the first thing the athlete sees. */}
-                {saved && savedView && !isWorking && (
-                  <AthleteReviewCTA
-                    /* Scores from the SAVED row, inputs from the SAME submission.
-                       Both halves come out of one piece of state, so the review can
-                       never be handed a saved score beside edited inputs. */
-                    hybridScore={saved.result.hybridScore}
-                    strengthPercentile={saved.result.strengthPercentile}
-                    endurancePercentile={saved.result.endurancePercentile}
-                    strengthIndex={saved.result.strengthIndex}
-                    enduranceIndex={saved.result.enduranceIndex}
-                    tier={saved.result.tier}
-                    archetype={saved.result.archetype}
-                    /* Placement only as the server returned it; the review must
-                       not imply a standing otherwise. */
-                    rank={saved.result.leaderboard?.rank ?? null}
-                    totalAthletes={saved.result.leaderboard?.total ?? null}
-                    betterThanPercent={null}
-                    inputs={{
-                      bodyweightKg: savedView.bodyweightKg,
-                      benchKg: savedView.benchKg,
-                      squatKg: savedView.squatKg,
-                      deadliftKg: savedView.deadliftKg,
-                      /* The canonical conversion, from the one implementation that
-                         defines it — the same function and the same validated
-                         seconds the server scored, so the snapshot cannot describe a
-                         different run than the score. */
-                      enduranceSeconds: toCanonicalEnduranceSeconds(
-                        saved.inputs.run_seconds,
-                        saved.inputs.run_distance,
-                      ),
-                      runDistance: saved.inputs.run_distance,
-                      runTimeText: savedView.runTimeText,
-                      /* The run as entered, so the review can talk about this
-                         distance and time; the server re-converts it. */
-                      runSeconds: saved.inputs.run_seconds,
-                      unitSystem: saved.inputs.unit_system,
-                    }}
-                    /* The benchmark this saved result was scored against, so the
-                       review re-scores against the same frozen dataset. */
-                    benchmark={{
-                      datasetVersionId: saved.result.datasetVersionId,
-                      scoreVersion: saved.result.scoreVersion,
-                    }}
-                    emphasized={arIntent}
-                  />
-                )}
 
                 <div className={`mt-5 grid grid-cols-1 gap-2 ${LEADERBOARD_PLACEMENT_AVAILABLE ? "sm:grid-cols-2" : ""}`}>
                   <button
@@ -1420,7 +1535,7 @@ export default function ToolPage() {
                       className="mt-6 scroll-mt-24 space-y-6"
                     >
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Archetype</div>
+                        <div className="type-label text-white/65">Athlete type</div>
                         {archetype && archetypeInfo ? (
                           <>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1436,14 +1551,14 @@ export default function ToolPage() {
                           </>
                         ) : (
                           <div className="mt-2 text-sm text-white/55">
-                            Generate your profile to see your archetype.
+                            Generate your profile to see your athlete type.
                           </div>
                         )}
                       </div>
 
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Performance signature</div>
-                        <div className="mt-4 grid place-items-center rounded-2xl border border-white/10 bg-[#020203] p-4">
+                        <div className="type-label text-white/65">Performance signature</div>
+                        <div className="mt-4 grid place-items-center rounded-2xl border border-hairline bg-surface p-5 md:p-4">
                           <StrendexChart data={chartData} />
                         </div>
                       </div>
@@ -1452,20 +1567,20 @@ export default function ToolPage() {
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
-                          <div className="mt-1 text-lg font-semibold text-white">Your Athlete Card</div>
-                          <div className="mt-1 text-sm text-white/60">Download your card and post it. Challenge someone to beat your score.</div>
+                          <div className="mt-1 type-h3 text-white">Your athlete card</div>
+                          <div className="mt-1 text-sm text-white/60">Post your card. Tag someone who thinks they&apos;d beat you.</div>
                           </div>
 
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <button
                               onClick={downloadScorecard}
-                              className="rounded-2xl bg-[#DFFF00] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#c9e600]"
+                              className={`whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06] ${FOCUS_RING}`}
                             >
                               Download
                             </button>
                             <button
                               onClick={copyShareLink}
-                              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                              className="whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06]"
                             >
                               Copy link
                             </button>
@@ -1491,7 +1606,7 @@ export default function ToolPage() {
           <div style={{
             position: "absolute", top: "-60px", left: "50%", transform: "translateX(-50%)",
             width: "300px", height: "220px", borderRadius: "50%",
-            background: "radial-gradient(circle at center, rgba(223,255,0,0.16), transparent 65%)",
+            background: "radial-gradient(circle at center, rgba(255,255,255,0.06), transparent 65%)",
             filter: "blur(50px)",
           }} />
           <div style={{
@@ -1514,61 +1629,60 @@ export default function ToolPage() {
             <div style={{ fontSize: "clamp(9px, 3vw, 13px)", fontWeight: 800, letterSpacing: "0.3em", color: "rgba(255,255,255,0.92)", textTransform: "uppercase" }}>
                 STRENDEX
       </div>
-      <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.2em", color: "rgba(255,255,255,0.28)", textTransform: "uppercase", marginTop: "4px" }}>
+      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.04em", lineHeight: 1.2, whiteSpace: "nowrap", color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "3px" }}>
                 Hybrid Athlete Card
       </div>
             </div>
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] ${tierMeta[tier].pill}`}
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10px] font-bold tracking-[0.02em] ${tierMeta[tier].pill}`}
               style={{ backdropFilter: "blur(8px)" }}>
-              <span className="h-2 w-2 rounded-full bg-[#DFFF00]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
               {result ? result.tier : "—"}
             </span>
           </div>
 
           {/* Divider accent */}
-          <div style={{ marginTop: "20px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)" }} />
+          <div style={{ marginTop: "12px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)" }} />
 
           {/* Athlete name */}
-          <div style={{ marginTop: "16px" }}>
-            <div style={{ fontSize: "9px", letterSpacing: "0.22em", color: "rgba(255,255,255,0.25)", textTransform: "uppercase", marginBottom: "6px" }}>
+          <div style={{ marginTop: "10px" }}>
+            <div style={{ fontSize: "11px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginBottom: "4px" }}>
               Athlete
             </div>
             <div style={{ fontSize: "clamp(18px, 6vw, 26px)", fontWeight: 700, color: "white", letterSpacing: "-0.03em", lineHeight: 1.05, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {savedView ? savedView.displayName : "—"}
             </div>
-            <div style={{ fontSize: "clamp(8px, 2.5vw, 11px)", color: "rgba(255,255,255,0.38)", marginTop: "5px", letterSpacing: "0.06em" }}>
+            <div style={{ fontSize: "clamp(11px, 2.9vw, 13px)", lineHeight: 1.25, color: "rgba(255,255,255,0.8)", marginTop: "4px", letterSpacing: "0.06em" }}>
               {archetype ?? ""}
             </div>
           </div>
 
           {/* Score — hero */}
           <div style={{
-            marginTop: "20px", flex: 1,
+            marginTop: "12px", flex: 1,
             display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
             borderRadius: "20px",
-            border: "0.5px solid rgba(223,255,0,0.12)",
+            border: "0.5px solid rgba(255,255,255,0.1)",
             background: "linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0.01) 100%)",
             position: "relative", overflow: "hidden",
-            padding: "20px 0",
+            padding: "8px 0",
           }}>
             <div style={{
               position: "absolute", bottom: "-40px", left: "50%", transform: "translateX(-50%)",
               width: "200px", height: "200px", borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(223,255,0,0.1), transparent 68%)",
+              background: "radial-gradient(circle, rgba(255,255,255,0.04), transparent 68%)",
               filter: "blur(20px)", pointerEvents: "none",
             }} />
-            <div style={{ fontSize: "10px", letterSpacing: "0.3em", color: "rgba(255,255,255,0.22)", textTransform: "uppercase" }}>
+            <div style={{ fontSize: "12px", letterSpacing: "0.2em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
               Hybrid Score
             </div>
-            <div style={{
-      fontSize: "clamp(72px, 22vw, 100px)", fontWeight: 700, lineHeight: 0.9, letterSpacing: "-0.05em",
+            <div className="type-score" style={{
+      fontSize: "clamp(68px, 20vw, 92px)", lineHeight: 0.9,
       color: "#DFFF00", marginTop: "10px",
       WebkitTextFillColor: "#DFFF00",
-      textShadow: "0 0 60px rgba(223,255,0,0.22)",
             }}>
               {result ? result.hybridScore : "—"}
             </div>
-            <div style={{ fontSize: "10px", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase", marginTop: "10px" }}>
+            <div style={{ fontSize: "12px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "8px" }}>
               out of 100
             </div>
             {/*
@@ -1578,19 +1692,19 @@ export default function ToolPage() {
             */}
             {archetype && (
               <div style={{
-                marginTop: "16px", display: "inline-flex", alignItems: "center", gap: "7px",
-                borderRadius: "999px", border: "0.5px solid rgba(223,255,0,0.2)",
-                background: "rgba(223,255,0,0.08)", padding: "11px 20px",
-                fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(240,255,170,0.95)", letterSpacing: "0.02em", lineHeight: 1,
+                marginTop: "10px", display: "inline-flex", alignItems: "center", gap: "7px",
+                borderRadius: "999px", border: "0.5px solid rgba(255,255,255,0.15)",
+                background: "rgba(255,255,255,0.05)", padding: "9px 16px",
+                fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(255,255,255,0.9)", letterSpacing: "0.02em", lineHeight: 1,
               }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#DFFF00", boxShadow: "0 0 10px rgba(223,255,0,0.6)" }} />
+                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "rgba(255,255,255,0.6)" }} />
                 {archetype}
               </div>
             )}
           </div>
 
           {/* Stats row */}
-          <div style={{ marginTop: "14px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
+          <div style={{ marginTop: "10px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
             {/* The card describes the SAVED submission, not the live form. */}
             {[
               { k: "BW", v: savedView ? `${Math.round(savedView.bodyweight)} ${savedView.unitLabel}` : "—" },
@@ -1600,12 +1714,12 @@ export default function ToolPage() {
               <div key={x.k} style={{
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
                 borderRadius: "12px", border: "0.5px solid rgba(255,255,255,0.06)",
-                background: "rgba(255,255,255,0.02)", padding: "11px 8px",
+                background: "rgba(255,255,255,0.02)", padding: "9px 4px",
               }}>
-                <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.22)", lineHeight: 1, whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: "clamp(10px, 2.6vw, 11px)", letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.72)", lineHeight: 1, whiteSpace: "nowrap" }}>
                   {x.k}
                 </div>
-                <div style={{ fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 600, color: "rgba(255,255,255,0.78)", marginTop: "5px", lineHeight: 1, whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: "clamp(12px, 3.2vw, 14px)", fontWeight: 600, color: "rgba(255,255,255,0.95)", marginTop: "5px", lineHeight: 1, whiteSpace: "nowrap" }}>
                   {x.v}
                 </div>
               </div>
@@ -1613,12 +1727,12 @@ export default function ToolPage() {
           </div>
 
           {/* Footer */}
-          <div style={{ marginTop: "16px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(223,255,0,0.2), transparent)" }} />
-          <div style={{ marginTop: "12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase" }}>
+          <div style={{ marginTop: "10px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.12), transparent)" }} />
+          <div style={{ marginTop: "8px", lineHeight: 1.3, whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
       {siteLabel}
       </div>
-      <div style={{ fontSize: "clamp(7px, 2vw, 9px)", letterSpacing: "0.22em", color: "rgba(255,255,255,0.18)", textTransform: "uppercase" }}>
+      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
               {LEADERBOARD_PLACEMENT_AVAILABLE && result?.leaderboard
                 ? `#${result.leaderboard.rank} / ${result.leaderboard.total}`
                 : "CAN YOU BEAT THIS?"}
@@ -1633,8 +1747,8 @@ export default function ToolPage() {
                       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
                         <div className="flex items-center justify-between px-5 py-4">
                           <div>
-                            <div className="text-[10px] uppercase tracking-[0.25em] text-white/40">Tiers</div>
-                            <div className="mt-1 text-[16px] font-semibold text-white">Where your score sits</div>
+                            <div className="type-label text-white/65">Tiers</div>
+                            <div className="mt-1 text-base font-semibold text-white">Where your score sits</div>
                           </div>
                           {LEADERBOARD_PLACEMENT_AVAILABLE ? (
                             <Link
@@ -1648,7 +1762,7 @@ export default function ToolPage() {
 
                         <div className="border-t border-white/10">
                           <table className="w-full text-left text-sm">
-                            <thead className="bg-white/[0.03] text-[10px] uppercase tracking-widest text-white/40">
+                            <thead className="bg-white/[0.03] type-label text-white/65">
                               <tr>
                                 <th className="px-5 py-3 font-semibold">Tier</th>
                                 <th className="px-5 py-3 font-semibold">Score</th>
@@ -1692,37 +1806,33 @@ export default function ToolPage() {
         </div>
       </div>
 
-      {/* Mobile result bar: the saved score stays in reach while scrolling. */}
-      {hasResults && !isWorking && result && (
-        <div className="fixed inset-x-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] lg:hidden">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0E1014] px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-            <div className="flex min-w-0 items-center gap-2">
+      {/* Mobile result bar (floating glass, .sticky-glass in globals.css): the
+          saved score and the Blueprint stay in reach while scrolling. Hidden
+          while the inline Blueprint card is on screen;
+          the athlete card and the breakdown stay in the page ("See full
+          breakdown"). */}
+      {blueprintProps && result ? (
+        <div
+          aria-hidden={barHidden}
+          inert={barHidden}
+          data-shown={!barHidden}
+          className="sticky-glass lg:hidden"
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
+            <div className="flex min-w-0 items-baseline gap-2">
               <span className="text-xs text-white/60">Hybrid Score</span>
-              <span className="text-[16px] font-semibold tabular-nums text-[#DFFF00]">{result.hybridScore}</span>
-              <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[9px] font-semibold tracking-widest text-white/80">
-                {result.tier}
-              </span>
+              <span className="type-score text-[18px] text-accent">{result.hybridScore}</span>
             </div>
-
-            <div className="flex shrink-0 gap-2">
-              <button
-                type="button"
-                onClick={downloadFromBar}
-                className={`inline-flex min-h-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-white ${PRESS} ${FOCUS_RING}`}
-              >
-                Card
-              </button>
-              <button
-                type="button"
-                onClick={openDetailsFromBar}
-                className={`inline-flex min-h-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-white ${PRESS} ${FOCUS_RING}`}
-              >
-                Details
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => startBlueprint(router, blueprintProps, "sticky")}
+              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
+            >
+              Build my Blueprint
+            </button>
           </div>
         </div>
-      )}
+      ) : null}
     </section>
     </MotionConfig>
   );
@@ -1770,7 +1880,7 @@ function UnitToggle({
             value === u ? "bg-white text-black" : "text-white/70 hover:bg-white/[0.06]"
           }`}
         >
-          {u.toUpperCase()}
+          {u}
         </button>
       ))}
     </div>
@@ -1781,8 +1891,8 @@ function UnitToggle({
 function ResultPreview() {
   return (
     <div>
-      <h2 className="text-xl font-semibold text-white">Your Hybrid Score will appear here</h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-white/65">
+      <h2 className="type-h3 text-white">Your score shows up here.</h2>
+      <p className="mt-2 text-base leading-relaxed text-white/65">
         Complete the four steps to see:
       </p>
       <dl className="mt-4 divide-y divide-white/10 border-y border-white/10">
@@ -1826,12 +1936,15 @@ function StatTile({
   label,
   value,
   note,
+  side,
   compact = false,
   className = "",
 }: {
   label: string;
   value: string;
   note: string;
+  /** Colours the number: blue for strength, orange for endurance. */
+  side?: "strength" | "endurance";
   compact?: boolean;
   className?: string;
 }) {
@@ -1839,26 +1952,12 @@ function StatTile({
     <div className={`rounded-2xl border border-white/10 bg-black/20 p-4 ${className}`}>
       <div className="text-sm text-white/55">{label}</div>
       <div
-        className={`mt-1 font-semibold text-white ${compact ? "text-sm leading-snug" : "text-2xl tabular-nums"}`}
+        className={`mt-1 font-semibold ${side === "strength" ? "text-strength" : side === "endurance" ? "text-endurance" : "text-white"} ${compact ? "text-sm leading-snug" : "text-2xl tabular-nums"}`}
       >
         {value}
       </div>
       {note ? <div className="mt-1 text-xs leading-snug text-white/55">{note}</div> : null}
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-4 w-4 shrink-0 motion-safe:animate-spin"
-      fill="none"
-    >
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-    </svg>
   );
 }
 
@@ -1934,6 +2033,7 @@ function TextField({
       <input
         id={id}
         type="text"
+        enterKeyHint="go"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -1978,6 +2078,7 @@ function Field({
         id={id}
         type="number"
         inputMode="decimal"
+        enterKeyHint="go"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -1989,6 +2090,147 @@ function Field({
       {hint ? (
         <p id={`${id}-hint`} className="mt-1.5 text-sm text-white/55">
           {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Male or female. Scores are ranked within it, so it has to be chosen. */
+function SexField({
+  value,
+  onChange,
+  error,
+}: {
+  value: Sex | null;
+  onChange: (v: Sex) => void;
+  error?: string | null;
+}) {
+  const id = fieldId("sex");
+  return (
+    <div data-field className="scroll-mt-24">
+      <div id={`${id}-label`} className="mb-1.5 text-sm font-medium text-white/75">
+        Sex
+      </div>
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="grid grid-cols-2 gap-2"
+      >
+        {(["male", "female"] as const).map((option) => (
+          <button
+            key={option}
+            // An error about this field focuses its first option.
+            id={option === "male" ? id : undefined}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={`rounded-2xl border px-4 py-3.5 text-base font-semibold transition-colors duration-150 ${PRESS} ${FOCUS_RING} ${
+              value === option
+                ? "border-white bg-white text-black"
+                : `bg-black/30 text-white/70 hover:bg-white/[0.06] ${error ? "border-white/60" : "border-white/10"}`
+            }`}
+          >
+            {SEX_LABEL[option]}
+          </button>
+        ))}
+      </div>
+      {error ? <FieldError id={`${id}-error`} message={error} /> : null}
+    </div>
+  );
+}
+
+/**
+ * One lift: the single max field, or — when picked under "Don't know your
+ * max?" — weight × reps with the estimated max shown under it. In reps mode the weight input keeps the lift's own field id, so a range
+ * error on the estimated max points at the weight the athlete typed.
+ */
+function LiftField({
+  lift,
+  unitSystem,
+  mode,
+  weight,
+  onWeightChange,
+  reps,
+  onRepsChange,
+  estimate,
+  error,
+  repsError,
+}: {
+  lift: Lift;
+  unitSystem: UnitSystem;
+  mode: LiftMode;
+  weight: string;
+  onWeightChange: (v: string) => void;
+  reps: string;
+  onRepsChange: (v: string) => void;
+  estimate: string;
+  error: string | null;
+  repsError: string | null;
+}) {
+  const id = fieldId(lift);
+  const repsId = fieldId(`${lift}_reps`);
+  const unitLabel = unitSystem;
+  // Too many reps is said as soon as it is typed; other reps problems wait for Continue.
+  const typedReps = mode === "reps" && reps.trim() ? parseReps(reps) : null;
+  const liveRepsError = typedReps && !typedReps.ok && typedReps.message === REPS_TOO_HIGH_MESSAGE ? typedReps.message : null;
+  const repsProblem = repsError ?? liveRepsError;
+  const shownError = repsProblem ?? error;
+  const errorId = repsProblem ? `${repsId}-error` : `${id}-error`;
+  const estimateId = `${id}-estimate`;
+  const describedByIds = [shownError ? errorId : null, mode === "reps" && estimate ? estimateId : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
+
+  return (
+    <div data-field className="scroll-mt-24">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-white/75">
+        {mode === "reps" ? `${LIFT_LABEL[lift]} weight (${unitLabel})` : `${LIFT_LABEL[lift]} (${unitLabel})`}
+      </label>
+
+      <div className={mode === "reps" ? "grid grid-cols-[1fr_6.5rem] gap-2" : ""}>
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          enterKeyHint={lift === "deadlift" && mode === "max" ? "go" : "next"}
+          value={weight}
+          placeholder={LIFT_PLACEHOLDER[unitSystem][lift]}
+          onChange={(e) => onWeightChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedByIds}
+          className={`${INPUT} ${error ? INPUT_ERROR : INPUT_OK}`}
+        />
+        {mode === "reps" ? (
+          <div className="relative">
+          <input
+            id={repsId}
+            type="number"
+            inputMode="numeric"
+            enterKeyHint={lift === "deadlift" ? "go" : "next"}
+            min={1}
+            max={10}
+            step={1}
+            value={reps}
+            placeholder="5"
+            aria-label={`${LIFT_LABEL[lift]} reps (1–10)`}
+            onChange={(e) => onRepsChange(e.target.value)}
+            aria-invalid={repsProblem ? true : undefined}
+            aria-describedby={describedByIds}
+            className={`${INPUT} ${repsProblem ? INPUT_ERROR : INPUT_OK} pr-12 tabular-nums`}
+          />
+          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-white/45">
+            reps
+          </span>
+          </div>
+        ) : null}
+      </div>
+
+      {shownError ? <FieldError id={errorId} message={shownError} /> : null}
+      {mode === "reps" && estimate && !shownError ? (
+        <p id={estimateId} className="mt-1.5 text-sm text-white/55">
+          Estimated max: <span className="font-semibold tabular-nums text-white">{estimate} {unitSystem}</span>
         </p>
       ) : null}
     </div>
@@ -2040,7 +2282,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
       ),
     },
     "ENDURANCE-LEANING HYBRID": {
-      label: "Endurance Leaning",
+      label: "Endurance-leaning hybrid",
       ring: "border-white/15",
       bg: "bg-white/[0.04] text-white/80",
       icon: (
@@ -2051,7 +2293,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
       ),
     },
     "STRENGTH-LEANING HYBRID": {
-      label: "Strength Leaning",
+      label: "Strength-leaning hybrid",
       ring: "border-white/15",
       bg: "bg-white/[0.04] text-white/80",
       icon: (
@@ -2076,7 +2318,7 @@ function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-widest ${m.ring} ${m.bg}`}
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 type-label ${m.ring} ${m.bg}`}
       title={m.label}
     >
       <span className="grid place-items-center">{m.icon}</span>

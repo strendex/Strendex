@@ -15,16 +15,16 @@ import {
   DISPLAY_NAME,
   IDEMPOTENCY_KEY,
   MAX_LIFT_RATIO,
-  SUBMISSION_CANONICAL_ENDURANCE_SECONDS,
+  SCORE_VERSION,
   UNIT_SYSTEMS,
   VALIDATION_BOUNDS,
   VISIBILITIES,
 } from "./constants";
+import { engineFor } from "./engines";
 import { ScoringError } from "./errors";
 import {
   RUN_DISTANCES,
   isRunDistance,
-  toCanonicalEnduranceSeconds,
   toKilograms,
 } from "./units";
 import type {
@@ -33,6 +33,7 @@ import type {
   UnitSystem,
   Visibility,
 } from "./types";
+import { isSex, type Sex } from "./v3/strength";
 
 export function isPlainObject(
   value: unknown,
@@ -112,6 +113,13 @@ export function parseRunDistance(value: unknown): RunDistance {
       "Run distance must be one of 3mi, 5k, 10k, half, marathon.",
       "run_distance",
     );
+  }
+  return value;
+}
+
+export function parseSex(value: unknown): Sex {
+  if (!isSex(value)) {
+    throw new ScoringError("MISSING_FIELD", "Sex must be 'male' or 'female'.", "sex");
   }
   return value;
 }
@@ -200,6 +208,8 @@ function checkRatio(
  * form. Throws ScoringError on the first problem found.
  */
 export function parseCanonicalBenchmark(input: {
+  /** Read only by score versions that rank within sex. */
+  sex?: unknown;
   unitSystem: unknown;
   bodyweight: unknown;
   bench: unknown;
@@ -207,7 +217,9 @@ export function parseCanonicalBenchmark(input: {
   deadlift: unknown;
   runDistance: unknown;
   runSeconds: unknown;
-}): CanonicalBenchmark {
+}, scoreVersion: string = SCORE_VERSION): CanonicalBenchmark {
+  const engine = engineFor(scoreVersion);
+  const sex = engine.usesSex ? { sex: parseSex(input.sex) } : {};
   const unitSystem = parseUnitSystem(input.unitSystem);
 
   const bodyweight = requireFiniteNumber(
@@ -281,12 +293,13 @@ export function parseCanonicalBenchmark(input: {
   // not. Deliberately NOT VALIDATION_BOUNDS.canonicalEnduranceSeconds, which is
   // the reference-dataset eligibility bound.
   const canonicalEnduranceSeconds = requireWithin(
-    toCanonicalEnduranceSeconds(runSeconds, runDistance),
-    SUBMISSION_CANONICAL_ENDURANCE_SECONDS,
+    engine.runToStored(runSeconds, runDistance),
+    engine.storedRange,
     "run_seconds",
   );
 
   return {
+    ...sex,
     unitSystem,
     originalBodyweight: bodyweight,
     originalBench: bench,

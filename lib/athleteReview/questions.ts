@@ -3,8 +3,15 @@
 // Pure module — no I/O.
 
 import type { AssessmentAnswers, GoalOption, UnitSystem } from "./types";
+import { CONFIRMATIONS } from "./confirmations";
+import { LIMITER_NOTICES } from "./safetyCopy";
+import { weeklyRunVolumeOptions, type DistanceUnit } from "./runVolume";
 
-export type QuestionKind = "options" | "count" | "number" | "shorttext" | "freetext";
+/** The questionnaire's steps, in order. */
+export const STEPS = [1, 2, 3, 4] as const;
+export type StepNumber = (typeof STEPS)[number];
+
+export type QuestionKind = "options" | "count" | "number" | "shorttext";
 
 export type QuestionOption = {
   value: string;
@@ -12,21 +19,34 @@ export type QuestionOption = {
   labelImperial?: string; // shown instead of label when the athlete uses lb/mi
 };
 
+/** Kilometre labels for the weekly running buckets, miles as the imperial label. */
+const WEEKLY_RUN_OPTIONS: QuestionOption[] = weeklyRunVolumeOptions("km").map((km, i) => ({
+  value: km.value,
+  label: km.label,
+  labelImperial: weeklyRunVolumeOptions("mi")[i].label,
+}));
+
 export type QuestionDef = {
   id: keyof AssessmentAnswers;
-  step: 1 | 2 | 3 | 4 | 5;
+  step: StepNumber;
   kind: QuestionKind;
   label: string;
   helper?: string;
   required: boolean; // required when visible
   options?: QuestionOption[];
+  /** Said under the question when that option is chosen. */
+  notices?: Readonly<Record<string, string>>;
   min?: number; // count / number kinds
   max?: number;
-  maxLength?: number; // shorttext / freetext kinds
+  maxLength?: number; // shorttext kind
   placeholder?: string;
   showIf?: (answers: Partial<AssessmentAnswers>) => boolean;
   // For questions whose choices depend on earlier answers (secondary goal).
   excludeValue?: (answers: Partial<AssessmentAnswers>) => string | null;
+  /** Shows a km / mi switch that changes the option labels, never the stored value. */
+  distanceUnitToggle?: true;
+  /** Short option labels: two columns on phones too, to cut scrolling. */
+  compact?: true;
 };
 
 export const GOAL_OPTIONS: QuestionOption[] = [
@@ -43,16 +63,29 @@ export const GOAL_OPTIONS: QuestionOption[] = [
 const isEnduranceGoal = (a: Partial<AssessmentAnswers>) =>
   a.primaryGoal === "endurance" || a.primaryGoal === "race_prep";
 
+/** Only a race with a set distance has a target time that can be checked. */
+const hasTimedRace = (a: Partial<AssessmentAnswers>) =>
+  isEnduranceGoal(a) &&
+  (a.targetEvent === "5k" || a.targetEvent === "10k" || a.targetEvent === "half" || a.targetEvent === "marathon");
+
+/** "Overall strength" names no lift, so there is no one weight to aim for. */
+const hasOnePriorityLift = (a: Partial<AssessmentAnswers>) =>
+  a.primaryGoal === "strength" && a.priorityLift !== undefined && a.priorityLift !== "overall";
+
 export const QUESTIONS: QuestionDef[] = [
   // ---- Step 1 · Athlete context ----
   {
     id: "ageRange",
+    compact: true,
     step: 1,
     kind: "options",
-    label: "Age range",
+    label: "How old are you?",
+    helper: "You must be 16 or older to use Strendex.",
     required: true,
     options: [
-      { value: "u18", label: "Under 18" },
+      { value: "u16", label: "Under 16" },
+      // The stored value is older than the label: it always meant "under 18".
+      { value: "u18", label: "16–17" },
       { value: "18_24", label: "18–24" },
       { value: "25_34", label: "25–34" },
       { value: "35_44", label: "35–44" },
@@ -62,9 +95,10 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "trainingYears",
+    compact: true,
     step: 1,
     kind: "options",
-    label: "Years of consistent training",
+    label: "How long have you trained consistently?",
     required: true,
     options: [
       { value: "u1", label: "Under 1 year" },
@@ -78,7 +112,7 @@ export const QUESTIONS: QuestionDef[] = [
     id: "background",
     step: 1,
     kind: "options",
-    label: "Primary athletic background",
+    label: "What's your training background?",
     required: true,
     options: [
       { value: "strength", label: "Strength training" },
@@ -97,7 +131,8 @@ export const QUESTIONS: QuestionDef[] = [
     id: "strengthSessions",
     step: 2,
     kind: "count",
-    label: "Strength sessions per week",
+    label: "How many strength sessions do you do per week?",
+    helper: "Lifting or resistance sessions in a typical week",
     required: true,
     min: 0,
     max: 7,
@@ -106,7 +141,8 @@ export const QUESTIONS: QuestionDef[] = [
     id: "enduranceSessions",
     step: 2,
     kind: "count",
-    label: "Running or endurance sessions per week",
+    label: "How many endurance sessions do you do per week?",
+    helper: "Runs, rides, rows or conditioning sessions",
     required: true,
     min: 0,
     max: 7,
@@ -115,36 +151,31 @@ export const QUESTIONS: QuestionDef[] = [
     id: "weeklyRunVolume",
     step: 2,
     kind: "options",
-    label: "Average weekly running distance",
+    label: "How far do you run per week, on average?",
     required: true,
-    options: [
-      { value: "none", label: "None" },
-      { value: "u10", label: "Under 10 km", labelImperial: "Under 6 mi" },
-      { value: "10_20", label: "10–20 km", labelImperial: "6–12 mi" },
-      { value: "21_35", label: "21–35 km", labelImperial: "13–22 mi" },
-      { value: "36_50", label: "36–50 km", labelImperial: "23–31 mi" },
-      { value: "50p", label: "Over 50 km", labelImperial: "Over 31 mi" },
-    ],
+    options: WEEKLY_RUN_OPTIONS,
+    distanceUnitToggle: true,
   },
   {
     id: "sessionDuration",
+    compact: true,
     step: 2,
     kind: "options",
-    label: "Typical session duration",
+    label: "How long is a typical session?",
     required: true,
     options: [
-      { value: "u30", label: "Under 30 minutes" },
-      { value: "30_45", label: "30–45 minutes" },
-      { value: "46_60", label: "46–60 minutes" },
-      { value: "61_90", label: "61–90 minutes" },
-      { value: "90p", label: "Over 90 minutes" },
+      { value: "u30", label: "Under 30 min" },
+      { value: "30_45", label: "30–45 min" },
+      { value: "46_60", label: "46–60 min" },
+      { value: "61_90", label: "61–90 min" },
+      { value: "90p", label: "Over 90 min" },
     ],
   },
   {
     id: "programming",
     step: 2,
     kind: "options",
-    label: "Current programming structure",
+    label: "How is your training set up right now?",
     required: true,
     options: [
       { value: "structured", label: "Following a structured program" },
@@ -156,9 +187,10 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "consistency",
+    compact: true,
     step: 2,
     kind: "options",
-    label: "Consistency over the last eight weeks",
+    label: "How consistent have you been over the last 8 weeks?",
     required: true,
     options: [
       { value: "very", label: "Very consistent" },
@@ -174,7 +206,7 @@ export const QUESTIONS: QuestionDef[] = [
     id: "primaryGoal",
     step: 3,
     kind: "options",
-    label: "Primary goal",
+    label: "What's your main goal?",
     required: true,
     options: GOAL_OPTIONS,
   },
@@ -182,43 +214,18 @@ export const QUESTIONS: QuestionDef[] = [
     id: "secondaryGoal",
     step: 3,
     kind: "options",
-    label: "Secondary goal",
+    label: "What's your second goal?",
     helper: "Optional",
     required: false,
     options: GOAL_OPTIONS,
     excludeValue: (a) => a.primaryGoal ?? null,
   },
   {
-    id: "timeline",
-    step: 3,
-    kind: "options",
-    label: "Target timeline",
-    required: true,
-    options: [
-      { value: "4_6w", label: "4–6 weeks" },
-      { value: "8_12w", label: "8–12 weeks" },
-      { value: "3_6m", label: "3–6 months" },
-      { value: "6_12m", label: "6–12 months" },
-      { value: "none", label: "No fixed deadline" },
-    ],
-  },
-  {
-    id: "targetHybridScore",
-    step: 3,
-    kind: "number",
-    label: "Target Hybrid Score",
-    helper: "Optional",
-    required: false,
-    min: 1,
-    max: 100,
-    placeholder: "e.g. 75",
-    showIf: (a) => a.primaryGoal === "raise_score",
-  },
-  {
     id: "priorityLift",
+    compact: true,
     step: 3,
     kind: "options",
-    label: "Priority lift",
+    label: "Which lift matters most to you?",
     required: true,
     options: [
       { value: "bench", label: "Bench" },
@@ -232,19 +239,19 @@ export const QUESTIONS: QuestionDef[] = [
     id: "targetLiftValue",
     step: 3,
     kind: "number",
-    label: "Target lift",
-    helper: "Optional — in your working units",
+    label: "What weight are you aiming to lift?",
+    helper: "Optional · in your calculator unit",
     required: false,
     min: 20,
     max: 1000,
     placeholder: "e.g. 225",
-    showIf: (a) => a.primaryGoal === "strength",
+    showIf: hasOnePriorityLift,
   },
   {
     id: "targetEvent",
     step: 3,
     kind: "options",
-    label: "Target distance or event",
+    label: "What distance or event are you training for?",
     required: true,
     options: [
       { value: "5k", label: "5K" },
@@ -260,12 +267,12 @@ export const QUESTIONS: QuestionDef[] = [
     id: "targetTime",
     step: 3,
     kind: "shorttext",
-    label: "Target time",
-    helper: "Optional — e.g. 22:30",
+    label: "What's your target time?",
+    helper: "Optional · e.g. 22:30, or 3:30:00 for longer races",
     required: false,
     maxLength: 12,
-    placeholder: "mm:ss",
-    showIf: isEnduranceGoal,
+    placeholder: "22:30",
+    showIf: hasTimedRace,
   },
 
   // ---- Step 4 · Recovery and constraints ----
@@ -273,16 +280,17 @@ export const QUESTIONS: QuestionDef[] = [
     id: "daysAvailable",
     step: 4,
     kind: "count",
-    label: "Days available to train per week",
+    label: "How many days can you train per week?",
     required: true,
     min: 1,
     max: 7,
   },
   {
     id: "sleepHours",
+    compact: true,
     step: 4,
     kind: "options",
-    label: "Average sleep per night",
+    label: "How much do you sleep a night?",
     required: true,
     options: [
       { value: "u5", label: "Under 5 hours" },
@@ -295,9 +303,10 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "sleepQuality",
+    compact: true,
     step: 4,
     kind: "options",
-    label: "Sleep quality",
+    label: "How's your sleep quality?",
     required: true,
     options: [
       { value: "poor", label: "Poor" },
@@ -309,9 +318,10 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "stress",
+    compact: true,
     step: 4,
     kind: "options",
-    label: "Current life stress",
+    label: "What's your stress level right now?",
     required: true,
     options: [
       { value: "very_low", label: "Very low" },
@@ -323,9 +333,10 @@ export const QUESTIONS: QuestionDef[] = [
   },
   {
     id: "recovery",
+    compact: true,
     step: 4,
     kind: "options",
-    label: "Current recovery",
+    label: "How's your recovery right now?",
     required: true,
     options: [
       { value: "poor", label: "Poor" },
@@ -339,7 +350,7 @@ export const QUESTIONS: QuestionDef[] = [
     id: "mainConstraint",
     step: 4,
     kind: "options",
-    label: "Main constraint",
+    label: "What limits your training most?",
     required: true,
     options: [
       { value: "time", label: "Time" },
@@ -352,64 +363,38 @@ export const QUESTIONS: QuestionDef[] = [
       { value: "priorities", label: "Competing priorities" },
       { value: "unsure", label: "Unsure" },
     ],
-  },
-  {
-    id: "injuryNote",
-    step: 4,
-    kind: "freetext",
-    label: "Briefly describe how it affects your training",
-    helper:
-      "Optional. Do not include private medical details — this only makes guidance more conservative.",
-    required: false,
-    maxLength: 400,
-    showIf: (a) => a.mainConstraint === "injury",
-  },
-
-  // ---- Step 5 · Final context ----
-  {
-    id: "holdingBack",
-    step: 5,
-    kind: "freetext",
-    label: "What do you feel is currently holding you back?",
-    helper: "Optional",
-    required: false,
-    maxLength: 500,
+    notices: LIMITER_NOTICES,
   },
 ];
 
 export const STEP_META: Record<
-  1 | 2 | 3 | 4 | 5,
+  StepNumber,
   { kicker: string; title: string; sub: string }
 > = {
   1: {
-    kicker: "STEP 1 · CONTEXT",
-    title: "About you as an athlete",
-    sub: "Training age and background change what a realistic next block looks like.",
+    kicker: "Athlete",
+    title: "About you",
+    sub: "Your experience sets what's realistic.",
   },
   2: {
-    kicker: "STEP 2 · TRAINING",
-    title: "How you train right now",
-    sub: "Your current volume and structure show where the easiest gains are hiding.",
+    kicker: "Training",
+    title: "Your training now",
+    sub: "This is your starting point.",
   },
   3: {
-    kicker: "STEP 3 · GOALS",
-    title: "What you're working toward",
-    sub: "Your goal decides which lever matters most for your Hybrid Score.",
+    kicker: "Goals",
+    title: "Your goals",
+    sub: "This sets your plan's focus.",
   },
   4: {
-    kicker: "STEP 4 · RECOVERY",
-    title: "Recovery and constraints",
-    sub: "Recovery capacity sets how much new training you can actually absorb.",
-  },
-  5: {
-    kicker: "STEP 5 · REVIEW",
-    title: "Final context",
-    sub: "Anything else that should shape your review, then confirm your inputs.",
+    kicker: "Schedule",
+    title: "Recovery",
+    sub: "This sets how many days you train.",
   },
 };
 
 export function visibleQuestions(
-  step: 1 | 2 | 3 | 4 | 5,
+  step: StepNumber,
   answers: Partial<AssessmentAnswers>,
 ): QuestionDef[] {
   return QUESTIONS.filter(
@@ -417,39 +402,101 @@ export function visibleQuestions(
   );
 }
 
-export function isStepComplete(
-  step: 1 | 2 | 3 | 4 | 5,
-  answers: Partial<AssessmentAnswers>,
-): boolean {
-  return visibleQuestions(step, answers).every((q) => {
-    if (!q.required) return true;
-    const v = answers[q.id];
-    if (q.kind === "count" || q.kind === "number") {
-      return typeof v === "number" && Number.isFinite(v);
-    }
-    return typeof v === "string" && v.length > 0;
-  });
+function isAnswered(q: QuestionDef, answers: Partial<AssessmentAnswers>): boolean {
+  const v = answers[q.id];
+  if (q.kind === "count" || q.kind === "number") {
+    return typeof v === "number" && Number.isFinite(v);
+  }
+  return typeof v === "string" && v.length > 0;
 }
 
+/** Required questions on this step that are visible and still unanswered, in order. */
+export function missingRequired(
+  step: StepNumber,
+  answers: Partial<AssessmentAnswers>,
+): QuestionDef["id"][] {
+  return visibleQuestions(step, answers)
+    .filter((q) => q.required && !isAnswered(q, answers))
+    .map((q) => q.id);
+}
+
+/** The first unanswered question below `from` on this step, optional ones included. */
+export function nextUnanswered(
+  step: StepNumber,
+  answers: Partial<AssessmentAnswers>,
+  from: string,
+): QuestionDef | null {
+  const questions = visibleQuestions(step, answers);
+  const at = questions.findIndex((q) => q.id === from);
+  return questions.slice(at + 1).find((q) => !isAnswered(q, answers)) ?? null;
+}
+
+export function isStepComplete(
+  step: StepNumber,
+  answers: Partial<AssessmentAnswers>,
+): boolean {
+  return missingRequired(step, answers).length === 0;
+}
+
+/** Someone under 16 cannot use Strendex: the questionnaire stops at that answer. */
+export function isTooYoung(answers: Partial<AssessmentAnswers>): boolean {
+  return answers.ageRange === "u16";
+}
+
+/** Every required question on every step is answered, by someone old enough. */
+export function isQuestionnaireComplete(answers: Partial<AssessmentAnswers>): boolean {
+  return !isTooYoung(answers) && STEPS.every((step) => isStepComplete(step, answers));
+}
+
+/**
+ * An option's label. `unit` picks the imperial label when it is "lb" or "mi":
+ * the calculator's unit system, or the distance unit chosen on a question with
+ * a km / mi switch. Labels only — the stored value never changes.
+ */
 export function optionLabel(
   q: QuestionDef,
   value: unknown,
-  unitSystem: UnitSystem = "lb",
+  unit: UnitSystem | DistanceUnit = "lb",
 ): string {
   const opt = q.options?.find((o) => o.value === value);
   if (!opt) return String(value ?? "—");
-  return unitSystem === "lb" && opt.labelImperial ? opt.labelImperial : opt.label;
+  const imperial = unit === "lb" || unit === "mi";
+  return imperial && opt.labelImperial ? opt.labelImperial : opt.label;
 }
 
 // ---- Server-side validation ----
 
-function sanitizeFreeText(raw: unknown, maxLength: number): string | null {
+/**
+ * Questions no longer asked. Saved answers, open tabs and paid orders can still
+ * carry them, so they are ignored, whatever their value, instead of refused.
+ */
+const RETIRED_ANSWER_IDS: ReadonlySet<string> = new Set(["timeline", "injuryNote", "holdingBack", "targetHybridScore"]);
+
+/** Still asked, but no longer after this other answer: the same rule applies. */
+const RETIRED_COMBINATIONS: readonly { id: string; when: (a: Record<string, unknown>) => boolean }[] = [
+  { id: "targetLiftValue", when: (a) => a.priorityLift === "overall" },
+  { id: "targetTime", when: (a) => a.targetEvent === "hyrox" || a.targetEvent === "general" },
+];
+
+/** The answers without anything that is no longer asked. */
+export function withoutRetiredAnswers(answers: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(answers).filter(
+      ([id]) => !RETIRED_ANSWER_IDS.has(id) && !RETIRED_COMBINATIONS.some((r) => r.id === id && r.when(answers)),
+    ),
+  );
+}
+
+function sanitizeText(raw: unknown, maxLength: number): string | null {
   if (typeof raw !== "string") return null;
   const cleaned = raw
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, maxLength);
+    .slice(0, maxLength)
+    // Again: the cut can leave a space. Cleaning must be idempotent, because a
+    // paid snapshot is cleaned a second time when it is read back.
+    .trimEnd();
   return cleaned.length > 0 ? cleaned : null;
 }
 
@@ -461,9 +508,9 @@ export function validateAnswers(
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { ok: false, error: "Assessment answers must be an object." };
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = withoutRetiredAnswers(raw as Record<string, unknown>);
 
-  const knownIds = new Set<string>(QUESTIONS.map((q) => q.id));
+  const knownIds = new Set<string>([...QUESTIONS, ...CONFIRMATIONS].map((q) => q.id));
   for (const key of Object.keys(obj)) {
     if (!knownIds.has(key)) {
       return { ok: false, error: "Assessment contains unexpected fields." };
@@ -513,13 +560,22 @@ export function validateAnswers(
       }
       out[q.id] = q.kind === "count" ? Math.round(n) : n;
     } else {
-      // shorttext / freetext
-      const cleaned = sanitizeFreeText(value, q.maxLength ?? 500);
+      // shorttext
+      const cleaned = sanitizeText(value, q.maxLength ?? 500);
       if (typeof value === "string" && value.length > (q.maxLength ?? 500) * 2) {
         return { ok: false, error: `Answer for "${q.id}" is too long.` };
       }
       if (cleaned !== null) out[q.id] = cleaned;
     }
+  }
+
+  // A tick may be missing here; checkout is what insists on it (saleCheck.ts).
+  for (const c of CONFIRMATIONS) {
+    if (obj[c.id] === undefined) continue;
+    if (obj[c.id] !== true || !c.when(out as Partial<AssessmentAnswers>)) {
+      return { ok: false, error: `Unexpected answer for "${c.id}".` };
+    }
+    out[c.id] = true;
   }
 
   return { ok: true, answers: out as AssessmentAnswers };

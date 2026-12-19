@@ -4,6 +4,7 @@ import BalanceStory from "@/components/home/BalanceStory";
 import HowItWorks from "@/components/home/HowItWorks";
 import AthleteReviewPreview from "@/components/home/AthleteReviewPreview";
 import FinalCTA from "@/components/home/FinalCTA";
+import MobileStickyCta from "@/components/home/MobileStickyCta";
 
 export const metadata = {
   title: "STRENDEX | Hybrid Athlete Assessment",
@@ -41,6 +42,9 @@ export default function Home() {
         <AthleteReviewPreview />
         <FinalCTA />
       </div>
+
+      {/* Phones: "Test yourself" stays in reach between the hero and the close. */}
+      <MobileStickyCta />
     </>
   );
 }
