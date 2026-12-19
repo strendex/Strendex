@@ -1,4 +1,4 @@
-// Blueprint v2 text (prompt bp-v3.1): the code-written lead, the storyline,
+// Blueprint v2 text (prompt bp-v3.0): the code-written lead, the storyline,
 // what the model is sent, the prompt, the validators' refusals (the model's
 // opening passage, and the template's summary and why), the template fallback,
 // and a v2 report built and stored for every sample athlete with a mocked
@@ -44,7 +44,7 @@ import {
   validateOpening,
   type AiTextErrorCode,
 } from "../lib/blueprint/aiText/validate";
-import { APPROVED_OPENINGS, BASE_ANSWERS, SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, sampleResult, type SampleId } from "../lib/blueprint/devSample";
+import { BASE_ANSWERS, SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, sampleResult, type SampleId } from "../lib/blueprint/devSample";
 import { isBlueprintV2Result } from "../lib/blueprint/reportTypes";
 import { MAX_REPORT_BYTES, runGeneration } from "../lib/server/blueprint/delivery";
 import { prepareBlueprint, writeAiText } from "../lib/server/blueprint/generateReport";
@@ -330,8 +330,8 @@ describe("what the model is sent", () => {
 // ---- The prompt -------------------------------------------------------------------
 
 describe("the prompt", () => {
-  it("is version bp-v3.1 and asks for one passage of three or four paragraphs only", () => {
-    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v3.1");
+  it("is version bp-v3.0 and asks for one passage of three or four paragraphs only", () => {
+    assert.equal(AI_TEXT_PROMPT_VERSION, "bp-v3.0");
     assert.deepEqual(AI_TEXT_JSON_SCHEMA.required, ["paragraphs"]);
     assert.deepEqual(Object.keys(AI_TEXT_JSON_SCHEMA.properties), ["paragraphs"]);
     assert.equal(AI_TEXT_JSON_SCHEMA.additionalProperties, false);
@@ -349,76 +349,18 @@ describe("the prompt", () => {
     assert.match(AI_TEXT_SYSTEM_PROMPT, /a shorter passage is better than padding/);
   });
 
-  it("gives the week's split and the insights as reasons to use, and no others", () => {
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /how they train now \(FACTS\.now\) against the plan \(FACTS\.focus\), and the storyline insights, are real reasons, and they are yours to use/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /say plainly what they mean for this athlete/);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Those are your only reasons\./);
-  });
-
-  it("bans talk of what it does not know, and stock lines", () => {
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Never write about what you do not know, what FACTS leave out, or what cannot be explained, and never say that you are not guessing or inventing anything\./);
-    for (const line of ["builds on the side that already leads", "close the gap", "the direction this block is working toward", "feel more manageable", "the prescribed work"]) {
-      assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(line), line);
-    }
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Write every line fresh from this athlete's FACTS, so that no two athletes read the same\./);
-  });
-
   it("forbids reasons the facts do not give, and any comment on the reader's body", () => {
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /every reason you give must come from FACTS/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /sleep, stress, diet, age, body, experience, years of training, background, session length, how consistent they are/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /Never comment on their body, frame, build, weight, size or physique/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /choose exercises/);
     assert.match(AI_TEXT_SYSTEM_PROMPT, /Do not name any exercise except FACTS\.focus\.priorityLift/);
   });
 
-  it("shows one example for each kind of athlete, whole, and none of the owner's approved passages", () => {
-    assert.deepEqual(OPENING_STYLE_EXAMPLES.map((e) => e.type), ["strength-dominant", "endurance-dominant", "balanced"]);
-    for (const e of OPENING_STYLE_EXAMPLES) assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(e.paragraphs.join("\n\n")), e.type);
-    assert.match(AI_TEXT_SYSTEM_PROMPT, /Example A \(strength-dominant\)[\s\S]*Example B \(endurance-dominant\)[\s\S]*Example C \(balanced\)/);
-    for (const id of ["b", "e"] as const) {
-      for (const p of APPROVED_OPENINGS[id]!) assert.ok(!AI_TEXT_SYSTEM_PROMPT.includes(p.slice(0, 60)), `${id} is not shown: the model would copy it`);
-    }
-  });
-
-  it("each example passes the validator, for facts matching its situation", () => {
-    const [A, B, C] = OPENING_STYLE_EXAMPLES;
-    const b0 = factsFor("b");
-    const factsA = withStory(
-      b0,
-      [
-        { kind: "session_change", lifting: { now: 5, plan: 3 }, running: { now: 1, plan: 2 } },
-        { kind: "score_lever", planFollows: "goal", lever: "running" },
-      ],
-      {
-        athlete: { ...b0.athlete, currentLiftSessions: 5, currentRunSessions: 1 },
-        scores: { leadingSide: "strength", trailingSide: "endurance", strengthPercentile: 95, endurancePercentile: 50 },
-        insights: { ...b0.insights, gap: "far", goalVsScore: { planFollows: "goal", biggestScoreLever: "running" } },
-      },
-      { daysAvailable: 5, liftSessions: 3, runSessions: 2, priorityLift: "deadlift", builds: "lifting", holdsSteady: "running", chosenBecause: "goal" },
-    );
-    const c0 = factsFor("c");
-    const factsB = withStory(
-      c0,
-      [{ kind: "session_change", lifting: { now: 0, plan: 1 }, running: { now: 6, plan: 5 } }],
-      { athlete: { ...c0.athlete, currentLiftSessions: 0, currentRunSessions: 6 }, insights: { ...c0.insights, gap: "far" } },
-      { daysAvailable: 6, liftSessions: 1, runSessions: 5, priorityLift: null, builds: "running", holdsSteady: "lifting", chosenBecause: "goal" },
-    );
-    const a0 = factsFor("a");
-    const factsC = withStory(
-      a0,
-      [
-        { kind: "score_lever", planFollows: "close_profile", lever: "lifting" },
-        { kind: "running_volume", vsNow: "more_than_now" },
-      ],
-      {
-        athlete: { ...a0.athlete, goal: "Raise my Hybrid Score", currentLiftSessions: 2, currentRunSessions: 2 },
-        insights: { ...a0.insights, goalVsScore: { planFollows: "close_profile", biggestScoreLever: "lifting" } },
-      },
-      { daysAvailable: 4, liftSessions: 2, runSessions: 2, priorityLift: null, builds: "both", holdsSteady: "nothing", chosenBecause: "close_profile" },
-    );
-    assert.equal(factsC.scores.leadingSide, "balanced", "fixture: C is a balanced athlete");
-    for (const [example, facts] of [[A, factsA], [B, factsB], [C, factsC]] as const) {
-      assert.deepEqual(validateOpening({ paragraphs: example.paragraphs }, facts), { ok: true, paragraphs: [...example.paragraphs] }, example.type);
-    }
+  it("shows the two approved examples, whole", () => {
+    assert.equal(OPENING_STYLE_EXAMPLES.length, 2);
+    for (const e of OPENING_STYLE_EXAMPLES) assert.ok(AI_TEXT_SYSTEM_PROMPT.includes(e.paragraphs.join("\n\n")), e.sample);
+    assert.match(AI_TEXT_SYSTEM_PROMPT, /Example A\. Strength goal[\s\S]*Example B\. General athleticism goal/);
   });
 });
 
@@ -530,7 +472,7 @@ describe("the validator", () => {
   // The template's checks; the opening passage has its own (below), and
   // together they use every code.
   it("has a case for every code it can give", () => {
-    const opening = new Set<AiTextErrorCode>(["paragraphs", "length_opening", "unsupported_cause", "mentions_body", "rule_narration"]);
+    const opening = new Set<AiTextErrorCode>(["paragraphs", "length_opening", "unsupported_cause", "mentions_body"]);
     assert.deepEqual(new Set(cases.map(([, , code]) => code)), new Set(AI_TEXT_ERROR_CODES.filter((c) => !opening.has(c))));
   });
 });
@@ -540,9 +482,8 @@ describe("the validator", () => {
 describe("the opening passage validator", () => {
   const b = factsFor("b"); // strength goal, lifting 4 → 2, running is the lever; no structure insight
   const e = factsFor("e"); // injury, run/walk, trained without a consistent plan
-  const EX_B = APPROVED_OPENINGS.b!;
-  const EX_E = APPROVED_OPENINGS.e!;
-  const GOOD = [...EX_B];
+  const [EX_B, EX_E] = OPENING_STYLE_EXAMPLES;
+  const GOOD = [...EX_B.paragraphs];
   /** GOOD with the second paragraph's last sentence replaced: lengths stay valid. */
   const LAST_B2 = "Running has been the side that fits around the lifting, and it has never had room to move.";
   const claim = (sentence: string) => ({ paragraphs: GOOD.map((p, i) => (i === 1 ? p.replace(LAST_B2, sentence) : p)) });
@@ -554,9 +495,9 @@ describe("the opening passage validator", () => {
     assert.ok(n >= OPENING_LIMITS.words.min && n <= OPENING_LIMITS.words.max, String(n));
   });
 
-  it("accepts both approved passages for the athletes they were written for, and the harness passage for every sample", () => {
-    assert.deepEqual(validateOpening({ paragraphs: EX_B }, b), { ok: true, paragraphs: [...EX_B] });
-    assert.deepEqual(validateOpening({ paragraphs: EX_E }, e), { ok: true, paragraphs: [...EX_E] });
+  it("accepts both approved examples for the athletes they were written for, and the harness passage for every sample", () => {
+    assert.deepEqual(validateOpening({ paragraphs: EX_B.paragraphs }, b), { ok: true, paragraphs: [...EX_B.paragraphs] });
+    assert.deepEqual(validateOpening({ paragraphs: EX_E.paragraphs }, e), { ok: true, paragraphs: [...EX_E.paragraphs] });
     for (const id of SAMPLE_IDS) assert.ok(validateOpening(MODEL_REPLY, factsFor(id)).ok, id);
   });
 
@@ -649,39 +590,6 @@ describe("the opening passage validator", () => {
     assert.equal(claimsUnsupportedCause(recovery, withStory(b, [{ kind: "safety", recoveryLimited: true, runWalk: false }])), false);
   });
 
-  it("lets through exactly the harmless phrases a real run used, and nothing near them", () => {
-    // Found in real replies (bp-v3.0, 2026-12-19) and refused then.
-    assert.ok(validateOpening(claim("Expect the walking to be part of the work, not something to skip."), b).ok);
-    assert.ok(validateOpening(claim("Treat the walking as part of the work, and let the weeks add up."), b).ok);
-    assert.ok(validateOpening(claim("Running keeps its place while your lifting stays consistent from week to week."), b).ok);
-    assert.ok(validateOpening(claim("That split is consistent with the way your lifting leads your running."), b).ok);
-    // Still refused: the same words used any other way.
-    for (const [sentence, code] of [
-      ["You skip runs when the lifting gets in the way, so running has stalled.", "unsupported_cause"],
-      ["Expect to want to skip the walking at first, and keep it in anyway.", "unsupported_cause"],
-      ["Your running has never been consistent, so it never had a chance to build.", "unsupported_cause"],
-      ["Consistent training has been missing, and the plan gives it a place.", "unsupported_cause"],
-      ["Treat each run as part of the work, and let the weeks add up.", "medical_claim"],
-      ["This is no treatment, only a plan to follow from week to week.", "medical_claim"],
-      ["Treat your knee gently and let the weeks add up as they should.", "medical_claim"],
-    ] as const) {
-      assert.deepEqual(validateOpening(claim(sentence), b), { ok: false, error: code }, sentence);
-    }
-  });
-
-  const NARRATION = [
-    "There is no need to invent a reason for it, so the plan simply follows your goal.",
-    "That split alone does not explain the gap between your lifting and your running.",
-    "The session counts do not fully explain why your running trails your lifting.",
-    "That split gives lifting more sessions, but it does not establish why running trails.",
-    "Your week doesn't explain the gap, so this block simply follows your goal.",
-  ];
-  for (const sentence of NARRATION) {
-    it(`refuses the model talking about its rules: ${sentence.slice(0, 48)}…`, () => {
-      assert.deepEqual(validateOpening(claim(sentence), b), { ok: false, error: "rule_narration" });
-    });
-  }
-
   const many = (n: number, text: string) => Array.from({ length: n }, () => text);
   const P30 = "The plan gives your week a clear shape, with each session doing one job, so the work adds up from one week to the next without any guesswork at all.";
   const cases: Array<[string, unknown, AiTextErrorCode, AiTextFacts?]> = [
@@ -710,7 +618,6 @@ describe("the opening passage validator", () => {
     ["the leading side called behind", claim("Your lifting is behind your running, which is why the lifting gets most of the work."), "score_mismatch"],
     ["the reader's body", claim(BODY[0]), "mentions_body"],
     ["a cause never given", claim(CAUSES[0]), "unsupported_cause"],
-    ["talk about its own rules", claim(NARRATION[0]), "rule_narration"],
   ];
   for (const [label, value, code, facts] of cases) {
     it(`refuses ${label}: ${code}`, () => {
@@ -720,7 +627,7 @@ describe("the opening passage validator", () => {
 
   it("together with the template's cases, every code is used", () => {
     const opening = new Set(cases.map(([, , code]) => code));
-    for (const code of ["paragraphs", "length_opening", "unsupported_cause", "mentions_body", "rule_narration"] as const) assert.ok(opening.has(code), code);
+    for (const code of ["paragraphs", "length_opening", "unsupported_cause", "mentions_body"] as const) assert.ok(opening.has(code), code);
   });
 });
 

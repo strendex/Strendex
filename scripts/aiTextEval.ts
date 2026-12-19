@@ -20,10 +20,10 @@ import { resolve } from "node:path";
 
 import { aiTextModelSettings } from "../lib/athleteReview/modelSettings";
 import { aiTextFacts } from "../lib/blueprint/aiText/facts";
-import { AI_TEXT_PROMPT_VERSION, OPENING_STYLE_EXAMPLES, buildAiTextInput } from "../lib/blueprint/aiText/prompt";
+import { AI_TEXT_PROMPT_VERSION, buildAiTextInput } from "../lib/blueprint/aiText/prompt";
 import { writeTemplateText } from "../lib/blueprint/aiText/template";
 import { validateAiText } from "../lib/blueprint/aiText/validate";
-import { APPROVED_OPENINGS, SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, type AthleteSpec } from "../lib/blueprint/devSample";
+import { SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, type AthleteSpec } from "../lib/blueprint/devSample";
 import { buildTrainingPlan } from "../lib/blueprint/trainingPlan";
 import { MODEL_DEADLINE_MS } from "../lib/server/blueprint/delivery";
 import { writeAiText, type PreparedBlueprint } from "../lib/server/blueprint/generateReport";
@@ -137,31 +137,6 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const usd = (n: number) => `$${n.toFixed(4)}`;
 
-// Copying and stock lines: a person still reads every passage; these only point
-// at what to look for. Words are compared lower-case, punctuation dropped.
-const SHARED_RUN = 6;
-const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
-function longestSharedRun(a: string[], b: string[]): string {
-  let best = "";
-  for (let i = 0; i < a.length; i += 1) {
-    for (let j = 0; j < b.length; j += 1) {
-      let k = 0;
-      while (i + k < a.length && j + k < b.length && a[i + k] === b[j + k]) k += 1;
-      if (k > best.split(" ").filter(Boolean).length) best = a.slice(i, i + k).join(" ");
-    }
-  }
-  return best;
-}
-function runsOf(ws: string[], n: number): Set<string> {
-  const out = new Set<string>();
-  for (let i = 0; i + n <= ws.length; i += 1) out.add(ws.slice(i, i + n).join(" "));
-  return out;
-}
-const REFERENCES: Array<[string, string[]]> = [
-  ...OPENING_STYLE_EXAMPLES.map((e): [string, string[]] => [`prompt example ${e.type}`, words(e.paragraphs.join(" "))]),
-  ...Object.entries(APPROVED_OPENINGS).map(([id, ps]): [string, string[]] => [`approved ${id}`, words((ps ?? []).join(" "))]),
-];
-
 async function main() {
   if (process.env.VERCEL || process.env.NODE_ENV === "production") {
     console.error("aiTextEval is a dev-only script.");
@@ -196,7 +171,6 @@ async function main() {
   let totalOut = 0;
   const seconds: number[] = [];
   const outcomes: string[] = [];
-  const passages: Array<{ athlete: string; run: number; text: string }> = [];
 
   for (const athlete of athletes) {
     const prepared = prepare(athlete.spec);
@@ -224,7 +198,6 @@ async function main() {
         const ps = r.aiText.opening ?? [];
         console.log(`opening (${ps.join(" ").split(/\s+/).length} words, ${ps.length} paragraphs):`);
         for (const p of ps) console.log(`\n${p}`);
-        passages.push({ athlete: athlete.id, run, text: ps.join(" ") });
       } else {
         console.log(`raw reply: ${lastReply ?? "(none: no reply text arrived)"}`);
         const t = writeTemplateText(f);
@@ -234,20 +207,6 @@ async function main() {
     }
     console.log("");
   }
-
-  console.log("COPYING: longest word run each valid passage shares with a prompt example or an approved passage");
-  for (const p of passages) {
-    const ws = words(p.text);
-    const [ref, run] = REFERENCES.map(([name, rw]): [string, string] => [name, longestSharedRun(ws, rw)]).sort((a, b) => b[1].split(" ").length - a[1].split(" ").length)[0];
-    console.log(`  ${p.athlete} run ${p.run}: ${run.split(" ").filter(Boolean).length} words with ${ref}: "${run}"`);
-  }
-  console.log(`REPEATS: ${SHARED_RUN}-word runs found in passages for two or more different athletes`);
-  const where = new Map<string, Set<string>>();
-  for (const p of passages) for (const r of runsOf(words(p.text), SHARED_RUN)) where.set(r, (where.get(r) ?? new Set()).add(p.athlete));
-  const repeats = [...where.entries()].filter(([, who]) => who.size > 1);
-  if (repeats.length === 0) console.log("  none");
-  for (const [r, who] of repeats) console.log(`  "${r}" in ${[...who].join(", ")}`);
-  console.log("");
 
   const sorted = [...seconds].sort((a, b) => a - b);
   const median = sorted[Math.floor((sorted.length - 1) / 2)];

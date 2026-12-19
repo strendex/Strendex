@@ -1,5 +1,5 @@
 // OpenAI request settings for the Performance Blueprint: the original (ar-v11)
-// report, and the v2 report's opening passage (aiTextModelSettings).
+// report, and the v2 report's three short texts (aiTextModelSettings).
 // Pure module, so the settings can be unit tested without importing the route.
 
 /** The Blueprint's model. OPENAI_REVIEW_MODEL overrides it (for example, to roll back). */
@@ -53,19 +53,17 @@ export function reviewModelSettings(override: string | undefined): ReviewModelSe
   };
 }
 
-// ---- Blueprint v2: the opening passage (prompt bp-v3.1) ---------------------
+// ---- Blueprint v2: the opening passage (prompt bp-v3.0) ---------------------
 //
 // The model writes 150 to 240 words in three or four paragraphs: at most about
-// 330 tokens of prose, and 400 with the JSON. Medium effort, with a reasoning
-// allowance on top so a valid passage is not cut off; the 10 s timeout, not
-// the token limit, is what keeps the buyer's wait near 12 seconds
-// (delivery.ts). At low effort (bp-v3.0) calls took 4.6 to 7.1 s. Starting
-// values: the stored token counts and scripts/aiTextEval.ts show what real
-// generations use.
+// 330 tokens of prose, and 400 with the JSON. Low effort, so the buyer's wait
+// stays near 12 seconds (delivery.ts), with a reasoning allowance on top so a
+// valid passage is not cut off. Starting values: the stored token counts and
+// scripts/aiTextEval.ts show what real generations use.
 export const AI_TEXT_MAX_TOKENS = 500;
-export const AI_TEXT_REASONING_EFFORT = "medium" as const;
+export const AI_TEXT_REASONING_EFFORT = "low" as const;
 export const AI_TEXT_REASONING_ALLOWANCE = 1_000;
-/** The one call's longest wait. delivery.ts may give it less (MODEL_DEADLINE_MS). */
+/** The one call's longest wait. delivery.ts may give it less (BUYER_WAIT_MS). */
 export const AI_TEXT_TIMEOUT_MS = 10_000;
 
 export type AiTextModelSettings = {

@@ -265,23 +265,3 @@ export function sampleResult(id: SampleId): BlueprintV2Result {
     },
   };
 }
-
-/**
- * The opening passages the owner approved for samples b and e (written by
- * hand, not by the model). Fixtures for the validator's tests and for
- * /blueprint-preview?opening=1. Not shown to the model: it would copy them.
- */
-export const APPROVED_OPENINGS: Readonly<Partial<Record<SampleId, readonly string[]>>> = {
-  b: [
-    "You are a lifter first, and it shows: your strength sits clearly ahead of your running. With strength as your goal, that is the right way round. The question this block answers is not whether to lift more, but how to make each lift count for more.",
-    "Right now you lift on all 4 of your training days and run twice alongside that. That is a lot of hard sessions to recover from, and when effort is spread that thin, no single session gets your best. Running has been the side that fits around the lifting, and it has never had room to move.",
-    "This block cuts lifting to 2 focused sessions, with your squat first in each, so the work you do gets your full effort. Running keeps its 2 sessions but starts a little lighter than what you run now, so it supports your recovery instead of competing with it. Running is what would lift your Hybrid Score most, so a later block could lean that way. This one serves your goal.",
-    "The first weeks may feel almost too easy, with fewer lifting days than you are used to. That is deliberate. Watch your squat sessions: if the heavy work moves well and you arrive fresh, the plan is doing its job. Your runs should feel comfortable, never like a second hard workout.",
-],
-  e: [
-    "Your lifting is clearly ahead of your running, and that makes sense: right now you lift, and running is not part of your week at all. For a goal of general athleticism, that gap is where the biggest change can come from, because running is the side with the most room.",
-    "What holds your running back is simply that it has not had a place in your week. There is nothing to undo, only something to start. You have also been training without a consistent plan, so the bigger change here may be having every week set out for you, with nothing left to decide on the day.",
-    "This block uses your 3 days for 2 runs and 1 lift. Your runs start as run/walk, so the running builds week by week rather than all at once, and each week asks only a little more than the last. The single lift keeps the strength you already have while your running catches up.",
-    "Expect the early run/walk sessions to feel easier than you think they should. That is the point: the walking is part of the plan, not a sign you are doing it wrong. The sign it is working is that the same sessions start to feel smoother, and you finish them feeling you had more to give. Pace can come later.",
-],
-};
