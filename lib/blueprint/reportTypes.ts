@@ -19,14 +19,19 @@ import type { TrainingPlan } from "./types";
 
 export const BLUEPRINT_V2_FORMAT = "blueprint_v2" as const;
 
-/** The only AI-written text in a v2 report. Null fields are not shown. */
+/**
+ * The written text of a v2 report. Null fields are not shown. The model writes
+ * `opening`; the template writes `summary` and `why`. The lead is always code.
+ */
 export type BlueprintAiText = {
   /** Bold lead of the summary sentence: "A strong lifter who runs well." */
   summaryLead: string | null;
-  /** The rest of the summary sentence. */
+  /** The rest of the summary sentence (template). */
   summary: string | null;
-  /** "Why the plan is built this way" paragraph. */
+  /** "Why the plan is built this way" paragraph (template). */
   why: string | null;
+  /** The model's opening passage, three or four paragraphs. Absent from older reports. */
+  opening?: string[] | null;
 };
 
 /**
@@ -60,6 +65,8 @@ export type BlueprintResult = AthleteReviewResponse | BlueprintV2Result;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isTextOrNull = (v: unknown) => v === null || typeof v === "string";
+const isOpening = (v: unknown) =>
+  v === undefined || v === null || (Array.isArray(v) && v.length > 0 && v.length <= 6 && v.every((p) => typeof p === "string"));
 
 /** Enough of a v2 report to render it. The server validated the rest. */
 export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result {
@@ -75,6 +82,7 @@ export function isBlueprintV2Result(value: unknown): value is BlueprintV2Result 
     isTextOrNull(value.aiText.summaryLead) &&
     isTextOrNull(value.aiText.summary) &&
     isTextOrNull(value.aiText.why) &&
+    isOpening(value.aiText.opening) &&
     isRecord(value.computed) &&
     isRecord(value.diagnosis) &&
     Array.isArray(value.scenarios) &&

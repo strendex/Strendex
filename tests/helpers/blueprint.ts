@@ -68,13 +68,25 @@ export function frozenSnapshot(
 }
 
 /**
- * A valid model reply for the harness athlete (validAnswers). It names
- * no number and no side, so it suits any athlete, an injured one included.
+ * Text in the template's shape (summary and why) that passes validateAiText
+ * for the harness athlete. No longer a model reply: see MODEL_REPLY.
  */
 export const MODEL_TEXT = {
   summary: "This plan gives you a clear week to follow and builds steadily toward a test at the end.",
   why: "The week follows your goal and the time you have. Each session has a clear job, and the plan keeps the rest of your training steady so you can recover between hard days and finish the block ready to test.",
 };
+
+/**
+ * A valid opening passage for any harness athlete: it names no number, no
+ * side, no cause and nothing about the reader, so it suits an injured athlete
+ * too. The default "ok" reply.
+ */
+export const MODEL_OPENING = [
+  "This block gives every session in your week a clear job, so you always know what the day is for and why it matters. The page below shows each session, with the exact work for every week, and nothing in it is left to guesswork. Follow it as written through the first weeks before you change anything.",
+  "The plan builds one side steadily and keeps the other ticking over, so both sides support each other instead of competing for the same energy. Each week asks a little more than the last, and the lighter days are there on purpose, so you arrive at the hard sessions ready to do them well.",
+  "The early weeks should feel manageable, even a little easy. That is deliberate. The sign it is working is that sessions which felt hard at the start begin to feel smoother, and you finish them feeling you had more to give. Keep the easy days easy, and let the weeks add up.",
+];
+export const MODEL_REPLY = { paragraphs: MODEL_OPENING };
 
 export type OpenAIMode =
   | "ok" | "http500" | "network" | "timeout" | "abort" | "incomplete" | "refusal" | "not_json" | "bad_report"
@@ -151,9 +163,9 @@ export function fakeBackend(
           return json({ id: "r", object: "response", status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 8000, output_tokens: 16500 }, output: [] });
         case "refusal": return json({ id: "r", object: "response", status: "completed", usage: { input_tokens: 8000, output_tokens: 20 }, output: [] });
         case "not_json": return completed("not json at all SECRET-MODEL-TEXT");
-        // Valid JSON the validator refuses: a summary over twenty words.
-        case "bad_report": return completed(JSON.stringify({ ...MODEL_TEXT, summary: "A hybrid athlete with a very solid base for SECRET-MODEL-TEXT growth and nothing else to say about it at all today." }));
-        default: return completed(JSON.stringify(opts.modelText ?? MODEL_TEXT));
+        // Valid JSON the validator refuses: a comment on the reader's body.
+        case "bad_report": return completed(JSON.stringify({ paragraphs: [...MODEL_OPENING.slice(0, 2), MODEL_OPENING[2].replace("The early weeks should feel manageable, even a little easy.", "Your frame is built for lifting, so the early weeks should feel manageable.")] }));
+        default: return completed(JSON.stringify(opts.modelText ?? MODEL_REPLY));
       }
     }
     throw new Error(`unexpected network call in test: ${url}`);

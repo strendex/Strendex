@@ -105,9 +105,11 @@ export type AiTextFacts = {
     newTo: { lifting: boolean; running: boolean };
   };
   insights: AiTextInsights;
-  /** At most two insights, in priority order: the only ones the model is told about. */
+  /** At most two insights, in priority order: what the template text is written from. */
   storyline: StoryItem[];
-  /** Every number in what the model is sent: the only numbers the text may contain. */
+  /** Every insight that applies, in the same order: what the model is told about. */
+  allInsights: StoryItem[];
+  /** Every number in what the model is sent, and the plan's length in weeks: the only numbers the text may contain. */
   citableNumbers: number[];
 };
 
@@ -123,6 +125,7 @@ export type StoryItem =
   /** Only when nothing else was picked: the plan follows a goal on the side that already leads. */
   | { kind: "goal_matches_lead"; side: "lifting" | "running" };
 
+/** The template's storyline only: the model is sent every insight (allInsights). */
 export const MAX_STORYLINE = 2;
 
 /** What the model is sent: nothing it could only restate back to the athlete. */
@@ -141,6 +144,9 @@ export type ModelFacts = {
     timeLimited?: true;
   };
   scores: { leadingSide: AiTextFacts["scores"]["leadingSide"]; trailingSide: AiTextFacts["scores"]["trailingSide"]; gap: AiTextInsights["gap"] };
+  /** Lifting and running sessions a week now, as they reported them. */
+  now: { liftSessions: number; runSessions: number };
+  /** Every insight that applies (allInsights), in priority order. */
   storyline: StoryItem[];
 };
 
@@ -201,12 +207,12 @@ export function hasSessionChange(s: Sessions): boolean {
 }
 
 /**
- * At most MAX_STORYLINE insights, in this order: safety; a change in
- * sessions; the biggest score lever when the plan follows something else;
- * running volume against now; no consistent plan before; and, only when none
- * of those applies, a goal on the side that already leads.
+ * Every insight that applies, in this order: safety; a change in sessions; the
+ * biggest score lever when the plan follows something else; running volume
+ * against now; no consistent plan before; and, only when none of those
+ * applies, a goal on the side that already leads.
  */
-export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): StoryItem[] {
+export function allInsightsOf(f: Omit<AiTextFacts, "storyline" | "allInsights" | "citableNumbers">): StoryItem[] {
   const out: StoryItem[] = [];
   const recoveryLimited = f.plan.limitedBy.includes("recovery");
   if (recoveryLimited || f.plan.runWalk) {
@@ -225,7 +231,12 @@ export function storylineOf(f: Omit<AiTextFacts, "storyline" | "citableNumbers">
   if (out.length === 0 && f.plan.chosenBecause === "goal" && leadSide !== null && f.plan.builds === leadSide) {
     out.push({ kind: "goal_matches_lead", side: leadSide });
   }
-  return out.slice(0, MAX_STORYLINE);
+  return out;
+}
+
+/** The first MAX_STORYLINE insights: what the template text is written from. */
+export function storylineOf(f: Omit<AiTextFacts, "storyline" | "allInsights" | "citableNumbers">): StoryItem[] {
+  return allInsightsOf(f).slice(0, MAX_STORYLINE);
 }
 
 export function modelFacts(f: Omit<AiTextFacts, "citableNumbers">): ModelFacts {
@@ -244,20 +255,21 @@ export function modelFacts(f: Omit<AiTextFacts, "citableNumbers">): ModelFacts {
       ...(timeLimited ? { timeLimited: true as const } : {}),
     },
     scores: { leadingSide: f.scores.leadingSide, trailingSide: f.scores.trailingSide, gap: f.insights.gap },
-    storyline: f.storyline,
+    now: { liftSessions: f.athlete.currentLiftSessions, runSessions: f.athlete.currentRunSessions },
+    storyline: f.allInsights,
   };
 }
 
-/** Every number in what the model is sent. */
+/** Every number in what the model is sent, and the plan's length ("eight weeks"). */
 export function citableNumbers(f: Omit<AiTextFacts, "citableNumbers">): number[] {
-  const out = new Set<number>();
+  const out = new Set<number>([f.plan.weeks]);
   numbersIn(modelFacts(f), out);
   return [...out].sort((a, b) => a - b);
 }
 
 /** Adds the storyline and the citable numbers: used here and to build test variants. */
-export function finishFacts(f: Omit<AiTextFacts, "storyline" | "citableNumbers">): AiTextFacts {
-  const withStory = { ...f, storyline: storylineOf(f) };
+export function finishFacts(f: Omit<AiTextFacts, "storyline" | "allInsights" | "citableNumbers">): AiTextFacts {
+  const withStory = { ...f, storyline: storylineOf(f), allInsights: allInsightsOf(f) };
   return { ...withStory, citableNumbers: citableNumbers(withStory) };
 }
 

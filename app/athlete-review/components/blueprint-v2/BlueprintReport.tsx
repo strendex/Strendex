@@ -42,7 +42,7 @@ import {
   subscribeToSavedUnits,
 } from "@/lib/blueprint/unitPreference";
 import { SafetyNotes } from "./SafetyNotes";
-import { GoalCard, SummaryCard } from "./Summary";
+import { GoalCard, OpeningPassage, SummaryCard } from "./Summary";
 import {
   AfterWeek8Section,
   Disclaimer,
@@ -86,6 +86,8 @@ export default function BlueprintReport({
   const goal = goalView(plan, units.weight);
   const scenarios = scenarioRows(result, units.weight);
   const phases = [plan.weeks[0].phase, plan.weeks[2].phase, plan.weeks[6].phase];
+  // The model's passage replaces the template's summary and why.
+  const opening = result.aiText.opening?.length ? result.aiText.opening : null;
 
   return (
     <article
@@ -105,6 +107,7 @@ export default function BlueprintReport({
             <SummaryCard score={Math.round(result.computed.hq)} bars={summaryBars(result)} aiText={result.aiText} />
             {goal ? <GoalCard goal={goal} /> : null}
           </div>
+          {opening ? <OpeningPassage paragraphs={opening} /> : null}
         </div>
 
         <section className="flex flex-col gap-5">
@@ -129,7 +132,7 @@ export default function BlueprintReport({
           <GlanceTable rows={glanceView(plan, units)} week={week} onPick={setWeek} />
         </section>
 
-        <WhySection why={result.aiText.why} phases={phases} />
+        <WhySection why={opening ? null : result.aiText.why} phases={phases} />
         <PacesSection intro={pacesIntro(plan)} cards={paceCards(plan, units.run)} />
         <LiftingSection cards={liftCards(plan, units.weight)} guidance={plan.guidance.lifting} />
         <PlanBSection rows={planBRows(plan)} />

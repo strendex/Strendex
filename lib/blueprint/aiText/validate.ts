@@ -1,10 +1,10 @@
-// Checks the model's two short texts (summary and why) before they are stored.
+// Checks the model's opening passage (validateOpening) before it is stored, and
+// the template's summary and why (validateAiText), which keep today's rules.
 // The summary's bold lead is written in code (lead.ts). Pure module.
 //
 // A reply that breaks any rule is refused whole, never trimmed or edited: the
-// caller asks once more or uses the template (template.ts), which must pass
-// these same rules. Every refusal is a fixed code, safe to log: never the
-// model's text.
+// caller uses the template (template.ts), which must pass validateAiText.
+// Every refusal is a fixed code, safe to log: never the model's text.
 
 import { INTERNAL_TERMS } from "@/lib/athleteReview/reportSchema";
 
@@ -25,6 +25,10 @@ export const AI_TEXT_ERROR_CODES = [
   "invented_number",
   "score_mismatch",
   "repeats_summary",
+  "paragraphs",
+  "length_opening",
+  "unsupported_cause",
+  "mentions_body",
 ] as const;
 export type AiTextErrorCode = (typeof AI_TEXT_ERROR_CODES)[number];
 
@@ -32,6 +36,13 @@ export type AiTextErrorCode = (typeof AI_TEXT_ERROR_CODES)[number];
 export const AI_TEXT_WORDS = {
   summary: { min: 8, max: 20 },
   why: { min: 25, max: 55 },
+} as const;
+
+/** The opening passage: paragraphs, words in all, and words per paragraph, inclusive. */
+export const OPENING_LIMITS = {
+  paragraphs: { min: 3, max: 4 },
+  words: { min: 150, max: 240 },
+  paragraphWords: { min: 20, max: 90 },
 } as const;
 
 /** Sentences per field, inclusive. */
@@ -149,6 +160,51 @@ const MEDICAL: readonly RegExp[] = [
 const INJURY_TALK =
   /\b(?:injur\w*|pain\w*|hurt\w*|aches?|aching|limitations?|aggravat\w*|doctor\w*|physio\w*|physical\s+therapist|clinician|work(?:s|ed|ing)?\s+around)\b/i;
 
+// ---- Causes the model was never told about ----
+
+/**
+ * The model is sent no sleep, stress, diet, age, experience, background,
+ * consistency, session length or programming answers. A reason built on any of
+ * them is invented, so the words are refused outright.
+ */
+const UNSUPPORTED_CAUSE: readonly RegExp[] = [
+  /\b(?:sleep\w*|stress\w*|diet\w*|nutrition\w*|eating|calories|hydrat\w*|alcohol)\b/i,
+  /\b(?:age|aged|ageing|aging|older|younger)\b/i,
+  /\b(?:inconsisten\w*|skip(?:s|ped|ping)?|miss(?:es|ed|ing)?\s+(?:sessions?|workouts?|runs?|lifts?|days?|weeks?)|on\s+and\s+off|sporadic\w*|motivat\w*|disciplin\w*|lazy|laziness)\b/i,
+  /\b(?:beginners?|novices?|veterans?|seasoned|experienced|inexperienced|(?:your|training|lifting|running|little|no|limited)\s+experience|years?\s+of|training\s+age|background|new\s+to\s+training)\b/i,
+  /\b(?:self[\s-]programm\w*|programm(?:ing|ed)\s+(?:it\s+)?yourself|your\s+own\s+program\w*|coach\w*|trainers?|session\s+length|how\s+long\s+your\s+sessions|(?:short|long|shorter|longer)\s+sessions)\b/i,
+];
+/** Only with the structure insight: they trained without a consistent plan. */
+const CONSISTENCY_TALK = /\b(?:consisten\w*|without\s+a\s+(?:consistent\s+|set\s+)?plan|no\s+(?:set|consistent)\s+plan)\b/i;
+/** Only when time is their main constraint and it cut the sessions. */
+const TIME_TALK = /\b(?:short\s+on\s+time|limited\s+time|pressed\s+for\s+time|time\s+is\s+tight|busy|schedule)\b/i;
+/** Only with the safety insight's recoveryLimited. */
+const RECOVERY_TALK =
+  /\b(?:poor|limited|low|slow|bad)\s+recover\w*|\brecover\w*\s+(?:is|has\s+been|was)\s+(?:limited|poor|low|slow)\b|\bstruggl\w*\s+to\s+recover\b/i;
+
+// ---- The reader's body ----
+
+/**
+ * Never a word about the reader's body, frame, build, weight or physique, nor
+ * a talent or genetics claim. A hard refusal: the text goes to a stranger who
+ * has just paid. The goal's own words ("Lose body fat…", "Build muscle…") are
+ * the only exception, and only for that goal (GOAL_BODY_WORDS).
+ */
+const BODY_TALK: readonly RegExp[] = [
+  /\b(?:body|bodies|bodily|bodyweight|physiques?|frames?|figure(?!\s+out)|silhouette|anatomy|metabolism|genetic\w*|genes)\b/i,
+  /\byour\s+(?:build|size|height|weight|shape|muscles?|mass|legs|arms|chest|waist|hips|belly|stomach|torso|shoulders|glutes)\b/i,
+  /\b(?:overweight|underweight|obes\w*|fat|fatter|skinny|lanky|stocky|bulky|bulk|muscular|muscularity|leaner|slim\w*|heavyset|petite|tall|taller|weigh|weighs|weighed|weighing)\b/i,
+  /\b(?:weight\s+(?:loss|gain)|(?:lose|losing|gain|gaining|drop|dropping)\s+weight|carry(?:ing)?\s+(?:extra|more|less|a\s+lot\s+of)\s+(?:weight|mass|muscle|size))\b/i,
+  /\byou(?:'re|’re|\s+are)\s+(?:built|big|bigger|heavy|heavier|light|lighter|small|smaller|short|shorter|thin|strongly\s+built)\b/i,
+  /\b(?:built|made)\s+(?:for|like)\s+(?:a\s+)?(?:strength|power|lifting|running|endurance|distance|speed|lifter|runner)\b/i,
+  /\bnatural(?:ly)?\s+(?:strong|fast|quick|gifted|built|runner|lifter|athlete|talent\w*)\b|\bgifted\b|\btalent\w*\b/i,
+];
+/** The goal's own words, removed before BODY_TALK runs: allowed for that goal only. */
+const GOAL_BODY_WORDS: Readonly<Record<string, RegExp>> = {
+  "Lose body fat while preserving performance": /\b(?:los(?:e|ing)\s+)?body\s+fat\b/gi,
+  "Build muscle while maintaining endurance": /\b(?:build(?:ing)?\s+)?muscle\b/gi,
+};
+
 // ---- Agreement with the scores ----
 
 const SIDE = {
@@ -255,6 +311,14 @@ function check(value: unknown, facts: AiTextFacts): ModelText {
     if (!text[f].endsWith(".") || s.length < min || s.length > max) throw new Reject("sentences");
   }
 
+  contentChecks(all, facts);
+  if (sharesRun(text.summary, text.why)) throw new Reject("repeats_summary");
+
+  return text;
+}
+
+/** The rules every text obeys, whichever shape it has. */
+function contentChecks(all: string, facts: AiTextFacts) {
   if (BANNED.some((re) => re.test(all)) || RETIRED_NAMES.some((re) => re.test(all))) throw new Reject("banned_phrase");
   if (INTERNAL_TERMS.some((re) => re.test(all)) || /\b[a-z]+_[a-z_]+\b/i.test(all) || /\bfacts\b/i.test(all)) {
     throw new Reject("internal_terms");
@@ -268,9 +332,65 @@ function check(value: unknown, facts: AiTextFacts): ModelText {
   if (numbersWritten(all).some((n) => !citable.has(n))) throw new Reject("invented_number");
 
   if (!agreesWithScores(all, facts)) throw new Reject("score_mismatch");
-  if (sharesRun(text.summary, text.why)) throw new Reject("repeats_summary");
+}
 
-  return text;
+/** Whether `text` speaks of the reader's body. The goal's own words are allowed. */
+export function mentionsBody(text: string, goal: string): boolean {
+  const allowed = GOAL_BODY_WORDS[goal];
+  const rest = allowed ? text.replace(allowed, " ") : text;
+  return BODY_TALK.some((re) => re.test(rest));
+}
+
+/** Whether `text` gives a reason the model was never told about. */
+export function claimsUnsupportedCause(text: string, facts: AiTextFacts): boolean {
+  if (UNSUPPORTED_CAUSE.some((re) => re.test(text))) return true;
+  const insights = facts.allInsights;
+  if (!insights.some((i) => i.kind === "structure") && CONSISTENCY_TALK.test(text)) return true;
+  const timeLimited = facts.plan.limitedBy.includes("time") && facts.plan.sessionsCapped;
+  if (!timeLimited && TIME_TALK.test(text)) return true;
+  const recoveryLimited = insights.some((i) => i.kind === "safety" && i.recoveryLimited);
+  return !recoveryLimited && RECOVERY_TALK.test(text);
+}
+
+function checkOpening(value: unknown, facts: AiTextFacts): string[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Reject("shape");
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).join() !== "paragraphs" || !Array.isArray(record.paragraphs)) throw new Reject("shape");
+  const raw = record.paragraphs as unknown[];
+  if (raw.some((p) => typeof p !== "string" || p.trim().length === 0)) throw new Reject("shape");
+  const paragraphs = (raw as string[]).map((p) => p.trim());
+  const L = OPENING_LIMITS;
+  if (paragraphs.length < L.paragraphs.min || paragraphs.length > L.paragraphs.max) throw new Reject("paragraphs");
+
+  for (const p of paragraphs) {
+    if (LINE_BREAK.test(p) || MARKUP.test(p) || LIST_START.test(p) || DOUBLE_QUOTES.test(p) || EMOJI.test(p)) {
+      throw new Reject("formatting");
+    }
+    if (/[?!]/.test(p)) throw new Reject("question_or_exclamation");
+    if (!p.endsWith(".")) throw new Reject("sentences");
+    const n = words(p);
+    if (n < L.paragraphWords.min || n > L.paragraphWords.max) throw new Reject("length_opening");
+  }
+  const all = paragraphs.join(" ");
+  const n = words(all);
+  if (n < L.words.min || n > L.words.max) throw new Reject("length_opening");
+
+  contentChecks(all, facts);
+  if (mentionsBody(all, facts.athlete.goal)) throw new Reject("mentions_body");
+  if (claimsUnsupportedCause(all, facts)) throw new Reject("unsupported_cause");
+  return paragraphs;
+}
+
+export type OpeningValidation = { ok: true; paragraphs: string[] } | { ok: false; error: AiTextErrorCode };
+
+/** The model's opening passage: three or four paragraphs, every rule above. */
+export function validateOpening(value: unknown, facts: AiTextFacts): OpeningValidation {
+  try {
+    return { ok: true, paragraphs: checkOpening(value, facts) };
+  } catch (error: unknown) {
+    if (error instanceof Reject) return { ok: false, error: error.code };
+    throw error;
+  }
 }
 
 export type AiTextValidation = { ok: true; text: ModelText } | { ok: false; error: AiTextErrorCode };
