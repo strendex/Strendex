@@ -66,9 +66,11 @@ export default function PrivacyPage() {
         <p>
           We use PostHog to understand how people use the site, for example which pages are visited, which buttons are
           clicked and which steps are completed. PostHog records the text of buttons you click, which can include the
-          answer options you pick, but not what you type into text boxes. Before anything is sent, we remove the end of
-          web addresses (such as the numbers in a shared calculator link). PostHog sets its own cookie and uses your
-          browser’s local storage to recognise return visits. PostHog receives your IP address when an event is sent and
+          answer options you pick, but not what you type into text boxes. With some events we also send a few broad
+          details: your Hybrid Score as a range of ten (for example 60-69) and your athlete type when you see your
+          result, and, when your Blueprint is ready, the same range and which side the plan focuses on. Before anything
+          is sent, we remove the end of web addresses (such as the numbers in a shared calculator link). PostHog sets
+          its own cookie and uses your browser’s local storage to recognise return visits. PostHog receives your IP address when an event is sent and
           may use it to estimate your approximate location (such as country and city), but our analytics settings
           discard it: IP addresses are not stored by our analytics. We don’t record your screen: session recording is
           off.

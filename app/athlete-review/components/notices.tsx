@@ -46,8 +46,10 @@ export function ConfirmationBox({
   onChange: (checked: boolean) => void;
 }) {
   const id = confirmationDomId(confirmation.id);
+  // The box's words say whether the buyer reported an injury, an equipment
+  // limit or their age, so autocapture must not record clicks on it.
   return (
-    <div>
+    <div className="ph-no-capture">
       <label
         htmlFor={id}
         className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-snug text-white/85 ${

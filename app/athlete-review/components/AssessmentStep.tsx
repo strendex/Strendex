@@ -140,6 +140,11 @@ export default function AssessmentStep({
   return (
     <div
       ref={root}
+      // Answers are buttons, so autocapture would record them as click text
+      // ("Injury or movement limitation", "Under 16"). Keep every click in the
+      // questionnaire out of PostHog; step completion is a custom event
+      // (athlete_review_step_completed) and is unaffected.
+      className="ph-no-capture"
       onFocus={(e) => {
         if (!e.target.matches("[data-screen-heading]")) keepFieldVisible(e.target);
       }}

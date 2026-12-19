@@ -96,6 +96,9 @@ export default function ReviewScreen({
     { label: "Hybrid Score", value: String(display.hybridScore) },
     { label: "Tier", value: display.tier },
     { label: "Athlete type", value: display.archetype },
+    // Sex changes the score, and this is the one place a mis-tap can be caught.
+    // Absent on a 2.0.0 result, which never asked.
+    ...(inputs.sex ? [{ label: "Sex", value: inputs.sex === "male" ? "Male" : "Female" }] : []),
     ...baselineStats(inputs),
   ];
 

@@ -154,7 +154,13 @@ type Lift = "bench" | "squat" | "deadlift";
 type LiftMode = "max" | "reps";
 const LIFTS: Lift[] = ["bench", "squat", "deadlift"];
 const LIFT_LABEL: Record<Lift, string> = { bench: "Bench", squat: "Squat", deadlift: "Deadlift" };
-const LIFT_PLACEHOLDER: Record<Lift, string> = { bench: "e.g., 275", squat: "e.g., 365", deadlift: "e.g., 425" };
+// Example numbers in the athlete's chosen unit: the same lifts, about 275 / 365 / 425 lb.
+const LIFT_PLACEHOLDER: Record<UnitSystem, Record<Lift, string>> = {
+  lb: { bench: "e.g., 275", squat: "e.g., 365", deadlift: "e.g., 425" },
+  kg: { bench: "e.g., 125", squat: "e.g., 165", deadlift: "e.g., 195" },
+};
+const BODYWEIGHT_PLACEHOLDER: Record<UnitSystem, string> = { lb: "e.g., 195", kg: "e.g., 88" };
+const SEX_LABEL: Record<Sex, string> = { male: "Male", female: "Female" };
 const NO_REPS: Record<Lift, string> = { bench: "", squat: "", deadlift: "" };
 const ALL_MAX: Record<Lift, LiftMode> = { bench: "max", squat: "max", deadlift: "max" };
 
@@ -983,7 +989,7 @@ export default function ToolPage() {
                         <Field
                           id={fieldId("bodyweight")}
                           label={`Bodyweight (${unitLabel})`}
-                          placeholder="e.g., 195"
+                          placeholder={BODYWEIGHT_PLACEHOLDER[unitSystem]}
                           value={weight}
                           onChange={(value) => {
                             setWeight(value);
@@ -1222,6 +1228,7 @@ export default function ToolPage() {
                       <>
                         <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
                           <div className="grid grid-cols-1 gap-3 text-base">
+                            <Row label="Sex" value={sex ? SEX_LABEL[sex] : "—"} />
                             <Row label="Bodyweight" value={displayWeight > 0 ? `${Math.round(displayWeight)} ${unitLabel}` : "—"} />
                             {LIFTS.map((lift) => {
                               const max = liftMax(lift);
@@ -2123,7 +2130,7 @@ function SexField({
                 : `bg-black/30 text-white/70 hover:bg-white/[0.06] ${error ? "border-white/60" : "border-white/10"}`
             }`}
           >
-            {option === "male" ? "Male" : "Female"}
+            {SEX_LABEL[option]}
           </button>
         ))}
       </div>
@@ -2187,7 +2194,7 @@ function LiftField({
           inputMode="decimal"
           enterKeyHint={lift === "deadlift" && mode === "max" ? "go" : "next"}
           value={weight}
-          placeholder={LIFT_PLACEHOLDER[lift]}
+          placeholder={LIFT_PLACEHOLDER[unitSystem][lift]}
           onChange={(e) => onWeightChange(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByIds}
