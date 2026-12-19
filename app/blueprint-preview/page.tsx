@@ -5,15 +5,14 @@
 //
 //   /blueprint-preview                      sample a (the reference athlete)
 //   /blueprint-preview?athlete=e            samples a–f (lib/blueprint/devSample.ts)
-//   /blueprint-preview?athlete=b&opening=1  b or e with the model's opening passage,
-//                                           shown with the prompt's approved example
+//   /blueprint-preview?athlete=b&opening=1  b or e with an opening passage in place:
+//                                           the owner's approved one (APPROVED_OPENINGS)
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import BlueprintReport from "@/app/athlete-review/components/blueprint-v2/BlueprintReport";
-import { OPENING_STYLE_EXAMPLES } from "@/lib/blueprint/aiText/prompt";
-import { SAMPLE_IDS, sampleResult, type SampleId } from "@/lib/blueprint/devSample";
+import { APPROVED_OPENINGS, SAMPLE_IDS, sampleResult, type SampleId } from "@/lib/blueprint/devSample";
 import { previewAllowed } from "@/lib/blueprint/previewAccess";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +31,7 @@ export default async function BlueprintPreviewPage({
   const { athlete, opening } = await searchParams;
   const id: SampleId = typeof athlete === "string" && (SAMPLE_IDS as readonly string[]).includes(athlete) ? (athlete as SampleId) : "a";
   const result = sampleResult(id);
-  const example = opening === "1" ? OPENING_STYLE_EXAMPLES.find((e) => e.sample === id) : undefined;
-  if (example) result.aiText = { summaryLead: result.aiText.summaryLead, summary: null, why: null, opening: [...example.paragraphs] };
+  const approved = opening === "1" ? APPROVED_OPENINGS[id] : undefined;
+  if (approved) result.aiText = { summaryLead: result.aiText.summaryLead, summary: null, why: null, opening: [...approved] };
   return <BlueprintReport result={result} />;
 }

@@ -29,6 +29,7 @@ export const AI_TEXT_ERROR_CODES = [
   "length_opening",
   "unsupported_cause",
   "mentions_body",
+  "rule_narration",
 ] as const;
 export type AiTextErrorCode = (typeof AI_TEXT_ERROR_CODES)[number];
 
@@ -174,6 +175,21 @@ const UNSUPPORTED_CAUSE: readonly RegExp[] = [
   /\b(?:beginners?|novices?|veterans?|seasoned|experienced|inexperienced|(?:your|training|lifting|running|little|no|limited)\s+experience|years?\s+of|training\s+age|background|new\s+to\s+training)\b/i,
   /\b(?:self[\s-]programm\w*|programm(?:ing|ed)\s+(?:it\s+)?yourself|your\s+own\s+program\w*|coach\w*|trainers?|session\s+length|how\s+long\s+your\s+sessions|(?:short|long|shorter|longer)\s+sessions)\b/i,
 ];
+/**
+ * Harmless phrases a real model run used, cleared before the word rules below
+ * and the "treat" in MEDICAL run. Exactly these phrases: nothing broader.
+ */
+const HARMLESS_SKIP = /\bnot\s+something\s+to\s+skip\b/gi;
+const HARMLESS_CONSISTENT = /\bstays\s+consistent\b|\bis\s+consistent\s+with\b/gi;
+const HARMLESS_TREAT = /\btreat\s+the\s+walk(?:ing|s)?\s+as\s+part\s+of\b/gi;
+
+/**
+ * The model talking about its own rules ("There is no need to invent a reason",
+ * "the split does not explain the gap") instead of coaching.
+ */
+const RULE_NARRATION =
+  /\b(?:invent\w*|(?:does|do)\s+not\s+(?:fully\s+)?(?:explain|establish)\w*|(?:doesn't|doesn’t|don't|don’t)\s+(?:fully\s+)?(?:explain|establish)\w*)\b/i;
+
 /** Only with the structure insight: they trained without a consistent plan. */
 const CONSISTENCY_TALK = /\b(?:consisten\w*|without\s+a\s+(?:consistent\s+|set\s+)?plan|no\s+(?:set|consistent)\s+plan)\b/i;
 /** Only when time is their main constraint and it cut the sessions. */
@@ -324,7 +340,8 @@ function contentChecks(all: string, facts: AiTextFacts) {
     throw new Reject("internal_terms");
   }
 
-  if (MEDICAL.some((re) => re.test(all))) throw new Reject("medical_claim");
+  const forMedical = all.replace(HARMLESS_TREAT, " ");
+  if (MEDICAL.some((re) => re.test(forMedical))) throw new Reject("medical_claim");
   if (INJURY_TALK.test(all)) throw new Reject("mentions_injury");
 
   if (UNITS_OR_PACES.some((re) => re.test(all))) throw new Reject("units_or_paces");
@@ -342,7 +359,8 @@ export function mentionsBody(text: string, goal: string): boolean {
 }
 
 /** Whether `text` gives a reason the model was never told about. */
-export function claimsUnsupportedCause(text: string, facts: AiTextFacts): boolean {
+export function claimsUnsupportedCause(original: string, facts: AiTextFacts): boolean {
+  const text = original.replace(HARMLESS_SKIP, " ").replace(HARMLESS_CONSISTENT, " ");
   if (UNSUPPORTED_CAUSE.some((re) => re.test(text))) return true;
   const insights = facts.allInsights;
   if (!insights.some((i) => i.kind === "structure") && CONSISTENCY_TALK.test(text)) return true;
@@ -376,6 +394,7 @@ function checkOpening(value: unknown, facts: AiTextFacts): string[] {
   if (n < L.words.min || n > L.words.max) throw new Reject("length_opening");
 
   contentChecks(all, facts);
+  if (RULE_NARRATION.test(all)) throw new Reject("rule_narration");
   if (mentionsBody(all, facts.athlete.goal)) throw new Reject("mentions_body");
   if (claimsUnsupportedCause(all, facts)) throw new Reject("unsupported_cause");
   return paragraphs;

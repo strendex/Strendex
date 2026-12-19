@@ -1,4 +1,4 @@
-// The request for a v2 report's opening passage (prompt version bp-v3.0).
+// The request for a v2 report's opening passage (prompt version bp-v3.1).
 // Pure module, no I/O.
 //
 // The model writes one passage of three or four short paragraphs, and nothing
@@ -11,43 +11,55 @@
 import { modelFacts, type AiTextFacts } from "./facts";
 import { BANNED_PHRASES, OPENING_LIMITS } from "./validate";
 
-export const AI_TEXT_PROMPT_VERSION = "bp-v3.0";
+export const AI_TEXT_PROMPT_VERSION = "bp-v3.1";
 
 const L = OPENING_LIMITS;
 
 /**
- * Style references, shown to the model with the situation each was written
- * for. Not to be copied: they show the voice and the depth. Each passes
- * validateOpening for the sample athlete it was written for (sample b and e,
- * tests/blueprintAiText.test.ts).
+ * Style references, one per kind of athlete, shown to the model with the
+ * situation each was written for. Not to be copied: they show the voice and
+ * the depth. None is the situation of a sample athlete, so an evaluation run
+ * cannot be passed by copying one. Each passes validateOpening for facts
+ * matching its situation (tests/blueprintAiText.test.ts).
  */
 export const OPENING_STYLE_EXAMPLES = [
   {
-    sample: "b",
+    type: "strength-dominant",
     situation:
-      "Strength goal, squat priority, strength clearly ahead, 4 days. Lifts 4 times a week now, plan has 2; runs 2 now, plan keeps 2. Running starts below what they run now. Running is the biggest score lever.",
+      "Strength goal, deadlift priority, lifting far ahead, 5 days. Lifts 5 times a week now and runs once; plan has 3 lifts and 2 runs. Running is the biggest score lever.",
     paragraphs: [
-      "You are a lifter first, and it shows: your strength sits clearly ahead of your running. With strength as your goal, that is the right way round. The question this block answers is not whether to lift more, but how to make each lift count for more.",
-      "Right now you lift on all 4 of your training days and run twice alongside that. That is a lot of hard sessions to recover from, and when effort is spread that thin, no single session gets your best. Running has been the side that fits around the lifting, and it has never had room to move.",
-      "This block cuts lifting to 2 focused sessions, with your squat first in each, so the work you do gets your full effort. Running keeps its 2 sessions but starts a little lighter than what you run now, so it supports your recovery instead of competing with it. Running is what would lift your Hybrid Score most, so a later block could lean that way. This one serves your goal.",
-      "The first weeks may feel almost too easy, with fewer lifting days than you are used to. That is deliberate. Watch your squat sessions: if the heavy work moves well and you arrive fresh, the plan is doing its job. Your runs should feel comfortable, never like a second hard workout.",
+      "Your lifting is far ahead of your running, and for a strength goal that is where you want the advantage. This block is not about catching the running up. It is about making the deadlift move, and making the rest of the week serve that.",
+      "At the moment you lift 5 days a week and run once. Five heavy days leave little room between them, so each one starts a little more tired than the last. The single run has been an extra rather than a part of the week, which is why it has stayed where it is.",
+      "Here lifting drops to 3 sessions, each opening with the deadlift, so every one gets you fresh. Running goes to 2 sessions that stay steady: they are there to give the week some easy movement between heavy days, not to chase pace. Running is the side that would move your Hybrid Score most, which is one for a later block.",
+      "Expect the first weeks to feel like you are doing less, because you are. The test is the deadlift: if the bar moves well on the heavy days and you start them fresh rather than flat, the trade is working. The runs should never leave you flat for the next lift.",
     ],
   },
   {
-    sample: "e",
+    type: "endurance-dominant",
     situation:
-      "General athleticism goal, strength clearly ahead, 3 days. Lifts once a week now and does not run; plan has 1 lift and 2 runs, starting as run/walk. Trained without a consistent plan before.",
+      "Endurance goal, running far ahead, 6 days. Runs 6 times a week now and does not lift; plan has 5 runs and 1 lift.",
     paragraphs: [
-      "Your lifting is clearly ahead of your running, and that makes sense: right now you lift, and running is not part of your week at all. For a goal of general athleticism, that gap is where the biggest change can come from, because running is the side with the most room.",
-      "What holds your running back is simply that it has not had a place in your week. There is nothing to undo, only something to start. You have also been training without a consistent plan, so the bigger change here may be having every week set out for you, with nothing left to decide on the day.",
-      "This block uses your 3 days for 2 runs and 1 lift. Your runs start as run/walk, so the running builds week by week rather than all at once, and each week asks only a little more than the last. The single lift keeps the strength you already have while your running catches up.",
-      "Expect the early run/walk sessions to feel easier than you think they should. That is the point: the walking is part of the plan, not a sign you are doing it wrong. The sign it is working is that the same sessions start to feel smoother, and you finish them feeling you had more to give. Pace can come later.",
+      "Your running is far ahead of your lifting, and with an endurance goal that is the right side to lead. This block keeps running at the centre of your week and adds just enough lifting to support it, nothing that competes with it.",
+      "You run 6 days a week now and do not lift at all. That is a lot of running with no day that asks anything different of you, and with no lifting in the week, your strength has had nothing to build on. The gap between your running and your lifting comes straight from that split.",
+      "The plan moves you to 5 runs and adds 1 lift. Dropping a run gives you a full rest day, and each remaining run has a clearer job. The lift stays modest and steady from week to week, there to make you more robust for running, not to chase numbers.",
+      "Expect the lift to feel awkward for the first couple of weeks, the way any new skill does. Your runs should feel much as they do now. The sign it is working is that the lift starts to feel familiar while your running keeps its rhythm with a rest day in the week.",
+    ],
+  },
+  {
+    type: "balanced",
+    situation:
+      "Goal is to raise the Hybrid Score, the two sides close, 4 days. Lifts twice and runs twice now; plan keeps 2 and 2. Weekly running starts above what they run now. Lifting is the biggest score lever.",
+    paragraphs: [
+      "Your lifting and running sit close together, which is a good place to raise your Hybrid Score from. Neither one is holding the other down, so both can build at the same time instead of one waiting its turn.",
+      "You already lift twice and run twice a week, and the plan keeps that shape. What changes is what happens inside it: each session has one job, and the work rises a little each week instead of staying where it is.",
+      "Over these eight weeks both sides build together. Your weekly running starts a little above what you do now, so the first couple of weeks are the biggest step up, and after that it rises gently. Lifting is the side that would move your Hybrid Score most, which is worth knowing when you choose your next block.",
+      "Expect the extra running to be the change you notice first, and then to settle. The sign it is working is that sessions which felt full at the start feel routine by the middle of the block, while the lifting keeps moving up.",
     ],
   },
 ] as const;
 
 const EXAMPLES = OPENING_STYLE_EXAMPLES.map(
-  (e, i) => `Example ${String.fromCharCode(65 + i)}. ${e.situation}
+  (e, i) => `Example ${String.fromCharCode(65 + i)} (${e.type}). ${e.situation}
 ${e.paragraphs.join("\n\n")}`,
 ).join("\n\n");
 
@@ -64,7 +76,11 @@ Write ${L.paragraphs.min} or ${L.paragraphs.max} short paragraphs, ${L.words.min
 4. What it should feel like and what to watch for: how the early weeks should feel, and the sign that it is working.
 With three paragraphs, fold the last two together. Say each thing once. When FACTS run out, stop: a shorter passage is better than padding.
 
-The rule that matters most: every reason you give must come from FACTS. FACTS do not tell you their sleep, stress, diet, age, body, experience, years of training, background, session length, how consistent they are, or how they plan their training (except the storyline's structure insight). Never guess at any of those, and never give them as a reason for anything. Never comment on their body, frame, build, weight, size or physique, or call them naturally gifted at anything. When FACTS do not say why something is the way it is, describe it and what the plan does about it instead of inventing a cause.
+Your reasons: how they train now (FACTS.now) against the plan (FACTS.focus), and the storyline insights, are real reasons, and they are yours to use. Read them the way a coach reads a training log, and say plainly what they mean for this athlete. For example: lifting most days alongside running is a lot of hard sessions to recover from, so no single one gets their best; a side with no sessions, or a single one, in their week has had little room to grow; fewer sessions give each one more weight; running more or less than now changes how fresh they arrive at the work that matters.
+
+Those are your only reasons. FACTS do not tell you their sleep, stress, diet, age, body, experience, years of training, background, session length, how consistent they are, or how they plan their training (except the storyline's structure insight), so never use any of those as a reason. Never comment on their body, frame, build, weight, size or physique, or call them naturally gifted at anything.
+
+Never write about what you do not know, what FACTS leave out, or what cannot be explained, and never say that you are not guessing or inventing anything. Write only what you can say, and say it with confidence.
 
 The storyline insights:
 - safety: the plan starts carefully. recoveryLimited means their answers point to limited recovery. runWalk means the runs start as run/walk; do not guess why.
@@ -74,7 +90,7 @@ The storyline insights:
 - structure: they trained without a consistent plan before.
 - goal_matches_lead: the plan follows a goal on the side that already leads.
 
-Style references follow. Do not copy them, their sentences or their structure: they show the voice and the depth, not the content. Write from this athlete's FACTS.
+Style references follow, one for each kind of athlete. They show the voice and the depth: a coach drawing a conclusion from the week. Do not copy them. Do not reuse their sentences, their phrases or their openings, even for an athlete like the one in an example. Write every line fresh from this athlete's FACTS, so that no two athletes read the same.
 
 ${EXAMPLES}
 
@@ -88,7 +104,8 @@ Numbers:
 - Never write a weight, distance, pace, time, percentage, percentile or score. The page shows those in the units the athlete chooses, and your text must read correctly in any units.
 
 Style:
-- Speak to the athlete as "you". Plain sentences.
+- Speak to the athlete as "you". Plain sentences. Say lifting and running rather than strength and endurance.
+- No stock lines. Never write: builds on the side that already leads, close the gap, the direction this block is working toward, feel more manageable, the prescribed work, progresses your lifting and maintains your running, or anything that could sit in any athlete's report.
 - No markdown, lists, headings, emoji, quotation marks, questions or exclamation marks.
 - Never tell the athlete what they told us. Tell them what it means.
 - Never use these words or phrases: ${BANNED_PHRASES.join(", ")}.
