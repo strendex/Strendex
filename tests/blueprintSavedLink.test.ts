@@ -322,8 +322,10 @@ describe("the open page and the saved link box", () => {
 describe("the migration", () => {
   const sql = read("../migrations/20261211_01_blueprint_order_links.sql");
 
-  it("is a draft with its rollback at the top", () => {
-    assert.match(sql.slice(0, 400), /DRAFT\. NOT APPLIED ANYWHERE\./);
+  it("says where it is applied, with its rollback at the top", () => {
+    assert.match(sql.slice(0, 500), /Applied to staging \(rnifjhxnxopyrueakxpz\)/);
+    assert.match(sql.slice(0, 500), /NOT yet applied to\n-- production: that is step 5 of docs\/launch-runbook\.md\./);
+    assert.doesNotMatch(sql, /NOT APPLIED ANYWHERE/);
     assert.ok(sql.indexOf("ROLLBACK") < sql.indexOf("\nBEGIN;"));
     assert.match(sql, /--   DROP TABLE public\.blueprint_order_browsers;/);
   });

@@ -22,7 +22,7 @@ safe: every step either finishes completely or changes nothing.
 | 6 | Merge to main with payments OFF, check health and a 3.0.0 save | GitHub, browser, SQL Editor | ~15 min | Yes: Vercel Instant Rollback | If health or the save fails after a rollback |
 | 7 | UptimeRobot monitor | UptimeRobot | ~5 min | Delete the monitor | No |
 | 8 | Vercel Pro, spend limit, two variables, redeploy | Vercel | ~15 min | Payments switch | No |
-| 9 | Real $5 purchase, refund it, check PostHog | Browser, Stripe, PostHog | ~20 min | Refund | If the Blueprint never arrives |
+| 9 | Real $5 purchase, refund it, check PostHog, PostHog deletion request | Browser, Stripe, PostHog | ~30 min | Refund. The deletion can't be undone | If the Blueprint never arrives. 9.4 is yours alone |
 
 Steps 1 to 6 belong in one sitting. Steps 7 to 9 can follow later the same day.
 
@@ -326,11 +326,9 @@ pbcopy < ~/strendex-blueprint/migrations/20261211_01_blueprint_order_links.sql
 
 Paste and Run in a new Supabase query. Full text: Appendix G.
 
-**About the file's first lines:** they say "DRAFT. NOT APPLIED ANYWHERE". That's
-out of date. It was applied on staging (checked 18 December 2026), used in both
-of your end-to-end tests, and rehearsed on top of the 3.0.0 migration in the
-order this runbook uses. The rollback block at the top is all comments: it does
-nothing when you run the file.
+**About the file's first lines:** they say it's applied to staging and not yet
+to production, and that this step is where production gets it. The rollback
+block below them is all comments: it does nothing when you run the file.
 
 **What happens:** it adds the private table and functions that let a buyer
 reopen their Blueprint from a saved link. It runs as one transaction and checks
@@ -507,6 +505,8 @@ bought yet).
 2. Click through to the Blueprint, answer the questions, check your answers,
    and continue to the paywall. The pay button should now open **Stripe**.
 3. Pay $5 with your own card.
+   - **About the cost:** when you refund in 9.2, Stripe may keep its processing
+     fee. This test can cost you around 45 cents. That's expected, not a fault.
 4. You come back to Strendex. Your Blueprint builds within about a minute and
    shows the plan, plus a saved link box. Copy the saved link into your notes.
 
@@ -566,12 +566,77 @@ missing. **Needs Claude** (not urgent).
 
 ---
 
+### 9.4 Submit the PostHog deletion request (yours to do, not Claude's)
+
+**Why now:** until step 6, the live questionnaire let PostHog record the words
+on the buttons people clicked. Those words include answers like "Injury or
+movement limitation" and "Under 16". From step 6 the fix is live, so no new
+answers are recorded. Deleting the old ones now means they won't come back.
+
+**Who:** you. It needs a PostHog organization admin or owner, and it can't be
+undone. Do it after 9.3, because 9.3 looks at these same events.
+
+1. PostHog → **Settings** → **Project** → **Danger zone** → **Deletion requests** →
+   **New deletion request**.
+2. Paste this query exactly. It selects every autocaptured click on the
+   Blueprint pages (any address starting `/athlete-review`), and nothing else:
+
+```sql
+SELECT uuid
+FROM events
+WHERE event = '$autocapture'
+  AND properties.$pathname LIKE '/athlete-review%'
+  AND timestamp >= toDateTime('2025-01-01 00:00:00')
+  AND timestamp < now()
+```
+
+3. Click **Run** to see the rows. Then click **Check matching events**.
+4. **Expected count: a little over 267.** On 18 December 2026 the query matched
+   267 events, from 18 July to 17 December 2026. Three of them visibly held
+   "injury", "Under 16", "equipment" or "guardian" text. By launch day it will
+   also include any visitors' clicks since then, and your own clicks from steps
+   6 and 9 (Continue, Back, the pay button). Those are harmless and fine to
+   delete too.
+   - If it shows **0**, or far fewer than 267, **don't submit**: the query was
+     pasted wrongly. Paste it again.
+   - If it shows **thousands**, don't submit. Note the number down: something
+     else is matching. **Needs Claude** (not urgent).
+5. Type `delete events` to confirm, then click **Submit deletion request**.
+
+**What survives:** only `$autocapture` events are deleted. Step completion
+(`athlete_review_step_completed`: 41 events on 18 December), every other
+Blueprint and calculator event (`calculator_step_completed`,
+`athlete_review_started`, `athlete_review_answers_reviewed`,
+`athlete_review_generated`, and the rest) and page views are kept. Your funnel
+numbers don't change.
+
+**Success looks like:** the request is listed as **In review**. PostHog reviews
+it, then deletes the events in a weekend batch. Over the next week or two the
+status moves to **Approved**, then **Selecting events**, then **Queued for
+deletion**, then **Completed**. Check back once a week.
+
+**If it fails:** if the status becomes **Failed**, contact PostHog support. Give
+project ID **340661**, the query above, and the count from step 4. Nothing else
+on the site depends on this.
+
+---
+
 ## You're live
 
 - Leave the UptimeRobot monitor running.
 - Keep your notes file.
 - The 2.0.0 dataset stays active for now. Retiring it is a separate, later step:
   don't do it today.
+
+### Don't post on social yet
+
+**Don't post anything on social media until email capture exists.** Email
+capture is a separate build. It's not part of this runbook, and nothing here
+sets it up. It also fixes the lost-link problem the independent review found:
+today a buyer's only way back to their Blueprint is the browser they bought in,
+or the saved link. Strendex stores no email address with an order, so someone
+who loses both can't get back to the plan they paid for. Until that build is
+done, keep launch traffic small and personal.
 
 ---
 
@@ -1626,8 +1691,10 @@ SELECT created_at, athlete_name, score_version, sex, hq_score, status, dataset_l
 -- 20261211_01 — Saved Blueprint links
 -- =============================================================================
 --
--- DRAFT. NOT APPLIED ANYWHERE. Review, run on staging first, and only then
--- plan production. Requires 20261107_01 and 20261125_01.
+-- Applied to staging (rnifjhxnxopyrueakxpz): present there when checked on
+-- 2026-12-18, and used by the end-to-end test purchases. NOT yet applied to
+-- production: that is step 5 of docs/launch-runbook.md. Requires 20261107_01
+-- and 20261125_01. Rehearsed on top of 20261216_01 by tests/sql/run-launch.sh.
 --
 -- ROLLBACK (run as one transaction, in this order; it removes every browser
 -- added by a saved link, and those browsers lose access to the order again.

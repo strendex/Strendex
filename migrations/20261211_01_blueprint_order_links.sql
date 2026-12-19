@@ -2,8 +2,10 @@
 -- 20261211_01 — Saved Blueprint links
 -- =============================================================================
 --
--- DRAFT. NOT APPLIED ANYWHERE. Review, run on staging first, and only then
--- plan production. Requires 20261107_01 and 20261125_01.
+-- Applied to staging (rnifjhxnxopyrueakxpz): present there when checked on
+-- 2026-12-18, and used by the end-to-end test purchases. NOT yet applied to
+-- production: that is step 5 of docs/launch-runbook.md. Requires 20261107_01
+-- and 20261125_01. Rehearsed on top of 20261216_01 by tests/sql/run-launch.sh.
 --
 -- ROLLBACK (run as one transaction, in this order; it removes every browser
 -- added by a saved link, and those browsers lose access to the order again.
