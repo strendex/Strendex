@@ -2,9 +2,12 @@
 -- 20261125_01 — Performance Blueprint reports
 -- =============================================================================
 --
--- DRAFT. NOT APPLIED ANYWHERE. Review, run on staging first, and only then
--- plan production. Requires 20261107_01. ADDITIVE ONLY: one new table, its
--- trigger and new functions. It touches no existing object.
+-- Applied to production (rgnwrlivldzqeaxhhvet): every table, column,
+-- constraint, index, trigger, function and grant it creates was present there,
+-- with the definitions in this file, when checked on 2026-12-18. It was pasted
+-- into the SQL editor, so Supabase's migration list does not show it.
+-- Requires 20261107_01. ADDITIVE ONLY: one new table, its trigger and new
+-- functions. It touches no existing object.
 --
 -- What it creates
 --   blueprint_reports             one row per order once generation has been

@@ -952,7 +952,8 @@ describe("the report repository against the migration's contract", () => {
     const sql = migration.replace(/--.*$/gm, "");
     assert.deepEqual(sql.match(/CREATE TABLE [^\s(]+/g), ["CREATE TABLE public.blueprint_reports"]);
     assert.doesNotMatch(sql, /ALTER TABLE (?!public\.blueprint_reports ENABLE ROW LEVEL SECURITY)|CREATE OR REPLACE|\bDROP\b|DELETE FROM|TRUNCATE TABLE|(UPDATE|INSERT INTO) public\.(?!blueprint_reports)/);
-    assert.match(migration, /DRAFT\. NOT APPLIED ANYWHERE/);
+    assert.match(migration.slice(0, 600), /Applied to production \(rgnwrlivldzqeaxhhvet\)[\s\S]*checked on 2026-12-18/);
+    assert.doesNotMatch(migration, /NOT APPLIED ANYWHERE/);
   });
 });
 

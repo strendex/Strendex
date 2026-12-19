@@ -1637,6 +1637,11 @@ function declaredParams(fn: string) {
 }
 
 describe("migration 20261107_01", () => {
+  it("says it is applied to production, and when that was checked", () => {
+    assert.match(MIGRATION.slice(0, 600), /Applied to production \(rgnwrlivldzqeaxhhvet\)[\s\S]*checked on 2026-12-18/);
+    assert.doesNotMatch(MIGRATION, /NOT APPLIED ANYWHERE/);
+  });
+
   it("fixes the supported price and currency", () => {
     assert.match(MIGRATION_CODE, /amount_cents\s+integer\s+NOT NULL CHECK \(amount_cents = 500\)/);
     assert.match(MIGRATION_CODE, /currency\s+text\s+NOT NULL CHECK \(currency = 'usd'\)/);

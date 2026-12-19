@@ -2,9 +2,12 @@
 -- 20261107_01 — Performance Blueprint orders, eligibility and Stripe ledger
 -- =============================================================================
 --
--- DRAFT. NOT APPLIED ANYWHERE. Review, run on staging first, and only then
--- plan production. ADDITIVE ONLY: four new tables, their triggers and new
--- functions. It touches no existing object.
+-- Applied to production (rgnwrlivldzqeaxhhvet): every table, column,
+-- constraint, index, trigger, function and grant it creates was present there,
+-- with the definitions in this file, when checked on 2026-12-18. It was pasted
+-- into the SQL editor, so Supabase's migration list does not show it.
+-- ADDITIVE ONLY: four new tables, their triggers and new functions. It touches
+-- no existing object.
 --
 -- What it creates
 --   blueprint_orders           one row per checkout attempt: the buying browser
