@@ -55,6 +55,37 @@ pushed after 18 December).
 If it fails: you're in the wrong folder or have local changes. Don't continue.
 Ask Claude.
 
+**Check the production OpenAI key. Do this first, ideally a day before launch.**
+If `BLUEPRINT_OPENAI_API_KEY` in Production is wrong or expired, nothing breaks
+visibly: every Blueprint quietly uses the fixed template text instead of the
+AI-written text. Vercel can't show you the value it holds (it's marked
+Sensitive), so the only way to be sure is to test a key here and then paste
+that same key into Vercel.
+
+1. In Terminal, paste this and press Enter. It asks for the key without
+   showing it, sends one tiny request (a fraction of a cent), and prints only
+   a status number:
+
+   ```bash
+   read -rs "K?Paste the OpenAI key, then press Enter: " && echo && curl -s -o /dev/null -w "%{http_code}\n" https://api.openai.com/v1/responses -H "Authorization: Bearer $K" -H "Content-Type: application/json" -d '{"model":"gpt-6-astra","input":"Say OK.","max_output_tokens":200,"store":false}'; unset K
+   ```
+
+   - `200`: the key works with the Blueprint's model. Go to 2.
+   - `401`: the key is wrong, expired or revoked. Make a new one.
+   - `403`: the key isn't allowed to make this request. Give it permission
+     to make model requests (or "All"), then test again.
+   - `404`: the key works, but its OpenAI project can't use `gpt-6-astra`.
+   - `429`: no credit or billing on that OpenAI project, or a rate limit.
+     Check OpenAI → Settings → Billing.
+2. Vercel → strendex-krk1 → Settings → Environment Variables → the
+   `BLUEPRINT_OPENAI_API_KEY` row marked **Production** → **⋯** → **Edit** →
+   paste the same key → Save. Edit that row. Don't add a second one.
+3. If you do this **after** step 6, the new value only applies after the
+   redeploy in step 8.4. Before step 6, the merge deployment picks it up.
+
+**Success looks like:** `200`, and the Production row shows a new "Updated" time.
+Step 9.1 then confirms that a real Blueprint got AI text.
+
 **Keep a notes file.** For each step, write down the time and paste what the
 check printed. If something goes wrong, those notes are what anyone helping
 you needs.
@@ -514,6 +545,21 @@ bought yet).
 
 **Success looks like:** the Blueprint appears, and Stripe (Live) → Payments shows
 **$5.00 Succeeded**.
+
+**Then check that the AI wrote the text.** A template Blueprint looks normal,
+so check the database. Paste and Run in a new Supabase query (production). It
+changes nothing:
+
+```sql
+select status, model, report #>> '{meta,aiTextSource}' as text_source, output_tokens
+from public.blueprint_reports order by created_at desc limit 1;
+```
+
+Success: `status` is `complete` and `text_source` is `model`. If `text_source`
+is `template`, the customer still gets a full plan, but the AI didn't write
+its text. Test the key again ("Check the production OpenAI key" in Before you
+start). If the key gives `200`, look in Vercel → Logs for `ai_text_template`,
+which says why. **Needs Claude.** Payments can stay on.
 
 **If it fails:**
 - The pay button still says "Payment not available yet": step 8.3 or 8.4 didn't
