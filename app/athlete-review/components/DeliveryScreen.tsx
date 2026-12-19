@@ -30,14 +30,8 @@ import { accessNote } from "./report/ReportActions";
 const CONFIRMING_POLL_MS = 3_000;
 /** About two minutes, then the page stops asking by itself. */
 const MAX_CONFIRMING_POLLS = 40;
-/**
- * While the report is being written. Short, so the buyer sees it within about
- * two seconds of it being saved: writing takes about ten (delivery.ts). Ends by
- * itself: the server stops answering "generating" when the lease runs out.
- */
-const GENERATING_POLL_MS = 2_000;
-/** After a dropped connection: not a failure yet, but no reason to hurry. */
-const RETRY_READ_MS = 5_000;
+/** Ends by itself: the server stops answering "generating" when the lease runs out. */
+const GENERATING_POLL_MS = 5_000;
 /** A dropped connection while waiting is not a failure yet. */
 const MAX_FAILED_READS = 5;
 
@@ -80,7 +74,7 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
       const d = await startGeneration(id);
       if (signal.aborted) return;
       // Its answer was lost: ask what happened, never send it again.
-      if (d.state === "unreachable") readLater(RETRY_READ_MS);
+      if (d.state === "unreachable") readLater(GENERATING_POLL_MS);
       // "complete" here carries no report; the next read does.
       else if (d.state === "complete") await read();
       else await show(d);
@@ -90,7 +84,7 @@ export default function DeliveryScreen({ orderId }: { orderId: string | null }) 
       if (d.savedLink) setSavedLink(d.savedLink);
       if (d.state === "unreachable" && failedReads < MAX_FAILED_READS && (building.current || confirmingPolls > 0)) {
         failedReads += 1;
-        readLater(RETRY_READ_MS);
+        readLater(GENERATING_POLL_MS);
         return;
       }
       if (d.state !== "unreachable") failedReads = 0;

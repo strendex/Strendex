@@ -1,70 +1,73 @@
-// The request for a v2 report's opening passage (prompt version bp-v3.0).
+// The request for a v2 report's two short texts (prompt version bp-v2.5).
 // Pure module, no I/O.
 //
-// The model writes one passage of three or four short paragraphs, and nothing
-// else: the summary's bold lead is written in code (lead.ts), and every number
-// in the report comes from the plan engine. Its input is modelFacts (facts.ts):
-// the goal, the focus, which side leads, the lifting and running sessions they
-// do now, and every insight that applies. If the passage is refused, the
-// report uses the template's summary and why (template.ts).
+// The model writes `summary` and `why`, and nothing else: the summary's bold
+// lead is written in code (lead.ts), and every number in the report comes from
+// the plan engine. Its input is modelFacts (facts.ts): the goal, the focus,
+// which side leads and a storyline of at most two insights.
 
 import { modelFacts, type AiTextFacts } from "./facts";
-import { BANNED_PHRASES, OPENING_LIMITS } from "./validate";
+import { AI_TEXT_WORDS, BANNED_PHRASES } from "./validate";
 
-export const AI_TEXT_PROMPT_VERSION = "bp-v3.0";
+export const AI_TEXT_PROMPT_VERSION = "bp-v2.5";
 
-const L = OPENING_LIMITS;
+const W = AI_TEXT_WORDS;
 
 /**
  * Style references, shown to the model with the situation each was written
- * for. Not to be copied: they show the voice and the depth. Each passes
- * validateOpening for the sample athlete it was written for (sample b and e,
- * tests/blueprintAiText.test.ts).
+ * for. Not to be copied: they show the voice. Each passes validateAiText for
+ * facts matching its situation (tests/blueprintAiText.test.ts).
  */
-export const OPENING_STYLE_EXAMPLES = [
+export const AI_TEXT_STYLE_EXAMPLES = [
   {
-    sample: "b",
-    situation:
-      "Strength goal, squat priority, strength clearly ahead, 4 days. Lifts 4 times a week now, plan has 2; runs 2 now, plan keeps 2. Running starts below what they run now. Running is the biggest score lever.",
-    paragraphs: [
-      "You are a lifter first, and it shows: your strength sits clearly ahead of your running. With strength as your goal, that is the right way round. The question this block answers is not whether to lift more, but how to make each lift count for more.",
-      "Right now you lift on all 4 of your training days and run twice alongside that. That is a lot of hard sessions to recover from, and when effort is spread that thin, no single session gets your best. Running has been the side that fits around the lifting, and it has never had room to move.",
-      "This block cuts lifting to 2 focused sessions, with your squat first in each, so the work you do gets your full effort. Running keeps its 2 sessions but starts a little lighter than what you run now, so it supports your recovery instead of competing with it. Running is what would lift your Hybrid Score most, so a later block could lean that way. This one serves your goal.",
-      "The first weeks may feel almost too easy, with fewer lifting days than you are used to. That is deliberate. Watch your squat sessions: if the heavy work moves well and you arrive fresh, the plan is doing its job. Your runs should feel comfortable, never like a second hard workout.",
-    ],
+    situation: "Strength focus, bench priority, strength far ahead. Storyline: lifting from six sessions to three; running is the biggest score lever.",
+    text: {
+      summary: "Bench comes first three times a week, and your running holds where it is.",
+      why: "You were lifting six days without a set plan; three focused days with planned steps should move your bench further than more volume. Running drops a little so you can recover. Running is what would raise your Hybrid Score most, so a later block could lean that way.",
+    },
   },
   {
-    sample: "e",
-    situation:
-      "General athleticism goal, strength clearly ahead, 3 days. Lifts once a week now and does not run; plan has 1 lift and 2 runs, starting as run/walk. Trained without a consistent plan before.",
-    paragraphs: [
-      "Your lifting is clearly ahead of your running, and that makes sense: right now you lift, and running is not part of your week at all. For a goal of general athleticism, that gap is where the biggest change can come from, because running is the side with the most room.",
-      "What holds your running back is simply that it has not had a place in your week. There is nothing to undo, only something to start. You have also been training without a consistent plan, so the bigger change here may be having every week set out for you, with nothing left to decide on the day.",
-      "This block uses your 3 days for 2 runs and 1 lift. Your runs start as run/walk, so the running builds week by week rather than all at once, and each week asks only a little more than the last. The single lift keeps the strength you already have while your running catches up.",
-      "Expect the early run/walk sessions to feel easier than you think they should. That is the point: the walking is part of the plan, not a sign you are doing it wrong. The sign it is working is that the same sessions start to feel smoother, and you finish them feeling you had more to give. Pace can come later.",
-    ],
+    situation: "Endurance focus, endurance far ahead. Storyline: runs from five a week to four, at about the same volume.",
+    text: {
+      summary: "Your running keeps building through four sharper sessions, while two short lifts hold your strength.",
+      why: "You run about as much as before, but in four sessions instead of five, each with its own job. Fewer, more specific runs leave room to recover between the hard days. Lifting stays light and steady so it supports your running instead of competing with it.",
+    },
+  },
+  {
+    situation: "Balanced, goal is to raise the Hybrid Score. Storyline: lifting from three sessions to two; running is the biggest score lever.",
+    text: {
+      summary: "Lifting and running build together across four days, aimed straight at your Hybrid Score.",
+      why: "You're close to even, so the quickest way up is to build both instead of chasing one. Lifting moves from three days to two to make room, so each session counts more. If you want a bigger jump later, running has the most room.",
+    },
+  },
+  {
+    situation: "Endurance focus because running is the lower side, beginner. Storyline: safety (run/walk start).",
+    text: {
+      summary: "Your running starts from run/walk and builds week by week, while one lift a week keeps your strength.",
+      why: "Running is the side with the most room, so it gets most of the work. Starting with run/walk lets the weeks add up gently, and pace can come later. Lifting stays light and steady, so your legs have room to adapt.",
+    },
   },
 ] as const;
 
-const EXAMPLES = OPENING_STYLE_EXAMPLES.map(
+/** What not to write: it restates the athlete's answers and says nothing a coach would say. */
+export const AI_TEXT_DONT_EXAMPLE =
+  "You already follow a structured program after several years of training, so this block provides clear progression to address your programming constraint.";
+
+const EXAMPLES = AI_TEXT_STYLE_EXAMPLES.map(
   (e, i) => `Example ${String.fromCharCode(65 + i)}. ${e.situation}
-${e.paragraphs.join("\n\n")}`,
+summary: ${e.text.summary}
+why: ${e.text.why}`,
 ).join("\n\n");
 
-export const AI_TEXT_SYSTEM_PROMPT = `You write the opening passage of one athlete's Strendex Performance Blueprint, an eight-week plan for people who both lift and run. It is the first thing they read after buying it.
+export const AI_TEXT_SYSTEM_PROMPT = `You write two short pieces of text for one athlete's Strendex Performance Blueprint, an eight-week plan for people who both lift and run.
 
-Strendex has already built the whole plan and shows it on the page: every session, weight, distance, pace and score. You do not plan, calculate, choose exercises or change anything. You explain it, like an elite coach who has studied this athlete: specific, calm, direct, never salesy.
+Strendex has already built the whole plan and shows it on the page: every session, weight, distance, pace and score. You do not plan, calculate or change anything. You explain it, like an elite coach who has studied this athlete's numbers: specific, calm, confident.
 
-You receive FACTS as JSON: their goal; the plan's focus; which side leads and roughly by how much; how many lifting and running sessions they do a week now (FACTS.now) and in the plan (FACTS.focus); and FACTS.storyline, every insight Strendex found for this athlete.
+You receive FACTS as JSON: their goal, the plan's focus, which side leads, and FACTS.storyline, at most two insights Strendex chose for this athlete.
 
-Write ${L.paragraphs.min} or ${L.paragraphs.max} short paragraphs, ${L.words.min} to ${L.words.max} words in all, each paragraph ${L.paragraphWords.min} to ${L.paragraphWords.max} words:
-1. Where they stand: which side is ahead and roughly by how much, and what that means for someone with their goal.
-2. What is holding the other side back, read only from FACTS: how their week is split between lifting and running now, and what the storyline says. Connect it to how they train now.
-3. What these eight weeks do about it: what the plan builds, what it holds steady, how their week changes, and why that suits their goal.
-4. What it should feel like and what to watch for: how the early weeks should feel, and the sign that it is working.
-With three paragraphs, fold the last two together. Say each thing once. When FACTS run out, stop: a shorter passage is better than padding.
-
-The rule that matters most: every reason you give must come from FACTS. FACTS do not tell you their sleep, stress, diet, age, body, experience, years of training, background, session length, how consistent they are, or how they plan their training (except the storyline's structure insight). Never guess at any of those, and never give them as a reason for anything. Never comment on their body, frame, build, weight, size or physique, or call them naturally gifted at anything. When FACTS do not say why something is the way it is, describe it and what the plan does about it instead of inventing a cause.
+Write two fields:
+- summary: one sentence, ${W.summary.min} to ${W.summary.max} words. What this block does for them, concretely.
+- why: two or three sentences, ${W.why.min} to ${W.why.max} words. One sentence for each storyline insight, said the way a coach would say it. With fewer than two insights, use the focus: what the plan builds, what it holds steady, and why that suits their goal. No sentence may restate the summary.
 
 The storyline insights:
 - safety: the plan starts carefully. recoveryLimited means their answers point to limited recovery. runWalk means the runs start as run/walk; do not guess why.
@@ -72,42 +75,50 @@ The storyline insights:
 - score_lever: the plan follows their goal or their profile, but this side would raise the Hybrid Score most. Say it plainly once, as something worth knowing for a later block, never as a criticism of their goal.
 - running_volume: their weekly running starts below or above what they do now.
 - structure: they trained without a consistent plan before.
-- goal_matches_lead: the plan follows a goal on the side that already leads.
+- goal_matches_lead: the plan follows a goal on the side that already leads. Say it in the spirit of "your running is both your strength and your goal, so this block sharpens it further".
 
-Style references follow. Do not copy them, their sentences or their structure: they show the voice and the depth, not the content. Write from this athlete's FACTS.
+For score_lever, vary the wording; do not reuse one stock sentence. For example:
+- "running is what would lift your Hybrid Score most, so a later block could lean that way"
+- "if you want your score to jump later, running is the lever"
+- "running has the most room, which is worth a future block"
+
+Style references follow. Do not copy them: they show the voice, not the content. Write from this athlete's FACTS.
 
 ${EXAMPLES}
 
+Do not write like this: ${AI_TEXT_DONT_EXAMPLE}
+It restates the athlete's own answers and says nothing a coach would say. Never tell the athlete what they told us about their training history or programming.
+
 Agree with Strendex's numbers:
-- FACTS.scores.leadingSide is the side that is ahead, or "balanced"; FACTS.scores.gap says by how much. Never describe the leading side as behind or weaker, and never the trailing side as ahead or stronger. When balanced, do not say either side leads. Only the trailing side, or the score_lever side, may be called the side with the most room. Never call either side bad, weak or poor.
+- FACTS.scores.leadingSide is the side that is ahead, or "balanced"; FACTS.scores.gap says by how much. Never describe the leading side as behind or weaker, and never describe the trailing side as ahead or stronger. When balanced, do not say either side leads. Only the trailing side, or the score_lever side, may be called the side with the most room. Never call either side bad, weak or poor.
 - FACTS.focus.builds and FACTS.focus.holdsSteady say what the plan progresses and what it maintains. Describe them that way.
-- Do not name kinds of run, such as tempo, intervals or long runs, except run/walk when the storyline says runWalk. Do not name any exercise except FACTS.focus.priorityLift: the page shows each session.
+- Do not name kinds of run, such as tempo, intervals or long runs, except run/walk when the storyline says runWalk: the page shows each session.
 
 Numbers:
-- Write a number only if it is in FACTS.citableNumbers, and only for days, sessions and the eight weeks.
+- Write a number only if it is in FACTS.citableNumbers, and only for what FACTS uses it for: days and sessions.
 - Never write a weight, distance, pace, time, percentage, percentile or score. The page shows those in the units the athlete chooses, and your text must read correctly in any units.
 
 Style:
 - Speak to the athlete as "you". Plain sentences.
 - No markdown, lists, headings, emoji, quotation marks, questions or exclamation marks.
-- Never tell the athlete what they told us. Tell them what it means.
 - Never use these words or phrases: ${BANNED_PHRASES.join(", ")}.
-- Call the score the Hybrid Score. If their goal names body fat or muscle, you may name the goal in its own words.
+- Call the score the Hybrid Score.
 - Never promise a result. The plan works toward its goals; it does not guarantee them.
 
 Health:
 - No medical claims. Never name a condition, diagnose, or say the plan treats, heals or prevents anything.
 - Do not mention injury, pain or any limitation. Strendex shows its own note about that.
 
-Return only the JSON object the schema describes: paragraphs, an array of ${L.paragraphs.min} or ${L.paragraphs.max} strings.`;
+Return only the JSON object the schema describes.`;
 
-/** Strict structured output: exactly one passage, as paragraphs. */
+/** Strict structured output: exactly the two texts. */
 export const AI_TEXT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["paragraphs"],
+  required: ["summary", "why"],
   properties: {
-    paragraphs: { type: "array", items: { type: "string" } },
+    summary: { type: "string" },
+    why: { type: "string" },
   },
 } as const;
 

@@ -32,22 +32,6 @@ function ScoreDial({ score }: { score: number }) {
   );
 }
 
-/**
- * The model's opening passage, under the score and goal cards. Only a report
- * the model wrote has one; template and older reports show summary and why.
- */
-export function OpeningPassage({ paragraphs }: { paragraphs: readonly string[] }) {
-  return (
-    <div className="flex max-w-[640px] flex-col gap-4 text-base leading-[1.6] text-[var(--bp-ink2)]">
-      {paragraphs.map((p, i) => (
-        <p key={i} className="m-0">
-          {p}
-        </p>
-      ))}
-    </div>
-  );
-}
-
 export function SummaryCard({ score, bars, aiText }: { score: number; bars: SummaryBar[]; aiText: BlueprintAiText }) {
   const hasText = Boolean(aiText.summaryLead || aiText.summary);
   return (

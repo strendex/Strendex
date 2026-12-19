@@ -1,19 +1,16 @@
-// Dev-only: runs the REAL model on the v2 opening passage (AI_TEXT_PROMPT_VERSION)
-// for fictional athletes and prints what it wrote, refused replies included,
-// for a person to review. Not imported by the app. Each call is a paid OpenAI
-// request.
+// Dev-only: runs the REAL model on the v2 text request (bp-v2.5) for ten
+// fictional athletes and prints what it wrote, for a person to review. Not
+// imported by the app. Each call is a paid OpenAI request.
 //
-//   node --import tsx scripts/aiTextEval.ts                all athletes, once each
-//   node --import tsx scripts/aiTextEval.ts e c b k        only these
-//   node --import tsx scripts/aiTextEval.ts --runs 3 e c   each one three times
-//   node --import tsx scripts/aiTextEval.ts --no-deadline  no time limit: how long it really takes
+//   node --import tsx scripts/aiTextEval.ts          all ten athletes
+//   node --import tsx scripts/aiTextEval.ts c f      only these
 //
 // It reads BLUEPRINT_OPENAI_API_KEY (and OPENAI_REVIEW_MODEL, if set) from
 // .env.local in the current directory, and never prints the key. Athletes are
 // scored against the simulated test dataset in lib/blueprint/devSample.ts, then
 // go through the real diagnosis, plan engine, facts, prompt, request and
-// validator, with the delivery route's rule: one call, ending within
-// MODEL_DEADLINE_MS, then the template.
+// validator, with the delivery route's rule: at most two calls, the second only
+// when the first gave no usable text and was not refused; then the template.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -24,25 +21,15 @@ import { AI_TEXT_PROMPT_VERSION, buildAiTextInput } from "../lib/blueprint/aiTex
 import { writeTemplateText } from "../lib/blueprint/aiText/template";
 import { validateAiText } from "../lib/blueprint/aiText/validate";
 import { SAMPLE_ATHLETES, SAMPLE_IDS, buildAthlete, type AthleteSpec } from "../lib/blueprint/devSample";
+import type { BlueprintAiText } from "../lib/blueprint/reportTypes";
 import { buildTrainingPlan } from "../lib/blueprint/trainingPlan";
-import { MODEL_DEADLINE_MS } from "../lib/server/blueprint/delivery";
 import { writeAiText, type PreparedBlueprint } from "../lib/server/blueprint/generateReport";
 
 const INPUT_USD_PER_TOKEN = 10 / 1_000_000;
 const OUTPUT_USD_PER_TOKEN = 50 / 1_000_000;
+const MAX_CALLS = 2;
 
 const EXTRA: Record<string, { title: string; spec: AthleteSpec }> = {
-  k: {
-    title: "Beginner, no injury, under a year of training, 3 days, general fitness",
-    spec: {
-      unit: "kg", bodyweight: 72, bench: 50, squat: 70, deadlift: 90,
-      run: { distance: "5k", time: "31:00" },
-      answers: {
-        primaryGoal: "athleticism", trainingYears: "u1", background: "general", consistency: "mostly", programming: "no_plan",
-        daysAvailable: 3, strengthSessions: 1, enduranceSessions: 1, weeklyRunVolume: "u10", mainConstraint: "unsure",
-      },
-    },
-  },
   g: {
     title: "Endurance goal, half-marathon target, 50+ km, 5 days",
     spec: {
@@ -151,11 +138,7 @@ async function main() {
   const settings = aiTextModelSettings(env.OPENAI_REVIEW_MODEL);
   console.log(`Prompt ${AI_TEXT_PROMPT_VERSION} · model ${settings.model} · effort ${settings.reasoning?.effort ?? "none"} · max_output_tokens ${settings.maxOutputTokens}\n`);
 
-  const args = process.argv.slice(2);
-  const runsAt = args.indexOf("--runs");
-  const runs = runsAt >= 0 ? Math.max(1, Number(args[runsAt + 1]) || 1) : 1;
-  const deadline = !args.includes("--no-deadline");
-  const only = args.filter((a, i) => !a.startsWith("--") && !(runsAt >= 0 && i === runsAt + 1));
+  const only = process.argv.slice(2);
   const athletes = [
     ...SAMPLE_IDS.map((id) => ({ id: id as string, ...SAMPLE_ATHLETES[id] })),
     ...Object.entries(EXTRA).map(([id, a]) => ({ id, ...a })),
@@ -164,57 +147,49 @@ async function main() {
     console.error(`No athlete matches ${only.join(" ")}.`);
     process.exit(1);
   }
-  const limitMs = Math.min(settings.timeoutMs, MODEL_DEADLINE_MS);
-  console.log(`${runs} run(s) each · ${deadline ? `time limit ${limitMs / 1000} s (as delivery)` : "no time limit"}\n`);
-
   let totalIn = 0;
   let totalOut = 0;
-  const seconds: number[] = [];
-  const outcomes: string[] = [];
 
   for (const athlete of athletes) {
     const prepared = prepare(athlete.spec);
     const f = prepared.facts;
     console.log(`=== ${athlete.id}: ${athlete.title}`);
-    console.log(`focus: ${f.plan.focus} (chosen because ${f.plan.chosenBecause}) · priority lift: ${f.plan.priorityLift ?? "none"} · injury answer: ${prepared.plan.flags.injury === true ? "yes" : "no"}`);
-    console.log(`scores: ${f.scores.leadingSide} leads (gap ${f.insights.gap})`);
-    console.log(`now: ${f.athlete.currentLiftSessions} lift / ${f.athlete.currentRunSessions} run · plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest`);
-    console.log(`insights sent: ${f.allInsights.length ? f.allInsights.map((s) => JSON.stringify(s)).join(" then ") : "(none: goal and focus only)"}`);
+    console.log(`focus: ${f.plan.focus} (chosen because ${f.plan.chosenBecause}) · priority lift: ${f.plan.priorityLift ?? "none"}`);
+    console.log(`scores: ${f.scores.leadingSide} leads (gap ${f.insights.gap}) · strength ${f.scores.strengthPercentile} / endurance ${f.scores.endurancePercentile}`);
+    console.log(`plan: ${f.plan.liftSessions} lift / ${f.plan.runSessions} run / ${f.plan.restDays} rest`);
+    console.log(`storyline: ${f.storyline.length ? f.storyline.map((s) => JSON.stringify(s)).join(" then ") : "(none: goal and focus only)"}`);
 
-    for (let run = 1; run <= runs; run += 1) {
+    let text: BlueprintAiText | null = null;
+    let inTokens = 0;
+    let outTokens = 0;
+    for (let call = 1; call <= MAX_CALLS && !text; call += 1) {
       lastReply = null;
       const started = Date.now();
-      const r = await writeAiText(prepared, { apiKey, settings, signal: deadline ? AbortSignal.timeout(limitMs) : undefined });
-      const secs = (Date.now() - started) / 1000;
-      seconds.push(secs);
-      totalIn += r.usage.inputTokens;
-      totalOut += r.usage.outputTokens;
+      const r = await writeAiText(prepared, { apiKey, settings, signal: AbortSignal.timeout(settings.timeoutMs) });
+      inTokens += r.usage.inputTokens;
+      outTokens += r.usage.outputTokens;
       const cost = r.usage.inputTokens * INPUT_USD_PER_TOKEN + r.usage.outputTokens * OUTPUT_USD_PER_TOKEN;
-      const result = r.ok ? "VALID: the model's passage is shown" : `REFUSED ${r.code}${r.reason ? `/${r.reason}` : ""}: the template is shown`;
-      outcomes.push(r.ok ? "model" : `${r.code}${r.reason ? `/${r.reason}` : ""}`);
-      console.log(`\n--- run ${run}: ${result} · ${secs.toFixed(1)} s · in ${r.usage.inputTokens} / out ${r.usage.outputTokens} tokens · ${usd(cost)}`);
-      if (r.ok) {
-        console.log(`summaryLead (code): ${r.aiText.summaryLead}`);
-        const ps = r.aiText.opening ?? [];
-        console.log(`opening (${ps.join(" ").split(/\s+/).length} words, ${ps.length} paragraphs):`);
-        for (const p of ps) console.log(`\n${p}`);
-      } else {
-        console.log(`raw reply: ${lastReply ?? "(none: no reply text arrived)"}`);
-        const t = writeTemplateText(f);
-        const check = validateAiText({ summary: t.summary, why: t.why }, f);
-        console.log(`template (validator ${check.ok ? "pass" : `FAIL ${check.error}`}): ${t.summaryLead} ${t.summary} ${t.why}`);
+      const result = r.ok ? "valid" : `${r.code}${r.reason ? `/${r.reason}` : ""}`;
+      console.log(`attempt ${call}: ${result} · ${((Date.now() - started) / 1000).toFixed(1)} s · in ${r.usage.inputTokens} / out ${r.usage.outputTokens} tokens · ${usd(cost)}`);
+      if (r.ok) text = r.aiText;
+      else {
+        if (lastReply) console.log(`  refused reply: ${lastReply}`);
+        if (r.refused) break;
       }
     }
-    console.log("");
+    const source = text ? "model" : "template";
+    const final = text ?? writeTemplateText(f);
+    const check = validateAiText({ summary: final.summary, why: final.why }, f);
+    console.log(`source: ${source} · validator: ${check.ok ? "pass" : `FAIL ${check.error}`}`);
+    console.log(`summaryLead (code): ${final.summaryLead}`);
+    console.log(`summary: ${final.summary}`);
+    console.log(`why (${final.why?.split(/\s+/).length} words): ${final.why}`);
+    console.log(`tokens: in ${inTokens} / out ${outTokens} · cost ${usd(inTokens * INPUT_USD_PER_TOKEN + outTokens * OUTPUT_USD_PER_TOKEN)}\n`);
+    totalIn += inTokens;
+    totalOut += outTokens;
   }
 
-  const sorted = [...seconds].sort((a, b) => a - b);
-  const median = sorted[Math.floor((sorted.length - 1) / 2)];
-  const used = outcomes.filter((o) => o !== "model").length;
-  const reasons = [...new Set(outcomes.filter((o) => o !== "model"))].map((o) => `${o} ×${outcomes.filter((x) => x === o).length}`);
-  console.log(`CALLS: ${outcomes.length} · model ${outcomes.length - used} · template ${used} (${((used / outcomes.length) * 100).toFixed(0)}%)${reasons.length ? ` · ${reasons.join(", ")}` : ""}`);
-  console.log(`TIME: median ${median.toFixed(1)} s · min ${sorted[0].toFixed(1)} s · max ${sorted[sorted.length - 1].toFixed(1)} s (model call only)`);
-  console.log(`COST: in ${totalIn} / out ${totalOut} tokens · ${usd(totalIn * INPUT_USD_PER_TOKEN + totalOut * OUTPUT_USD_PER_TOKEN)} in all · ${usd((totalIn * INPUT_USD_PER_TOKEN + totalOut * OUTPUT_USD_PER_TOKEN) / outcomes.length)} per plan`);
+  console.log(`TOTAL: in ${totalIn} / out ${totalOut} tokens · ${usd(totalIn * INPUT_USD_PER_TOKEN + totalOut * OUTPUT_USD_PER_TOKEN)} for ${athletes.length} athletes`);
 }
 
 main().catch((error: unknown) => {

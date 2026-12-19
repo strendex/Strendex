@@ -53,18 +53,17 @@ export function reviewModelSettings(override: string | undefined): ReviewModelSe
   };
 }
 
-// ---- Blueprint v2: the opening passage (prompt bp-v3.0) ---------------------
+// ---- Blueprint v2: the three short texts (prompt bp-v2.1) ----------------------
 //
-// The model writes 150 to 240 words in three or four paragraphs: at most about
-// 330 tokens of prose, and 400 with the JSON. Low effort, so the buyer's wait
-// stays near 12 seconds (delivery.ts), with a reasoning allowance on top so a
-// valid passage is not cut off. Starting values: the stored token counts and
+// The model writes at most about 125 words (summaryLead, summary, why): roughly
+// 250 output tokens of JSON. Medium effort, with a reasoning allowance on top,
+// 3,000 tokens in all. Both are starting values: the stored token counts and
 // scripts/aiTextEval.ts show what real generations use.
-export const AI_TEXT_MAX_TOKENS = 500;
-export const AI_TEXT_REASONING_EFFORT = "low" as const;
-export const AI_TEXT_REASONING_ALLOWANCE = 1_000;
-/** The one call's longest wait. delivery.ts may give it less (BUYER_WAIT_MS). */
-export const AI_TEXT_TIMEOUT_MS = 10_000;
+export const AI_TEXT_MAX_TOKENS = 300;
+export const AI_TEXT_REASONING_EFFORT = "medium" as const;
+export const AI_TEXT_REASONING_ALLOWANCE = 2_700;
+/** Per call. Two calls fit inside the route's model deadline (delivery.ts). */
+export const AI_TEXT_TIMEOUT_MS = 90_000;
 
 export type AiTextModelSettings = {
   model: string;

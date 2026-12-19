@@ -15,14 +15,14 @@
 // database lease, which outlives the function: once it runs out, the order stops
 // being `generating` by itself and the customer may start the next attempt.
 //
-// Model calls: at most one per order, ever, in its first claim, and it must end
-// within MODEL_DEADLINE_MS of the request starting, so the buyer waits about 12
-// seconds at most (the page reads every two seconds while it waits). If it gives
-// no usable text (refused by the validator, cut off, empty, timed out, a 4xx or
-// 5xx), the report is stored with the code-written template text
-// (meta.aiTextSource "template"): a failed model call never costs the customer
-// their Blueprint. A later claim exists only when the first was interrupted or
-// could not save; it uses the template and calls nothing.
+// Model calls: at most two per order, ever, both in its first claim. The second
+// is made only when the first gave no usable text for a reason a second call
+// could fix (a reply the validator refused, a cut-off or empty reply, a timeout,
+// a 5xx). If neither gives usable text, the report is stored with the
+// code-written template text (meta.aiTextSource "template"): a failed model
+// call never costs the customer their Blueprint. A later claim exists only
+// when the first was interrupted or could not save; it uses the template and
+// calls nothing.
 
 import { NextResponse } from "next/server";
 
@@ -51,25 +51,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const REPORT_SCHEMA_VERSION = 1;
 
-// Time budget, from the start of the request. The buyer is waiting on a page,
-// so the model gets a short window; Vercel's own limit (300 s, the route's
-// maxDuration, after() included) only bounds saving and its retries.
-//   ≤ 3 s    claim, snapshot, dataset, score, plan, daily cap. Later than this,
+// Time budget, from the start of the request. Vercel ends the function at 300 s
+// (the route's maxDuration, and the maximum on the Hobby plan), after() included.
+//   ≤ 15 s   claim, snapshot, dataset, score, plan, daily cap. Later than this,
 //            nothing is sent and the template text is used.
-//   ≤ 11 s   the one model call: its timeout is the smaller of the settings'
-//            (10 s) and what is left of these 11 s.
-//   then     saving, with retries, then recording a failure.
+//   ≤ 255 s  the model calls, each with its own 90 s timeout. A second call
+//            starts only with at least 40 s left.
+//   ≤ 285 s  saving, with retries, then recording a failure.
 // The lease is longer than the function can live, so an attempt that is still
 // running can never be claimed a second time.
 export const FUNCTION_LIMIT_SECONDS = 300;
 export const LEASE_SECONDS = 360;
-export const LATEST_MODEL_START_MS = 3_000;
-export const MODEL_DEADLINE_MS = 11_000;
+export const LATEST_MODEL_START_MS = 15_000;
+export const MODEL_DEADLINE_MS = 255_000;
 export const SAVE_TIMEOUT_MS = 5_000;
 export const SAVE_BACKOFF_MS: readonly number[] = [0, 500, 1_000, 2_000];
-/** Model calls per order, ever, in its first claim. */
-export const MAX_MODEL_CALLS = 1;
-/** Only matters if MAX_MODEL_CALLS goes back above one: a later call needs this long left. */
+/** Model calls per order, ever: both in its first claim. */
+export const MAX_MODEL_CALLS = 2;
 export const MIN_SECOND_CALL_MS = 40_000;
 /**
  * The table refuses a report over 128 KB in its jsonb text form, which is a
