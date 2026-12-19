@@ -18,3 +18,7 @@ export const assertDatasetUsable = (dataset: Parameters<typeof core.assertDatase
 
 export const createCanonicalResult = (...[repository, fields]: Parameters<typeof service.createCanonicalResult>) =>
   service.createCanonicalResult(repository, fields, SCORE_VERSION);
+
+/** As createCanonicalResult, but with rankings open, for tests of publication and placement. */
+export const createCanonicalResultRankingsOpen = (...[repository, fields]: Parameters<typeof service.createCanonicalResult>) =>
+  service.createCanonicalResult(repository, fields, SCORE_VERSION, true);

@@ -344,8 +344,8 @@ describe("the calculator holds no scoring math of its own", () => {
     // only from the saved result's `leaderboard`, via placementLine. It is
     // withheld on screen again while rankings are temporarily hidden.
     assert.ok(
-      /LEADERBOARD_PLACEMENT_AVAILABLE = false/.test(source),
-      "placement is withheld while rankings are hidden",
+      /LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;/.test(source),
+      "placement follows the shared rankings switch",
     );
     assert.ok(/placementLine\(result\)/.test(source), "placement is rendered by the tested helper");
     assert.ok(

@@ -15,7 +15,7 @@ import type {
 } from "../lib/server/scoreRepository";
 import { SCORE_REQUEST_FIELDS, type ScoreRequestFields } from "../lib/server/scoreService";
 import { around, makeSnapshot } from "./helpers/dataset";
-import { SCORE_VERSION, createCanonicalResult } from "./helpers/v2";
+import { SCORE_VERSION, createCanonicalResult, createCanonicalResultRankingsOpen } from "./helpers/v2";
 
 /** Athlete scores 50 against this dataset (strengthIndex 66.9 / endurance 59.1). */
 const MID_DATASET = makeSnapshot(around(66.9, 20, 20), around(59.1, 20, 20), {
@@ -196,7 +196,7 @@ describe("canonical score service", () => {
 
   it("applies the >= 90 review rule server-side", async () => {
     const repo = new FakeRepository(TOP_DATASET);
-    const { result } = await createCanonicalResult(repo, {
+    const { result } = await createCanonicalResultRankingsOpen(repo, {
       ...REQUEST,
       visibility: "public",
     });
@@ -210,7 +210,7 @@ describe("canonical score service", () => {
     const repo = new FakeRepository();
     repo.leaderboardScores = [95, 80, 80, 50];
 
-    const { result } = await createCanonicalResult(repo, {
+    const { result } = await createCanonicalResultRankingsOpen(repo, {
       ...REQUEST,
       visibility: "public",
     });
@@ -403,7 +403,8 @@ describe("idempotency", () => {
       { unit_system: "lb", bodyweight: 198, bench: 242, squat: 330, deadlift: 419 },
     ]) {
       await expectCode(
-        () => createCanonicalResult(repo, { ...REQUEST, ...different }),
+        // Rankings open: otherwise "public" is saved as "private" and replays.
+        () => createCanonicalResultRankingsOpen(repo, { ...REQUEST, ...different }),
         "IDEMPOTENCY_CONFLICT",
       );
     }

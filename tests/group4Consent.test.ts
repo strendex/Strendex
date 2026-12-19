@@ -20,7 +20,7 @@ import { type ScoreRequestFields } from "../lib/server/scoreService";
 import type { PersistResultInput, PersistedResult, ScoreRepository } from "../lib/server/scoreRepository";
 import type { ScoreResultView } from "../lib/tool/scoreSubmission";
 import { around, makeSnapshot } from "./helpers/dataset";
-import { createCanonicalResult } from "./helpers/v2";
+import { createCanonicalResultRankingsOpen as createCanonicalResult } from "./helpers/v2";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 

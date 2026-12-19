@@ -9,6 +9,7 @@
 // fully testable without a database.
 
 import {
+  RANKINGS_OPEN,
   isLeaderboardEligible,
   type LeaderboardScope,
 } from "@/lib/leaderboard";
@@ -123,9 +124,16 @@ export async function createCanonicalResult(
   fields: ScoreRequestFields,
   /** Replaced only in tests, to run a version that is not switched on. */
   scoreVersion: string = SCORE_VERSION,
+  /** Replaced only in tests, to exercise open rankings. */
+  rankingsOpen: boolean = RANKINGS_OPEN,
 ): Promise<CreateCanonicalResult> {
   const idempotencyKey = parseIdempotencyKey(fields.idempotency_key);
-  const visibility = parseVisibility(fields.visibility, DEFAULT_VISIBILITY);
+  // While rankings are closed a "public" request is saved as "private" rather
+  // than refused, so no caller breaks and nothing public accumulates unseen.
+  // Before the fingerprint, so retries of the same request still match.
+  const requested = parseVisibility(fields.visibility, DEFAULT_VISIBILITY);
+  const visibility: Visibility =
+    requested === "public" && !rankingsOpen ? "private" : requested;
 
   const displayName = parseDisplayName(fields.display_name);
   if (findBannedWord(displayName)) {

@@ -21,6 +21,17 @@ export type LeaderboardScope = {
   scoreVersion: string;
 };
 
+/**
+ * Whether public rankings are open. While false:
+ *   * the calculator hides every rankings surface (publish box, placement, links);
+ *   * /rankings sends visitors to the calculator instead of an empty board;
+ *   * POST /api/score saves a requested "public" result as "private", so
+ *     hand-made public entries cannot pile up unseen and all appear on the day
+ *     rankings open.
+ * Set to true to open all of them together.
+ */
+export const RANKINGS_OPEN = false;
+
 /** How many ranked results /rankings renders. Counts always cover them all. */
 export const LEADERBOARD_PAGE_SIZE = 200;
 

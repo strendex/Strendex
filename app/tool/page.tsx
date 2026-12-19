@@ -29,6 +29,7 @@ import { clearSnapshot } from "@/lib/athleteReview/snapshot";
 import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
+import { RANKINGS_OPEN } from "@/lib/leaderboard";
 import { toPng } from "html-to-image";
 import {
   engineFor,
@@ -189,8 +190,9 @@ const STEP_COPY: Record<Step, { title: string; sub: string }> = {
 // ranks), verified against each other on staging — see
 // docs/group-3-leaderboard-moderation.md. When shown, the UI shows only what
 // the server returned: a rank and total when there is one, otherwise the
-// reason there is none (placementLine). Set to true when rankings open.
-const LEADERBOARD_PLACEMENT_AVAILABLE = false as const;
+// reason there is none (placementLine). Opens with RANKINGS_OPEN in
+// lib/leaderboard.ts, together with /rankings and public saves.
+const LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;
 
 /** What the empty result panel promises — descriptions, never values. */
 const RESULT_PREVIEW: Array<{ term: string; detail: string; placement?: true }> = [

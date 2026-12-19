@@ -16,7 +16,7 @@ import { RETIRED_ROUTE_MESSAGE } from "../lib/server/retiredRoute";
 import * as submitRoute from "../app/api/submit/route";
 import * as rankRoute from "../app/api/rank/route";
 import { around, makeSnapshot } from "./helpers/dataset";
-import { createCanonicalResult, SCORE_VERSION } from "./helpers/v2";
+import { createCanonicalResultRankingsOpen as createCanonicalResult, SCORE_VERSION } from "./helpers/v2";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 const OLDER = "11111111-2222-3333-4444-555555555555";
@@ -121,8 +121,8 @@ describe("calculator placement uses the shared leaderboard rule", () => {
   it("the calculator shows placement only as the server returned it", () => {
     const source = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
     // Verified on staging (docs/group-3-leaderboard-moderation.md), then
-    // withheld while rankings are temporarily hidden.
-    assert.match(source, /const LEADERBOARD_PLACEMENT_AVAILABLE = false as const;/);
+    // withheld while rankings are closed: the one shared switch.
+    assert.match(source, /const LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;/);
     // The results line is the tested pure helper, not ad-hoc formatting.
     assert.match(source, /\{placementLine\(result\)\.text\}/);
     // The share card shows a rank only when the server returned one.

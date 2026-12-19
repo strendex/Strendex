@@ -296,7 +296,8 @@ reason:
 2. Enter ordinary numbers, for example: bodyweight 180 lb, bench 225, squat
    315, deadlift 405, 5K in 25:00.
 3. On the last step (Review), type the display name **`ZZ Launch check`**.
-   Leave publishing to the leaderboard **off**.
+   There is no publish or leaderboard checkbox to look for: rankings are
+   closed, so every score is saved privately.
 4. Get the score.
 
 **Then check it was saved:**
@@ -393,8 +394,9 @@ reload. If it still fails, do an **Instant Rollback** (rule 3). Then stop.
 2. Choose **Male** or **Female**, enter the same numbers as step 4, and choose
    **kg** or **lb**. The example numbers in the boxes should change with the
    unit, for example 125 kg for bench.
-3. On the Review step, check that **Sex** is listed, type the display name
-   **`ZZ Launch check 3.0`**, and leave publishing **off**. Get the score.
+3. On the Review step, check that **Sex** is listed and type the display name
+   **`ZZ Launch check 3.0`**. There is no publish checkbox, as in step 4. Get
+   the score.
 4. Run the same check as step 4 (`check_launch_score.sql`, Appendix F):
 
 ```bash
