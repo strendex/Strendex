@@ -38,10 +38,12 @@
  * nav's.
  *
  * ── Headline ──────────────────────────────────────────────────────────────
- * Four fixed lines, none of them a short word alone: "Performance /
- * Intelligence / For the / Modern athlete.". No line ever breaks or
- * hyphenates: type-hero sizes the headline so the widest of them fits the
- * column (--hero-line-em in app/globals.css).
+ * Two versions in the one h1, never a word alone on a line, and no line
+ * ever breaks or hyphenates: type-hero sizes the headline so the widest
+ * line fits the column (--hero-line-em in app/globals.css).
+ *   Phones (under 768px): "Built for both. / Know where you stand.", where
+ *     the second sentence can only break as "Know where / you stand.".
+ *   768px and up: "Performance / Intelligence / For the / Modern athlete.".
  *
  * ── Motion ────────────────────────────────────────────────────────────────
  * Transform and opacity only; nothing holds the scroll. Timings live in the
@@ -169,17 +171,35 @@ export default function Hero() {
           <div className="hero-intro">
             {/* Each .hero-line is a mask its words rise from behind; the
                 nowrap rules on them are the headline's line breaks. */}
+            {/* One headline and one paragraph, each in two versions: phones
+                (under md, 768px) and everything wider. The other version
+                is display:none, so it is gone for screen readers too. */}
             <h1 className="type-hero text-ink">
-              <span className="hero-line block whitespace-nowrap"><span>Performance</span></span>{" "}
-              <span className="hero-line block whitespace-nowrap"><span>intelligence</span></span>{" "}
-              <span className="hero-line block whitespace-nowrap"><span>for the</span></span>{" "}
-              <span className="hero-line block whitespace-nowrap"><span>modern athlete.</span></span>
+              <span className="hero-head-short block md:hidden">
+                <span className="hero-line block whitespace-nowrap"><span>Built for both.</span></span>
+                <span className="block">
+                  <span className="hero-line whitespace-nowrap"><span>Know where</span></span>{" "}
+                  <span className="hero-line whitespace-nowrap"><span>you stand.</span></span>
+                </span>
+              </span>
+              <span className="hero-head-long hidden md:block">
+                <span className="hero-line block whitespace-nowrap"><span>Performance</span></span>{" "}
+                <span className="hero-line block whitespace-nowrap"><span>intelligence</span></span>{" "}
+                <span className="hero-line block whitespace-nowrap"><span>for the</span></span>{" "}
+                <span className="hero-line block whitespace-nowrap"><span>modern athlete.</span></span>
+              </span>
             </h1>
 
             <p className="hero-lead mt-4 max-w-[46ch] text-base leading-[1.55] text-pretty text-lead hero-wide:mt-[clamp(16px,1.6vw,28px)] hero-wide:text-[clamp(16px,1.2vw,20px)]">
-              Understand where you stand as a hybrid athlete through a{" "}
-              <span className="whitespace-nowrap">data-driven</span> assessment of your strength and endurance, revealing
-              how you compare, where you excel and what’s holding you back.
+              <span className="md:hidden">
+                Enter your lifts and a recent run. Get one score for both sides, and
+                see what’s holding you back.
+              </span>
+              <span className="hidden md:inline">
+                Understand where you stand as a hybrid athlete through a{" "}
+                <span className="whitespace-nowrap">data-driven</span> assessment of your strength and endurance, revealing
+                how you compare, where you excel and what’s holding you back.
+              </span>
             </p>
 
             <div

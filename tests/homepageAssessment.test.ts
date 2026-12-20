@@ -60,22 +60,46 @@ describe("assessment section shows no pretend result", () => {
 });
 
 describe("homepage copy", () => {
-  it("keeps the hero headline", () => {
-    const hero = read("../components/home/Hero.tsx");
-    const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
-    // As rendered: tags dropped, JSX spaces kept.
-    const text = h1.replace(/\{" "\}/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-    assert.equal(text, "Performance intelligence for the modern athlete.");
+  // The hero has one h1 and one paragraph, each in a phone version (under
+  // md, 768px) and a version from md up. The one not shown is display:none
+  // (Tailwind `hidden` / `md:hidden`), so assistive tech never reads both.
+  const hero = read("../components/home/Hero.tsx");
+  const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
+  const lead = hero.slice(hero.indexOf('<p className="hero-lead'), hero.indexOf("</p>", hero.indexOf('<p className="hero-lead')));
+  const short = h1.slice(h1.indexOf('<span className="hero-head-short'), h1.indexOf('<span className="hero-head-long'));
+  const long = h1.slice(h1.indexOf('<span className="hero-head-long'));
+  // As rendered: tags dropped, JSX spaces kept.
+  const asText = (src: string) => src.slice(src.indexOf(">") + 1).replace(/\{" "\}/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+
+  it("has exactly one hero headline", () => {
+    assert.equal(hero.match(/<h1[\s>]/g)?.length, 1);
+  });
+
+  it("shows the short headline on phones and the long one from 768px", () => {
+    assert.match(h1, /<span className="hero-head-short block md:hidden">/);
+    assert.match(h1, /<span className="hero-head-long hidden md:block">/);
+    assert.equal(asText(short), "Built for both. Know where you stand.");
+    assert.equal(asText(long), "Performance intelligence for the modern athlete.");
   });
 
   it("never leaves a word alone on a hero headline line", () => {
-    // Four fixed lines: "Performance / Intelligence / For the / Modern
-    // athlete.". Each nowrap span is also the mask its words rise from on
+    // Each nowrap span is a line and also the mask its words rise from on
     // load (.hero-line), with the words in a plain span.
-    const hero = read("../components/home/Hero.tsx");
-    const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
-    const lines = [...h1.matchAll(/<span className="hero-line block whitespace-nowrap"><span>([^<]+)<\/span><\/span>/g)].map((m) => m[1]);
+    // Phones: "Built for both." never breaks; the second sentence can only
+    // break as "Know where / you stand.".
+    assert.match(short, /<span className="hero-line block whitespace-nowrap"><span>Built for both\.<\/span><\/span>/);
+    assert.match(short, /<span className="hero-line whitespace-nowrap"><span>Know where<\/span><\/span>\{" "\}\s*<span className="hero-line whitespace-nowrap"><span>you stand\.<\/span><\/span>/);
+    // From 768px: four fixed lines.
+    const lines = [...long.matchAll(/<span className="hero-line block whitespace-nowrap"><span>([^<]+)<\/span><\/span>/g)].map((m) => m[1]);
     assert.deepEqual(lines, ["Performance", "intelligence", "for the", "modern athlete."]);
+  });
+
+  it("shows the short body on phones and the long one from 768px", () => {
+    const phone = lead.slice(lead.indexOf('<span className="md:hidden">'), lead.indexOf('<span className="hidden md:inline">'));
+    const wide = lead.slice(lead.indexOf('<span className="hidden md:inline">'));
+    assert.ok(phone.length > 0 && wide.length > 0, "both versions are present");
+    assert.equal(asText(phone), "Enter your lifts and a recent run. Get one score for both sides, and see what’s holding you back.");
+    assert.equal(asText(wide), "Understand where you stand as a hybrid athlete through a data-driven assessment of your strength and endurance, revealing how you compare, where you excel and what’s holding you back.");
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {
