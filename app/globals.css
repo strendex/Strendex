@@ -583,7 +583,8 @@ input, select, textarea {
   transform-origin: var(--hero-arch-x) var(--hero-arch-y);
 }
 
-/* Mist: off until the photo is ready, and never under reduced motion. */
+/* Mist: off until its texture is drawn (after the photo), and never under
+   reduced motion. */
 .hero-mist {
   display: none;
 }
@@ -665,10 +666,14 @@ input, select, textarea {
     display: inline-block;
     vertical-align: top;
   }
-  /* Line 1 ("Built for both."), then "Know where", then "you stand.". */
+  /* Line 1 ("Built for both."), then "Know where", then "you stand.".
+     Fill `both` on purpose, here and below: the copy keeps its end state
+     instead of being repainted when the animation ends, and a late
+     repaint of the paragraph would be taken for the page's Largest
+     Contentful Paint (~1.2s later, Lighthouse mobile 78–93 in testing). */
   .hero-line > span {
     display: inline-block;
-    animation: hero-line-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
+    animation: hero-line-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
   .hero-copy h1 > span > .hero-line:first-child > span {
     animation-delay: 160ms;
@@ -677,13 +682,13 @@ input, select, textarea {
     animation-delay: 260ms;
   }
   .hero-lead {
-    animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards;
+    animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
   }
   .hero-cta-button {
-    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 560ms backwards;
+    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 560ms both;
   }
   .hero-cta-aside {
-    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 640ms backwards;
+    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 640ms both;
   }
 
   /* The photo waits slightly close until it is ready, then settles. */
@@ -702,13 +707,15 @@ input, select, textarea {
   /* ── Mist ─────────────────────────────────────────────────────────── */
   /* A band above the runner and the copy (Hero.tsx sizes it), 12% strong
      at most where it is densest: the opacity is on the band, so the two
-     layers inside can never add up to more. Each layer is two tiles wide
-     and slides by one tile per loop. The far layer is the same texture
-     flipped, a third larger and slower, so the two slide past each other
-     and the mist seems to change shape rather than move as one sheet.
+     layers inside can never add up to more. Each layer is a canvas holding
+     two tiles of the texture (drawn by Hero.tsx once the photo is ready;
+     data-mist="ready" then fades it in) and slides by one tile per loop.
+     The far layer is flipped, a third larger and slower, so the two slide
+     past each other and the mist seems to change shape rather than move
+     as one sheet.
      Near: a tile is the hero's width, 64s a loop (80s on wide screens).
      Far: 1.35× that, 140s (170s): about 0.6× the near layer's speed. */
-  .hero[data-photo="ready"] .hero-mist {
+  .hero[data-mist="ready"] .hero-mist {
     display: block;
     position: absolute;
     inset-inline: 0;
@@ -720,10 +727,11 @@ input, select, textarea {
   }
   .hero-mist-drift {
     position: absolute;
-    inset-block: 0;
+    top: 0;
     left: 0;
+    display: block;
     width: 200%;
-    background: url("/images/hero-mist.webp") repeat-x 0 0 / 50% 100%;
+    height: 100%;
     animation: hero-mist-drift 64s linear infinite;
     will-change: transform;
   }

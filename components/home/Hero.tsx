@@ -82,6 +82,10 @@ const SHARED = { alt: "", fill: true, sizes: "100vw", quality: 65, preload: true
     (no element, and its texture is never fetched). */
 const HERO_MIST = true;
 
+/** The mist texture: one tile, seamless left to right. */
+const MIST_SRC = "/images/hero-mist.webp";
+const MIST_TILE = { w: 1024, h: 288 } as const;
+
 /**
  * Where things sit in each photo, as shares of the photo itself, and how the
  * photo is cropped (its object-position, kept in step with the classes on the
@@ -144,8 +148,11 @@ export default function Hero() {
           </div>
           {HERO_MIST && (
             <div className="hero-mist">
-              <div className="hero-mist-drift" />
-              <div className="hero-mist-drift hero-mist-far" />
+              {/* Canvases, not CSS images: a picture that arrives after
+                  load would be taken for the page's Largest Contentful
+                  Paint. Two tiles of the texture each (useHeroPhoto). */}
+              <canvas className="hero-mist-drift" width={MIST_TILE.w * 2} height={MIST_TILE.h} />
+              <canvas className="hero-mist-drift hero-mist-far" width={MIST_TILE.w * 2} height={MIST_TILE.h} />
             </div>
           )}
         </div>
@@ -240,8 +247,11 @@ function offsetIn(ancestor: HTMLElement, el: HTMLElement) {
  *    the mist band (--hero-mist-top/-h), from the crop actually on screen.
  *    Again on resize. Custom properties only: no layout reads by CSS.
  * 2. Marks the photo ready (data-photo="ready") once it has loaded and
- *    decoded, which starts the settle and lets the mist in. So the camera
- *    never moves a blank or half-drawn photo.
+ *    decoded, which starts the settle. So the camera never moves a blank or
+ *    half-drawn photo.
+ * 3. Then, if there is a mist band to fill and motion is allowed, fetches
+ *    the mist texture, draws two tiles of it into each mist canvas and marks
+ *    the mist ready (data-mist="ready"), which fades it in.
  */
 function useHeroPhoto(
   heroRef: React.RefObject<HTMLElement | null>,
@@ -251,6 +261,32 @@ function useHeroPhoto(
     const hero = heroRef.current;
     const img = imgRef.current;
     if (!hero || !img) return;
+
+    let live = true;
+    let photoReady = false;
+    let mistBand = false;
+    let mistStarted = false;
+    const canvases = hero.querySelectorAll<HTMLCanvasElement>("canvas.hero-mist-drift");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const loadMist = () => {
+      if (mistStarted || !photoReady || !mistBand || !canvases.length || reduce.matches) return;
+      mistStarted = true;
+      const tex = new Image();
+      tex.src = MIST_SRC;
+      tex.decode().then(
+        () => {
+          if (!live) return;
+          for (const canvas of canvases) {
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.drawImage(tex, 0, 0, MIST_TILE.w, MIST_TILE.h);
+            ctx.drawImage(tex, MIST_TILE.w, 0, MIST_TILE.w, MIST_TILE.h);
+          }
+          hero.dataset.mist = "ready";
+        },
+        () => {},
+      );
+    };
 
     const wide = window.matchMedia(HERO_WIDE);
     const title = hero.querySelector("h1");
@@ -273,6 +309,8 @@ function useHeroPhoto(
       hero.style.setProperty("--hero-arch-y", pct(ay));
       hero.style.setProperty("--hero-mist-top", pct(top));
       hero.style.setProperty("--hero-mist-h", pct(band));
+      mistBand = band > 0;
+      loadMist();
     };
     place();
     // Again when the screen or the copy changes size (a late web font).
@@ -281,9 +319,11 @@ function useHeroPhoto(
     if (title) resize.observe(title);
     wide.addEventListener("change", place);
 
-    let live = true;
     const ready = () => {
-      if (live) hero.dataset.photo = "ready";
+      if (!live) return;
+      hero.dataset.photo = "ready";
+      photoReady = true;
+      loadMist();
     };
     // decode() resolves once the chosen source is decoded; a broken image
     // rejects, and is shown at rest all the same.
