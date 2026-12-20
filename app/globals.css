@@ -420,9 +420,10 @@ input, select, textarea {
 /* ============================================================
    HERO — homepage only (components/home/Hero.tsx).
 
-   Layers, back to front: the photo (.hero-photo), a black wash that
-   deepens as the hero scrolls away (.hero-shade), the static scrims
-   (.hero-scrim), then the copy (.hero-copy, with .hero-intro inside).
+   Layers, back to front: the photo (.hero-photo, which pushes in on
+   scroll, holding .hero-settle, which settles on load, and the mist),
+   a --deep wash that deepens as the hero scrolls away (.hero-shade),
+   the static scrims (.hero-scrim), then the copy (.hero-copy).
 
    Scrims are smooth multi-stop ramps rather than two-stop gradients,
    so no step or line can show on an 8-bit panel. Every scrim ends on
@@ -430,12 +431,18 @@ input, select, textarea {
    edge: the photo dissolves into the page.
 
    Motion is transform and opacity only and never holds the scroll:
-     - on load, the copy fades up once (600ms);
-     - while the hero leaves the screen, the photo travels at ~70% of
-       the page's speed and darkens a little, and the copy eases up
-       and fades.
+     - load: the headline's lines rise from behind masks, 100ms apart,
+       700ms each; then the paragraph, the button and the line beside
+       it fade up. All done by ~1.3s. The photo waits at 1.06 until
+       it has loaded (data-photo="ready", set by Hero.tsx), then
+       settles to 1.0 over 2.5s.
+     - scroll: as the hero leaves the screen, the photo pushes in
+       toward the arch (1 → 1.12 about the arch's opening, trailing
+       the page at 30% of its speed), darkens into --deep, and the
+       copy eases up and fades.
+     - mist: a faint fog band drifts across the valley and the cliff.
    The scroll-linked part is a CSS scroll-driven animation (runs off
-   the main thread) where supported; HeroScrollFallback in Hero.tsx
+   the main thread) where supported; useHeroScrollFallback in Hero.tsx
    drives the same values from a passive scroll listener elsewhere.
    With prefers-reduced-motion: reduce, none of it runs.
    ============================================================ */
@@ -444,11 +451,22 @@ input, select, textarea {
   --hero-col: calc(100vw - 2 * var(--gutter));
   --hero-type-max: 46px;
   --hero-line-em: 11.2;
+  /* The arch's opening and the mist band, as shares of the hero box.
+     Hero.tsx measures them from the crop on screen; these are the values
+     for a 390×844 phone and a 16:10 laptop, used until it has. */
+  --hero-arch-x: 36%;
+  --hero-arch-y: 32.5%;
+  --hero-mist-top: 21.5%;
+  --hero-mist-h: 18.5%;
 }
 @media (orientation: landscape) and (width >= 40rem) {
   .hero {
     --hero-col: clamp(400px, 35vw, 820px);
     --hero-type-max: 104px;
+    --hero-arch-x: 25.6%;
+    --hero-arch-y: 34%;
+    --hero-mist-top: 17%;
+    --hero-mist-h: 33%;
   }
 }
 
@@ -552,24 +570,58 @@ input, select, textarea {
     0 2px 24px rgb(0 0 0 / 0.38);
 }
 
-/* The wash the photo darkens to as the hero leaves: 40% black at most. */
+/* The wash the photo darkens into as the hero leaves: --deep, the tone of
+   the section below, so by the time the hero hands over there is no edge. */
 .hero-shade {
-  background: rgb(0 0 0 / 0.4);
+  background: var(--deep);
   opacity: 0;
 }
 
-@keyframes hero-intro {
+/* The camera pivots on the arch's opening, for the settle and the push. */
+.hero-photo,
+.hero-settle {
+  transform-origin: var(--hero-arch-x) var(--hero-arch-y);
+}
+
+/* Mist: off until the photo is ready, and never under reduced motion. */
+.hero-mist {
+  display: none;
+}
+
+@keyframes hero-settle {
+  from {
+    transform: scale(1.06);
+  }
+}
+/* From just below its mask's bottom edge (see .hero-line). */
+@keyframes hero-line-in {
+  from {
+    transform: translate3d(0, calc(100% + 0.25em), 0);
+  }
+}
+@keyframes hero-rise {
   from {
     opacity: 0;
     transform: translate3d(0, 16px, 0);
   }
 }
-@keyframes hero-photo-drift {
+/* 70% here is PUSH_TRAIL, 1.12 is 1 + PUSH_SCALE (Hero.tsx). */
+@keyframes hero-push {
   to {
-    transform: translate3d(0, 30%, 0);
+    transform: translate3d(0, 70%, 0) scale(1.12);
   }
 }
+/* An ease-in, (progress)^1.6, so the photo keeps its colour at first. */
 @keyframes hero-shade-in {
+  25% {
+    opacity: 0.109;
+  }
+  50% {
+    opacity: 0.33;
+  }
+  75% {
+    opacity: 0.631;
+  }
   to {
     opacity: 1;
   }
@@ -580,15 +632,115 @@ input, select, textarea {
     transform: translate3d(0, -40px, 0);
   }
 }
+@keyframes hero-mist-in {
+  from {
+    opacity: 0;
+  }
+}
+/* One tile (half the layer): the texture repeats, so the loop has no seam. */
+@keyframes hero-mist-drift {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes hero-mist-drift-far {
+  from {
+    transform: scaleY(-1);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0) scaleY(-1);
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-intro {
-    animation: hero-intro 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  /* ── Load ─────────────────────────────────────────────────────────── */
+  /* Each line is its own mask. The padding (taken back by the negative
+     margin, so nothing moves) gives the letters' soft shadow room. */
+  .hero-line {
+    overflow: hidden;
+    padding: 0.4em 0.5em 0.25em;
+    margin: -0.4em -0.5em -0.25em;
+  }
+  .hero-line:not(.block) {
+    display: inline-block;
+    vertical-align: top;
+  }
+  /* Line 1 ("Built for both."), then "Know where", then "you stand.". */
+  .hero-line > span {
+    display: inline-block;
+    animation: hero-line-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
+  }
+  .hero-copy h1 > span > .hero-line:first-child > span {
+    animation-delay: 160ms;
+  }
+  .hero-copy h1 > span > .hero-line:last-child > span {
+    animation-delay: 260ms;
+  }
+  .hero-lead {
+    animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards;
+  }
+  .hero-cta-button {
+    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 560ms backwards;
+  }
+  .hero-cta-aside {
+    animation: hero-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) 640ms backwards;
+  }
+
+  /* The photo waits slightly close until it is ready, then settles. */
+  .hero-settle {
+    transform: scale(1.06);
+    will-change: transform;
+  }
+  .hero[data-photo="ready"] .hero-settle {
+    transform: none;
+    animation: hero-settle 2.5s cubic-bezier(0.25, 0.46, 0.3, 1) both;
   }
   .hero-photo {
     will-change: transform;
   }
 
+  /* ── Mist ─────────────────────────────────────────────────────────── */
+  /* A band above the runner and the copy (Hero.tsx sizes it), 12% strong
+     at most where it is densest: the opacity is on the band, so the two
+     layers inside can never add up to more. Each layer is two tiles wide
+     and slides by one tile per loop. The far layer is the same texture
+     flipped, a third larger and slower, so the two slide past each other
+     and the mist seems to change shape rather than move as one sheet.
+     Near: a tile is the hero's width, 64s a loop (80s on wide screens).
+     Far: 1.35× that, 140s (170s): about 0.6× the near layer's speed. */
+  .hero[data-photo="ready"] .hero-mist {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    top: var(--hero-mist-top);
+    height: var(--hero-mist-h);
+    overflow: hidden;
+    opacity: 0.12;
+    animation: hero-mist-in 4s ease-out both;
+  }
+  .hero-mist-drift {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 200%;
+    background: url("/images/hero-mist.webp") repeat-x 0 0 / 50% 100%;
+    animation: hero-mist-drift 64s linear infinite;
+    will-change: transform;
+  }
+  .hero-mist-far {
+    width: 270%;
+    animation: hero-mist-drift-far 140s linear infinite;
+  }
+  @media (orientation: landscape) and (width >= 40rem) {
+    .hero-mist-drift {
+      animation-duration: 80s;
+    }
+    .hero-mist-far {
+      animation-duration: 170s;
+    }
+  }
+
+  /* ── Scroll ───────────────────────────────────────────────────────── */
   @supports (animation-timeline: view()) {
     .hero {
       view-timeline: --hero block;
@@ -606,10 +758,13 @@ input, select, textarea {
       animation-timing-function: linear;
     }
     .hero-photo {
-      animation-name: hero-photo-drift;
+      animation-name: hero-push;
     }
+    /* Fully --deep by 85% of the way, while a strip of the hero is still
+       under the header, so the last of it is already the page's tone. */
     .hero-shade {
       animation-name: hero-shade-in;
+      animation-range: exit 0% exit 85%;
     }
     /* Tall screens: the copy fades as its button nears the header, which is
        where the phone's sticky "Test yourself" bar takes over. */

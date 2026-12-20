@@ -70,10 +70,11 @@ describe("homepage copy", () => {
 
   it("never leaves a word alone on a hero headline line", () => {
     // The first sentence never breaks; the second can only break as
-    // "Know where / you stand.".
+    // "Know where / you stand.". Each nowrap span is also the mask its
+    // words rise from on load (.hero-line), with the words in a plain span.
     const hero = read("../components/home/Hero.tsx");
-    assert.match(hero, /<span className="block whitespace-nowrap">Built for both\.<\/span>/);
-    assert.match(hero, /<span className="whitespace-nowrap">Know where<\/span>\{" "\}\s*<span className="whitespace-nowrap">you stand\.<\/span>/);
+    assert.match(hero, /<span className="hero-line block whitespace-nowrap"><span>Built for both\.<\/span><\/span>/);
+    assert.match(hero, /<span className="hero-line whitespace-nowrap"><span>Know where<\/span><\/span>\{" "\}\s*<span className="hero-line whitespace-nowrap"><span>you stand\.<\/span><\/span>/);
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {
