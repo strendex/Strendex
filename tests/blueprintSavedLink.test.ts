@@ -324,7 +324,8 @@ describe("the migration", () => {
 
   it("says where it is applied, with its rollback at the top", () => {
     assert.match(sql.slice(0, 500), /Applied to staging \(rnifjhxnxopyrueakxpz\)/);
-    assert.match(sql.slice(0, 500), /NOT yet applied to\n-- production: that is step 5 of docs\/launch-runbook\.md\./);
+    assert.match(sql.slice(0, 500), /Applied to production\n-- on 2026-12-19 \(step 5 of docs\/launch-runbook\.md/);
+    assert.doesNotMatch(sql.slice(0, 500), /NOT yet applied/);
     assert.doesNotMatch(sql, /NOT APPLIED ANYWHERE/);
     assert.ok(sql.indexOf("ROLLBACK") < sql.indexOf("\nBEGIN;"));
     assert.match(sql, /--   DROP TABLE public\.blueprint_order_browsers;/);

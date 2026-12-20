@@ -1740,8 +1740,9 @@ SELECT created_at, athlete_name, score_version, sex, hq_score, status, dataset_l
 -- =============================================================================
 --
 -- Applied to staging (rnifjhxnxopyrueakxpz): present there when checked on
--- 2026-12-18, and used by the end-to-end test purchases. NOT yet applied to
--- production: that is step 5 of docs/launch-runbook.md. Requires 20261107_01
+-- 2026-12-18, and used by the end-to-end test purchases. Applied to production
+-- on 2026-12-19 (step 5 of docs/launch-runbook.md; its check returned "OK:
+-- saved Blueprint links are in place and private"). Requires 20261107_01
 -- and 20261125_01. Rehearsed on top of 20261216_01 by tests/sql/run-launch.sh.
 --
 -- ROLLBACK (run as one transaction, in this order; it removes every browser

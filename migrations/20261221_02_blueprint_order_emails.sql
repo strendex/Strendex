@@ -5,8 +5,8 @@
 -- NOT applied anywhere yet. Apply to staging first, after 20261221_01, then
 -- run migrations/verify/20261221_verify_email_capture.sql. Requires 20261107_01
 -- (blueprint_orders, blueprint_entitlements). Sending the email also needs
--- 20261211_01 (saved links) to be applied, because the email carries a saved
--- link; without it nothing here is ever called.
+-- 20261211_01 (saved links), because the email carries a saved link; it is
+-- applied to staging and, since 2026-12-19, to production.
 -- Tested in a throwaway Postgres by tests/sql/run-email.sh.
 --
 -- ADDITIVE ONLY. One new table and its functions. No existing table, column or
