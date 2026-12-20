@@ -80,7 +80,7 @@ const SHARED = { alt: "", fill: true, sizes: "100vw", quality: 65, preload: true
 
 /** Drifting mist over the valley and the cliff. One switch: false removes it
     (no element, and its texture is never fetched). */
-const HERO_MIST = true;
+const HERO_MIST = false;
 
 /** The mist texture: one tile, seamless left to right. */
 const MIST_SRC = "/images/hero-mist.webp";
