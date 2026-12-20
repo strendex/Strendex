@@ -78,9 +78,14 @@ export default function OpenSavedLink() {
       </div>
       <div className="mt-6 w-full max-w-xs">
         {view === "invalid" ? (
-          <Link href="/" className={`${SECONDARY_BUTTON} w-full`}>
-            Back to Strendex
-          </Link>
+          <>
+            <Link href="/lost-your-plan" className={`${SECONDARY_BUTTON} w-full`}>
+              Email me my Blueprint link
+            </Link>
+            <Link href="/" className="mt-4 inline-block text-sm text-white/60 underline underline-offset-2 hover:text-white">
+              Back to Strendex
+            </Link>
+          </>
         ) : (
           <button type="button" onClick={retry} className={`${SECONDARY_BUTTON} w-full`}>
             Try again

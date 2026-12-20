@@ -7,6 +7,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import StrendexChart from "./StrendexChart";
 import RunTimeInput from "./RunTimeInput";
 import ScoreCountUp from "./ScoreCountUp";
+import EmailResults from "./EmailResults";
 import KeyboardDock, { useKeyboardInset } from "@/components/KeyboardDock";
 import Spinner from "@/components/Spinner";
 import AthleteReviewCTA, {
@@ -26,6 +27,7 @@ import {
   type RunTimeBoxes,
 } from "@/lib/tool/runTimeBoxes";
 import { clearSnapshot } from "@/lib/athleteReview/snapshot";
+import { postEmailForm, readSavedResultFragment } from "@/lib/email/client";
 import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
@@ -47,6 +49,8 @@ import {
   buildScoreRequestDraft,
   createSubmissionSession,
   parseRunTime,
+  parseSavedInputs,
+  parseScoreResponse,
   runTimeRangeText,
   runTimeTooLong,
   submissionSignature,
@@ -334,6 +338,8 @@ export default function ToolPage() {
     result: ScoreResultView;
     inputs: ScoreRequestDraft;
     signature: string;
+    /** Lets this browser have the result emailed. Null while email is off. */
+    emailKey: string | null;
   };
   const [saved, setSaved] = useState<SavedSubmission | null>(null);
   const result = saved?.result ?? null;
@@ -706,6 +712,7 @@ export default function ToolPage() {
         result: outcome.result,
         inputs: built.draft,
         signature: submissionSignature(built.draft),
+        emailKey: outcome.emailKey,
       });
       setShowDetails(false);
       setShowExplainer(false);
@@ -797,6 +804,61 @@ export default function ToolPage() {
       alert("Could not copy link.");
     }
   };
+
+  // An emailed results link: /tool#saved=<link id>.<key>. Reopens that SAVED
+  // result exactly as it was shown after scoring: the server returns the row
+  // and the inputs it was scored from, and the form is filled with those
+  // inputs so the result isn't shown as stale. Nothing is recalculated or saved.
+  useEffect(() => {
+    const token = readSavedResultFragment(window.location.hash);
+    if (!token) return;
+    // Keep the key out of the address bar and this page's history entry.
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    let cancelled = false;
+    void (async () => {
+      setIsWorking(true);
+      const { state, payload } = await postEmailForm("/api/email/open-result", { link: token });
+      if (cancelled) return;
+      setIsWorking(false);
+      const parsed = state === "opened" ? parseScoreResponse(payload) : null;
+      const inputs = state === "opened" ? parseSavedInputs(payload.inputs) : null;
+      if (!parsed || !inputs) {
+        setStatus({
+          tone: "error",
+          text:
+            state === "rate_limited"
+              ? "Too many tries. Wait a minute, then open your link again."
+              : state === "unavailable"
+                ? "We couldn’t open your saved result. Check your connection and open the link again."
+                : "This results link isn’t valid. Use “Find my results” to get a new one.",
+        });
+        return;
+      }
+      setDisplayName(inputs.display_name);
+      setUnitSystem(inputs.unit_system);
+      setSex(inputs.sex);
+      setWeight(String(inputs.bodyweight));
+      setBench(String(inputs.bench));
+      setSquat(String(inputs.squat));
+      setDeadlift(String(inputs.deadlift));
+      setLiftMode(ALL_MAX);
+      setLiftReps(NO_REPS);
+      setRunDistance(inputs.run_distance);
+      setRunTime(boxesFromText(formatSecondsToTime(inputs.run_seconds), inputs.run_distance) ?? EMPTY_RUN_TIME);
+      setPublishToLeaderboard(inputs.visibility === "public");
+      setSaved({
+        result: parsed.result,
+        inputs,
+        signature: submissionSignature(inputs),
+        emailKey: parsed.emailKey,
+      });
+      setStep(4);
+      revealResultPending.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // load share params + localStorage name
   useEffect(() => {
@@ -1562,6 +1624,10 @@ export default function ToolPage() {
                           <StrendexChart data={chartData} />
                         </div>
                       </div>
+
+                      {saved?.emailKey ? (
+                        <EmailResults key={result.resultId} resultId={result.resultId} emailKey={saved.emailKey} />
+                      ) : null}
 
                       {/* Share Card */}
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">

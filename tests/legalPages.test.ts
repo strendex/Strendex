@@ -18,7 +18,7 @@ import {
   SECURE_COOKIE_NAME,
   browserCookieHeader,
 } from "../lib/server/payments/browserSession";
-import { CONTACT_EMAIL, LEGAL_EFFECTIVE_DATE, ORDER_COOKIE_DAYS } from "../lib/site";
+import { CONTACT_EMAIL, EMAIL_SENDER, LEGAL_EFFECTIVE_DATE, ORDER_COOKIE_DAYS } from "../lib/site";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
@@ -40,7 +40,13 @@ describe("the legal pages", () => {
     for (const claim of [
       "An optional display name, saved with your result. It appears on the leaderboard only if you choose to publish your result.",
       "We store only a scrambled (hashed) version of that code, never the code itself.",
-      "Your order records don’t include your name, email address or card details.",
+      "Your order records don’t include your name or card details.",
+      "Resend: sending our emails (USA)",
+      "The box is never ticked for you.",
+      "whether or not we have anything for the address you enter",
+      "deleted automatically 24 months after the last email we sent you, or as soon as you ask",
+      "Nothing you type into an email box is sent to PostHog.",
+      "one click, no login",
       "We never send your name, email, payment details, your scores or percentiles, or whether you reported an injury.",
       "how many days you can train",
       "When it applies, we also say that your time or recovery is limited, that your runs start as run/walk, or that you’ve been training without a consistent plan.",
@@ -74,10 +80,11 @@ describe("the legal pages", () => {
 
   it("the effective date is one constant, marked for the merge", () => {
     assert.match(read("../lib/site.ts"), /TODO\(legal-effective-date\)/);
-    assert.equal(CONTACT_EMAIL, "ryan@strendex.com");
+    assert.equal(CONTACT_EMAIL, "ryan@strendex.fit");
+    assert.equal(EMAIL_SENDER, "results@strendex.fit");
   });
 
-  it("no other email address appears anywhere in the site's code", () => {
+  it("no other email address appears anywhere in the site's code, and none on strendex.com", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -89,9 +96,13 @@ describe("the legal pages", () => {
     for (const dir of ["app", "components", "lib"]) walk(new URL(`../${dir}`, import.meta.url).pathname);
     for (const file of files) {
       const emails = (readFileSync(file, "utf8").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/g) ?? []).filter((e) => !/^@/.test(e));
-      const others = emails.filter((e) => e !== CONTACT_EMAIL);
+      const others = emails.filter((e) => e !== CONTACT_EMAIL && e !== EMAIL_SENDER);
       assert.deepEqual(others, [], file);
-      if (!file.endsWith(join("lib", "site.ts"))) assert.ok(!emails.includes(CONTACT_EMAIL), `${file}: use CONTACT_EMAIL`);
+      if (!file.endsWith(join("lib", "site.ts"))) {
+        assert.ok(!emails.includes(CONTACT_EMAIL), `${file}: use CONTACT_EMAIL`);
+        assert.ok(!emails.includes(EMAIL_SENDER), `${file}: use EMAIL_SENDER`);
+      }
+      assert.doesNotMatch(readFileSync(file, "utf8"), /strendex\.com/, `${file}: strendex.com`);
     }
     const contact = renderToStaticMarkup(createElement(ContactPage));
     assert.ok(contact.includes(`mailto:${CONTACT_EMAIL}?subject=`) && contact.includes(`>${CONTACT_EMAIL}<`));

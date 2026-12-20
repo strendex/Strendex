@@ -8,6 +8,10 @@ import { resolvePaymentEnvironment } from "@/lib/server/payments/config";
 import { createSupabaseOrderRepository } from "@/lib/server/payments/orderRepository";
 import { createStripeReader } from "@/lib/server/payments/stripeClient";
 import { logError } from "@/lib/server/logging";
+import { loadEmailLinkSecret } from "@/lib/server/email/config";
+import { createSupabaseEmailRepository } from "@/lib/server/email/repository";
+import { deliveryDeps } from "@/lib/server/email/runtime";
+import { runEmailMaintenance } from "@/lib/server/email/service";
 import { createSupabaseRateLimitStore } from "@/lib/server/rateLimit";
 import { ServerConfigError, getSupabaseAdmin } from "@/lib/server/supabaseAdmin";
 
@@ -40,6 +44,17 @@ export async function GET(req: Request) {
       orders: createSupabaseOrderRepository(supabase),
       stripe: createStripeReader(environment.value.secretKey),
       rateLimits: createSupabaseRateLimitStore(supabase),
+      // Only once EMAIL_LINK_SECRET is set, which the setup steps say to do
+      // after the email migrations are applied. Retries need sending switched on.
+      emailMaintenance: loadEmailLinkSecret(process.env)
+        ? () => {
+            const delivery = deliveryDeps(process.env);
+            return runEmailMaintenance({
+              repo: createSupabaseEmailRepository(supabase),
+              delivery: delivery.ok ? delivery.value : null,
+            });
+          }
+        : undefined,
     });
   } catch (error: unknown) {
     if (error instanceof ServerConfigError) {

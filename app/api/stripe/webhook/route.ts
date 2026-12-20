@@ -1,12 +1,15 @@
 // POST /api/stripe/webhook. See lib/server/payments/webhook.ts.
 
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+
+import { deliveryDeps } from "@/lib/server/email/runtime";
+import { deliverBlueprintEmail } from "@/lib/server/email/service";
 
 import { loadWebhookConfig } from "@/lib/server/payments/config";
 import { createSupabaseOrderRepository } from "@/lib/server/payments/orderRepository";
 import { createStripeReader } from "@/lib/server/payments/stripeClient";
 import { handleStripeWebhook } from "@/lib/server/payments/webhook";
-import { logError } from "@/lib/server/logging";
+import { logError, logWarn } from "@/lib/server/logging";
 import { ServerConfigError, getSupabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -31,6 +34,16 @@ export async function POST(req: Request) {
       config: config.value,
       orders: createSupabaseOrderRepository(getSupabaseAdmin()),
       stripe: createStripeReader(config.value.secretKey),
+      // The Blueprint delivery email, sent after the response. When email is
+      // switched off or not configured, nothing is sent and nothing else changes.
+      onPaymentConfirmed: (orderId, buyerEmail) => {
+        const delivery = deliveryDeps(process.env);
+        if (!delivery.ok) {
+          logWarn("delivery email off", { route: ROUTE, event: "config", reason: delivery.reason });
+          return;
+        }
+        after(() => deliverBlueprintEmail(delivery.value, orderId, buyerEmail).then(() => undefined));
+      },
     });
   } catch (error: unknown) {
     if (error instanceof ServerConfigError) {

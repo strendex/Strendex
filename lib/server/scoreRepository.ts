@@ -23,8 +23,10 @@ import {
   TIERS,
   UNIT_SYSTEMS,
   VERIFICATION_STATUSES,
+  SEXES,
   VISIBILITIES,
   engineFor,
+  isRunDistance,
   isScoreVersion,
   isSha256Hex,
 } from "@/lib/scoring/core";
@@ -386,6 +388,35 @@ function parsePersistedResult(row: Record<string, unknown>): PersistedResult {
       "original_deadlift",
       ORIGINAL_WEIGHT_MAX,
     ),
+  };
+}
+
+/**
+ * A saved result as an emailed results link reopens it: the persisted result
+ * plus the inputs the calculator needs to redraw it. Read-only, fail closed,
+ * and only for results that stored the athlete's sex (score version 3.0.0 on):
+ * the calculator can't describe an older one without it.
+ */
+export type SavedResultForLink = {
+  persisted: PersistedResult;
+  athleteName: string;
+  sex: Sex;
+  runDistance: RunDistance;
+  runSeconds: number;
+};
+
+export function parseSavedResultRow(row: Record<string, unknown>): SavedResultForLink {
+  const persisted = parsePersistedResult(row);
+  const athleteName = row.athlete_name;
+  if (typeof athleteName !== "string") fail("athlete_name", "is missing or not a string");
+  const runDistance = readString(row, "original_run_distance");
+  if (!isRunDistance(runDistance)) fail("original_run_distance", "is not a recognised value");
+  return {
+    persisted,
+    athleteName,
+    sex: readEnum(row, "sex", SEXES),
+    runDistance,
+    runSeconds: readInteger(row, "original_run_seconds", 1, 200_000),
   };
 }
 
