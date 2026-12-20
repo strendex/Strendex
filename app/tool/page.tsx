@@ -1584,6 +1584,13 @@ export default function ToolPage() {
                   ) : null}
                 </div>
 
+                {/* Email me my results: on the result itself, not inside the collapsed breakdown. */}
+                {saved?.emailKey ? (
+                  <div className="mt-6">
+                    <EmailResults key={result.resultId} resultId={result.resultId} emailKey={saved.emailKey} />
+                  </div>
+                ) : null}
+
                 {/* Full breakdown */}
                 <AnimatePresence initial={false}>
                   {showDetails ? (
@@ -1624,10 +1631,6 @@ export default function ToolPage() {
                           <StrendexChart data={chartData} />
                         </div>
                       </div>
-
-                      {saved?.emailKey ? (
-                        <EmailResults key={result.resultId} resultId={result.resultId} emailKey={saved.emailKey} />
-                      ) : null}
 
                       {/* Share Card */}
                       <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
