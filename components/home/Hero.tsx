@@ -5,12 +5,12 @@
  *
  * ── The photographs ───────────────────────────────────────────────────────
  * Two framings of one scene, both used as supplied (no re-crop, no recolour):
- *   public/images/hero-desktop.webp  3840×2160 — arch ~19–37% across and
- *     19–43% down, runner ~37% across and 61% down; the lower right is dark
- *     ground.
- *   public/images/hero-mobile.webp   1440×3120 — arch ~20–54% across and
- *     24–37% down, runner ~50% across and 45% down; the lower half is dark
- *     ground.
+ *   public/images/strendex-hero-desktop.webp  3840×2160 — arch ~19–36%
+ *     across and 21–46% down, runner ~37% across and 61% down; the lower
+ *     right is dark ground.
+ *   public/images/strendex-hero-mobile.webp   1440×3120 — arch ~21–51%
+ *     across and 26–38% down, runner ~50% across and 44% down; the lower
+ *     half is dark ground.
  * Art direction is one <picture> built with next/image's getImageProps (the
  * documented route for a different photo per screen shape): the wide photo
  * for landscape screens from 640px, the tall one otherwise (HERO_WIDE, kept
@@ -59,11 +59,14 @@ import { HERO_CTA_ID } from "./MobileStickyCta";
 const HERO_WIDE = "(orientation: landscape) and (min-width: 640px)";
 const HERO_TALL = "(orientation: portrait), (max-width: 639.98px)";
 
-const SHARED = { alt: "", fill: true, sizes: "100vw", preload: true, fetchPriority: "high" } as const;
+/* Quality 65 (allowed in next.config.ts): ~10–13% lighter than the default 75
+   with no visible softening of the ground texture; at 60 the gravel on the
+   phone photo starts to smooth. */
+const SHARED = { alt: "", fill: true, sizes: "100vw", quality: 65, preload: true, fetchPriority: "high" } as const;
 
 export default function Hero() {
-  const { props: wide } = getImageProps({ ...SHARED, src: "/images/hero-desktop.webp" });
-  const { props: tall } = getImageProps({ ...SHARED, src: "/images/hero-mobile.webp" });
+  const { props: wide } = getImageProps({ ...SHARED, src: "/images/strendex-hero-desktop.webp" });
+  const { props: tall } = getImageProps({ ...SHARED, src: "/images/strendex-hero-mobile.webp" });
 
   // Preload only the photo this screen will show (rendered into <head>).
   preload(wide.src, { as: "image", imageSrcSet: wide.srcSet, imageSizes: wide.sizes, media: HERO_WIDE, fetchPriority: "high" });
