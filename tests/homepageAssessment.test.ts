@@ -65,16 +65,17 @@ describe("homepage copy", () => {
     const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
     // As rendered: tags dropped, JSX spaces kept.
     const text = h1.replace(/\{" "\}/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-    assert.equal(text, "Built for both. Know where you stand.");
+    assert.equal(text, "Performance intelligence for the modern athlete.");
   });
 
   it("never leaves a word alone on a hero headline line", () => {
-    // The first sentence never breaks; the second can only break as
-    // "Know where / you stand.". Each nowrap span is also the mask its
-    // words rise from on load (.hero-line), with the words in a plain span.
+    // Four fixed lines: "Performance / Intelligence / For the / Modern
+    // athlete.". Each nowrap span is also the mask its words rise from on
+    // load (.hero-line), with the words in a plain span.
     const hero = read("../components/home/Hero.tsx");
-    assert.match(hero, /<span className="hero-line block whitespace-nowrap"><span>Built for both\.<\/span><\/span>/);
-    assert.match(hero, /<span className="hero-line whitespace-nowrap"><span>Know where<\/span><\/span>\{" "\}\s*<span className="hero-line whitespace-nowrap"><span>you stand\.<\/span><\/span>/);
+    const h1 = hero.slice(hero.indexOf("<h1"), hero.indexOf("</h1>"));
+    const lines = [...h1.matchAll(/<span className="hero-line block whitespace-nowrap"><span>([^<]+)<\/span><\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(lines, ["Performance", "intelligence", "for the", "modern athlete."]);
   });
 
   it("says 'Test yourself' on every primary product CTA", () => {

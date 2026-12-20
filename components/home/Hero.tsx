@@ -38,9 +38,10 @@
  * nav's.
  *
  * ── Headline ──────────────────────────────────────────────────────────────
- * Two sentences, never a word alone on a line: "Built for both." never
- * breaks (type-hero sizes it to fit the column), and the second sentence can
- * only break as "Know where / you stand.".
+ * Four fixed lines, none of them a short word alone: "Performance /
+ * Intelligence / For the / Modern athlete.". No line ever breaks or
+ * hyphenates: type-hero sizes the headline so the widest of them fits the
+ * column (--hero-line-em in app/globals.css).
  *
  * ── Motion ────────────────────────────────────────────────────────────────
  * Transform and opacity only; nothing holds the scroll. Timings live in the
@@ -169,26 +170,16 @@ export default function Hero() {
             {/* Each .hero-line is a mask its words rise from behind; the
                 nowrap rules on them are the headline's line breaks. */}
             <h1 className="type-hero text-ink">
-              <span className="hero-line block whitespace-nowrap"><span>Built for both.</span></span>
-              <span className="block">
-                <span className="hero-line whitespace-nowrap"><span>Know where</span></span>{" "}
-                <span className="hero-line whitespace-nowrap"><span>you stand.</span></span>
-              </span>
+              <span className="hero-line block whitespace-nowrap"><span>Performance</span></span>{" "}
+              <span className="hero-line block whitespace-nowrap"><span>intelligence</span></span>{" "}
+              <span className="hero-line block whitespace-nowrap"><span>for the</span></span>{" "}
+              <span className="hero-line block whitespace-nowrap"><span>modern athlete.</span></span>
             </h1>
 
             <p className="hero-lead mt-4 max-w-[46ch] text-base leading-[1.55] text-pretty text-lead hero-wide:mt-[clamp(16px,1.6vw,28px)] hero-wide:text-[clamp(16px,1.2vw,20px)]">
-              {/* Phones and tablets get the shorter line, so the photo keeps
-                  its share of the first screen. */}
-              <span className="hero-wide:lg:hidden">
-                Enter your lifts and a recent run. Get one score for both sides, and
-                see what’s holding you back.
-              </span>
-              <span className="hidden hero-wide:lg:inline">
-                Enter your bodyweight, bench, squat, deadlift and a recent run. See
-                your hybrid performance in one clear picture: where you stand, how
-                your two sides compare, and what’s limiting the rest of your
-                profile.
-              </span>
+              Understand where you stand as a hybrid athlete through a{" "}
+              <span className="whitespace-nowrap">data-driven</span> assessment of your strength and endurance, revealing
+              how you compare, where you excel and what’s holding you back.
             </p>
 
             <div

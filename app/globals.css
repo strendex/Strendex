@@ -245,13 +245,13 @@
    ============================================================ */
 /* The home hero headline. Its size follows the copy column (--hero-col, set
    in the HERO block below) so that the longest line the headline may never
-   break, "BUILT FOR BOTH.", always fits on one line: that line is
-   --hero-line-em ems wide in Archivo Expanded 800. */
+   break, "MODERN ATHLETE.", always fits on one line: --hero-line-em is
+   that line's width in Archivo Expanded 800 (12.19em), with a little room. */
 @utility type-hero {
   font-family: var(--font-display);
   font-stretch: 125%;
   font-weight: 800;
-  font-size: min(var(--hero-type-max, 46px), calc(var(--hero-col, 100vw - 48px) / var(--hero-line-em, 11.2)));
+  font-size: min(var(--hero-type-max, 46px), calc(var(--hero-col, 100vw - 48px) / var(--hero-line-em, 12.25)));
   line-height: 1.02;
   letter-spacing: -0.02em;
   text-transform: uppercase;
@@ -447,10 +447,11 @@ input, select, textarea {
    With prefers-reduced-motion: reduce, none of it runs.
    ============================================================ */
 .hero {
-  /* Width of the copy column; type-hero sizes the headline from it. */
-  --hero-col: calc(100vw - 2 * var(--gutter));
+  /* Width of the copy column (.hero-copy, at most 34rem on tall screens);
+     type-hero sizes the headline from it. */
+  --hero-col: min(calc(100vw - 2 * var(--gutter)), 34rem);
   --hero-type-max: 46px;
-  --hero-line-em: 11.2;
+  --hero-line-em: 12.25;
   /* The arch's opening and the mist band, as shares of the hero box.
      Hero.tsx measures them from the crop on screen; these are the values
      for a 390×844 phone and a 16:10 laptop, used until it has. */
@@ -662,11 +663,7 @@ input, select, textarea {
     padding: 0.4em 0.5em 0.25em;
     margin: -0.4em -0.5em -0.25em;
   }
-  .hero-line:not(.block) {
-    display: inline-block;
-    vertical-align: top;
-  }
-  /* Line 1 ("Built for both."), then "Know where", then "you stand.".
+  /* The headline's four lines, 90ms apart.
      Fill `both` on purpose, here and below: the copy keeps its end state
      instead of being repainted when the animation ends, and a late
      repaint of the paragraph would be taken for the page's Largest
@@ -675,11 +672,14 @@ input, select, textarea {
     display: inline-block;
     animation: hero-line-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
   }
-  .hero-copy h1 > span > .hero-line:first-child > span {
-    animation-delay: 160ms;
+  .hero-copy h1 > .hero-line:nth-child(2) > span {
+    animation-delay: 150ms;
   }
-  .hero-copy h1 > span > .hero-line:last-child > span {
-    animation-delay: 260ms;
+  .hero-copy h1 > .hero-line:nth-child(3) > span {
+    animation-delay: 240ms;
+  }
+  .hero-copy h1 > .hero-line:nth-child(4) > span {
+    animation-delay: 330ms;
   }
   .hero-lead {
     animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
