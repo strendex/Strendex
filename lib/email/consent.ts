@@ -4,7 +4,7 @@
 // CONSENT_WORDING verbatim with every signup, ticked or not, so changing a
 // word here means bumping CONSENT_WORDING_VERSION.
 
-import { BUSINESS_IDENTITY, BUSINESS_NAME, CONTACT_EMAIL } from "@/lib/site";
+import { BUSINESS_NAME, CONTACT_EMAIL } from "@/lib/site";
 
 /** The checkbox label. Never pre-ticked. */
 export const MARKETING_CONSENT_LABEL = "Send me training insights and Strendex updates.";
@@ -14,12 +14,12 @@ export const MARKETING_CONSENT_LABEL = "Send me training insights and Strendex u
  * request to say who is asking, how to reach them and that consent can be
  * withdrawn.
  */
-export const MARKETING_CONSENT_NOTE = `Optional. From ${BUSINESS_NAME} (${BUSINESS_IDENTITY}), ${CONTACT_EMAIL}. Unsubscribe any time.`;
+export const MARKETING_CONSENT_NOTE = `Optional. From ${BUSINESS_NAME}, Ontario, Canada, ${CONTACT_EMAIL}. Unsubscribe any time.`;
 
 /** Exactly what is shown beside the box: stored with every signup. */
 export const CONSENT_WORDING = `${MARKETING_CONSENT_LABEL} ${MARKETING_CONSENT_NOTE}`;
 
-export const CONSENT_WORDING_VERSION = "2026-12-21.v1";
+export const CONSENT_WORDING_VERSION = "2026-12-21.v2";
 
 /** The pages that collect an email for results. Stored as the signup's source. */
 export const RESULT_EMAIL_SOURCES = ["/tool"] as const;

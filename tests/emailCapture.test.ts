@@ -340,7 +340,8 @@ describe("consent is stored correctly", () => {
   it("the wording stored is exactly what is shown beside the box", () => {
     assert.equal(CONSENT_WORDING, `${MARKETING_CONSENT_LABEL} ${MARKETING_CONSENT_NOTE}`);
     assert.equal(MARKETING_CONSENT_LABEL, "Send me training insights and Strendex updates.");
-    assert.match(MARKETING_CONSENT_NOTE, /Ryan Woods, Ontario, Canada/);
+    assert.equal(MARKETING_CONSENT_NOTE, "Optional. From Strendex, Ontario, Canada, ryan@strendex.fit. Unsubscribe any time.");
+    assert.doesNotMatch(MARKETING_CONSENT_NOTE, /Ryan Woods/);
     assert.match(MARKETING_CONSENT_NOTE, /ryan@strendex\.fit/);
     assert.match(MARKETING_CONSENT_NOTE, /Unsubscribe any time/);
     const html = renderToStaticMarkup(createElement(EmailResults, { resultId: RESULT_ID, emailKey: "k".repeat(43) }));
