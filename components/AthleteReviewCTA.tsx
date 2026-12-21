@@ -7,8 +7,8 @@
 // visit in the same tab).
 //
 // No modal, no bottom sheet, nothing that covers or delays the free result.
-// The tool page's mobile result bar repeats this action (startBlueprint), but
-// only while this card is off screen.
+// The results end with a quieter card (AthleteReviewEndCTA) that does the same
+// thing.
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -37,7 +37,7 @@ export type AthleteReviewCTAProps = {
 /** Opens the Blueprint straight at question 1 (the intro is skipped). */
 export const BLUEPRINT_FROM_SCORE_HREF = "/athlete-review?from=score";
 
-/** The card's element id: the tool page's sticky bar hides while it is on screen. */
+/** The card's element id. */
 export const ATHLETE_REVIEW_CTA_ID = "athlete-review-cta";
 
 function snapshotFor(props: AthleteReviewCTAProps): Parameters<typeof saveSnapshot>[0] {
@@ -61,13 +61,13 @@ function snapshotFor(props: AthleteReviewCTAProps): Parameters<typeof saveSnapsh
 
 /**
  * "Build my Blueprint": save this result for the Blueprint, track the click,
- * open question 1. Shared by this card (placement "inline") and the tool
- * page's mobile result bar (placement "sticky"), so both do the same thing.
+ * open question 1. Shared by this card (placement "inline") and the closing
+ * card at the end of the results (placement "end"), so both do the same thing.
  */
 export function startBlueprint(
   router: ReturnType<typeof useRouter>,
   props: AthleteReviewCTAProps,
-  placement: "inline" | "sticky",
+  placement: "inline" | "end",
 ): void {
   saveSnapshot(snapshotFor(props));
   trackAthleteReview("athlete_review_cta_clicked", {
@@ -143,6 +143,35 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
       <p className="mt-3 text-center text-xs leading-relaxed text-white/60">
         Your numbers carry over.
       </p>
+    </section>
+  );
+}
+
+/**
+ * The closing Blueprint offer, at the very end of the results. Same action and
+ * destination as the card under the score; quieter, so the page ends calmly.
+ */
+export function AthleteReviewEndCTA(props: AthleteReviewCTAProps) {
+  const router = useRouter();
+  return (
+    <section
+      aria-labelledby="athlete-review-end-heading"
+      className="mt-8 rounded-2xl border border-white/10 bg-black/30 p-5 sm:p-6"
+      data-testid="athlete-review-end-cta"
+    >
+      <h3 id="athlete-review-end-heading" className="type-h3 text-white">
+        Ready for what’s next?
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-white/60">
+        Your 8-week Blueprint starts from this score.
+      </p>
+      <button
+        type="button"
+        onClick={() => startBlueprint(router, props, "end")}
+        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] press hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]"
+      >
+        Build my Blueprint
+      </button>
     </section>
   );
 }

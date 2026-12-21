@@ -53,7 +53,6 @@ describe("calculator", () => {
     // The tier table marks only the saved result's tier.
     assert.match(tool, /const active = result\.tier === \(row\.label as Tier\);/);
     // A shared link pre-fills the form but is not a result.
-    assert.match(tool, /const hasResults = saved !== null;/);
     assert.doesNotMatch(tool, /setHasResults/);
   });
 

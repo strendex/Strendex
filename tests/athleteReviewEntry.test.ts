@@ -149,21 +149,32 @@ describe("results page: Blueprint invitation", () => {
     assert.doesNotMatch(cta, /minute/i);
   });
 
-  it("is the one lime action after the score: the share card's Download is not lime", () => {
+  it("is the only lime action between the score and the end of the results", () => {
     const tool = read("../app/tool/page.tsx");
-    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("Mobile result bar"));
+    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("<AthleteReviewEndCTA"));
     assert.match(results, /onClick=\{downloadScorecard\}/);
     assert.match(results, /onClick=\{copyShareLink\}/);
     assert.doesNotMatch(results, /(?<![\w/])bg-(?:accent|\[#DFFF00\])(?![\w/-])/);
-    // The mobile bar's lime "Build my Blueprint" is the same action, and only
-    // shows while the inline card is off screen: never two at once.
-    const bar = tool.slice(tool.indexOf("Mobile result bar"), tool.indexOf("</MotionConfig>"));
-    // It also gives way to the on-screen keyboard.
-    assert.match(tool, /const barHidden = ctaOnScreen \|\| keyboardOpen;/);
-    assert.match(bar, /data-shown=\{!barHidden\}/);
-    assert.match(bar, /inert=\{barHidden\}/);
-    assert.match(bar, /startBlueprint\(router, blueprintProps, "sticky"\)/);
-    assert.equal(cta.match(/bg-accent(?![\w/-])|bg-\[#DFFF00\]/g)?.length, 1);
+    // One lime button in the inline card, one in the closing card.
+    assert.equal(cta.match(/bg-accent(?![\w/-])|bg-\[#DFFF00\]/g)?.length, 2);
+  });
+
+  it("has no sticky result bar, on any screen size", () => {
+    const tool = read("../app/tool/page.tsx");
+    assert.doesNotMatch(tool, /sticky-glass|Mobile result bar|barHidden|"sticky"/);
+    assert.doesNotMatch(cta, /"sticky"/);
+  });
+
+  it("ends the results with one calm Blueprint offer, after everything else", () => {
+    const tool = read("../app/tool/page.tsx");
+    const end = tool.indexOf("<AthleteReviewEndCTA {...blueprintProps} />");
+    assert.ok(end > tool.indexOf('id="result-details"'));
+    assert.ok(end > tool.indexOf("<EmailResults "));
+    assert.equal(tool.split("<AthleteReviewEndCTA").length - 1, 1);
+    const closing = cta.slice(cta.indexOf("export function AthleteReviewEndCTA"));
+    assert.match(closing, /startBlueprint\(router, props, "end"\)/);
+    assert.match(closing, />\s*Build my Blueprint\s*</);
+    assert.doesNotMatch(closing, /checkout|stripe|pay now|only|hurry|today|limited|!/i);
   });
 
   it("saves the result as soon as it shows, not only on click", () => {
