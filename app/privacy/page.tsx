@@ -70,11 +70,11 @@ export default function PrivacyPage() {
           <li>
             <strong className="text-white">“Email me my results”</strong> (optional, on your calculator result): your
             email address and which result it’s for, so we can send you a link that reopens that result. With it we keep a
-            record of your choice about updates: whether you ticked “Send me training insights and Strendex updates”, the
+            record of your choice about updates: whether you ticked “Send me tips to improve my Hybrid Score”, the
             exact wording shown beside that box, which page it was on, and when. The box is never ticked for you.
           </li>
           <li>
-            <strong className="text-white">Training insights and updates</strong> are sent only if you tick that box and
+            <strong className="text-white">Tips and occasional Strendex updates</strong> are sent only if you tick that box and
             then confirm with the button in the email we send you. Every one will have a one-click unsubscribe link.
           </li>
           <li>
@@ -202,7 +202,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Your choices and rights">
         <p>
-          To stop training insights and updates, use the “Manage email preferences” link at the bottom of any email
+          To stop tips and updates, use the “Manage email preferences” link at the bottom of any email
           from us: one click, no login. You’ll still get emails you ask for, like a link to your results.
         </p>
         <p>

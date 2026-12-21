@@ -7,19 +7,20 @@
 import { BUSINESS_NAME, CONTACT_EMAIL } from "@/lib/site";
 
 /** The checkbox label. Never pre-ticked. */
-export const MARKETING_CONSENT_LABEL = "Send me training insights and Strendex updates.";
+export const MARKETING_CONSENT_LABEL = "Send me tips to improve my Hybrid Score.";
 
 /**
  * Small print under the checkbox. Canada's anti-spam law (CASL) asks a consent
- * request to say who is asking, how to reach them and that consent can be
- * withdrawn.
+ * request to say what will be sent, who is asking, how to reach them and that
+ * consent can be withdrawn. "Strendex updates" must stay: the label alone only
+ * covers tips.
  */
-export const MARKETING_CONSENT_NOTE = `Optional. From ${BUSINESS_NAME}, Ontario, Canada, ${CONTACT_EMAIL}. Unsubscribe any time.`;
+export const MARKETING_CONSENT_NOTE = `Optional. Tips and occasional Strendex updates. No spam, unsubscribe any time. ${BUSINESS_NAME}, Ontario, Canada, ${CONTACT_EMAIL}.`;
 
 /** Exactly what is shown beside the box: stored with every signup. */
 export const CONSENT_WORDING = `${MARKETING_CONSENT_LABEL} ${MARKETING_CONSENT_NOTE}`;
 
-export const CONSENT_WORDING_VERSION = "2026-12-21.v2";
+export const CONSENT_WORDING_VERSION = "2026-12-21.v3";
 
 /** The pages that collect an email for results. Stored as the signup's source. */
 export const RESULT_EMAIL_SOURCES = ["/tool"] as const;

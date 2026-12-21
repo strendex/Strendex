@@ -54,12 +54,12 @@ export default function MarketingLinkAction({ action }: { action: Action }) {
   } else if (view === "done" && action === "unsubscribe") {
     title = "You’re unsubscribed";
     message =
-      "We won’t send you training insights or Strendex updates. You’ll still get emails you ask for, like a link to your results or your Blueprint.";
+      "We won’t send you tips or Strendex updates. You’ll still get emails you ask for, like a link to your results or your Blueprint.";
   } else if (view === "done") {
     title = marketing === "subscribed" ? "You’re in" : "Nothing to confirm";
     message =
       marketing === "subscribed"
-        ? "Thanks for confirming. We’ll send you training insights and Strendex updates. Every email has a one-click unsubscribe link."
+        ? "Thanks for confirming. We’ll send you tips to improve your Hybrid Score and occasional Strendex updates. Every email has a one-click unsubscribe link."
         : "This link no longer applies: you may have unsubscribed since. Nothing has changed.";
   } else if (view === "rate_limited") {
     title = "Please wait a moment";

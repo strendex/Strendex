@@ -54,9 +54,6 @@ export default function EmailResults({ resultId, emailKey }: Props) {
   return (
     <div className="ph-no-capture rounded-2xl border border-white/10 bg-black/30 p-5" data-testid="email-results">
       <div className="type-h3 text-white">Email me my results</div>
-      <p className="mt-1 text-sm text-white/60">
-        Optional. We’ll send a private link that reopens this result on any device.
-      </p>
 
       {sent ? (
         <p role="status" className="mt-4 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white/80">
@@ -86,9 +83,12 @@ export default function EmailResults({ resultId, emailKey }: Props) {
             />
             <button type="submit" disabled={sending} className={`${BUTTON_SECONDARY} w-full shrink-0 sm:w-auto`}>
               {sending ? <Spinner /> : null}
-              {sending ? "Sending…" : "Send"}
+              {sending ? "Saving…" : "Save my results"}
             </button>
           </div>
+          <p className="mt-2 text-sm text-white/60">
+            We’ll email you a link to your score card so you can come back to it anytime.
+          </p>
 
           <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 hover:bg-white/[0.05] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/70">
             <input

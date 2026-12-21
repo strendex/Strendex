@@ -122,8 +122,8 @@ export function resultsEmail(input: {
 
   const confirmHtml = confirmUrl
     ? `<div style="margin-top:28px;padding-top:20px;border-top:1px solid ${HAIRLINE}">${paragraph(
-        `<strong style="color:${INK}">One more step for training insights.</strong> You asked us to send you training insights and Strendex updates. Confirm it’s you and we’ll add you. Ignore this and we won’t.`,
-      )}${secondaryButton(confirmUrl, "Yes, send me training insights")}</div>`
+        `<strong style="color:${INK}">One more step.</strong> You asked us to send you tips to improve your Hybrid Score and occasional Strendex updates. Confirm it’s you and we’ll add you. Ignore this and we won’t.`,
+      )}${secondaryButton(confirmUrl, "Yes, send me tips")}</div>`
     : "";
 
   const html = layout(
@@ -150,7 +150,7 @@ export function resultsEmail(input: {
     ...(confirmUrl
       ? [
           "",
-          "You asked us to send you training insights and Strendex updates. Confirm it's you and we'll add you. Ignore this and we won't:",
+          "You asked us to send you tips to improve your Hybrid Score and occasional Strendex updates. Confirm it's you and we'll add you. Ignore this and we won't:",
           confirmUrl,
         ]
       : []),

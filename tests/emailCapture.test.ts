@@ -316,7 +316,7 @@ describe("consent is stored correctly", () => {
       ]);
       assert.equal(mail.sent.length, 1);
       assert.equal(mail.sent[0].to, "sam@example.com");
-      assert.doesNotMatch(mail.sent[0].html, /Yes, send me training insights/);
+      assert.doesNotMatch(mail.sent[0].html, /Yes, send me tips/);
     } finally {
       logs.restore();
     }
@@ -330,7 +330,7 @@ describe("consent is stored correctly", () => {
       await runDeferred();
       assert.equal(repo.signups[0].marketingTicked, true);
       assert.equal(repo.marketing.get(CONTACT_ID), "pending");
-      assert.match(mail.sent[0].html, /Yes, send me training insights/);
+      assert.match(mail.sent[0].html, /Yes, send me tips/);
       assert.ok(mail.sent[0].text.includes(confirmUrl(SITE, SECRET, CONTACT_ID)));
     } finally {
       logs.restore();
@@ -339,11 +339,15 @@ describe("consent is stored correctly", () => {
 
   it("the wording stored is exactly what is shown beside the box", () => {
     assert.equal(CONSENT_WORDING, `${MARKETING_CONSENT_LABEL} ${MARKETING_CONSENT_NOTE}`);
-    assert.equal(MARKETING_CONSENT_LABEL, "Send me training insights and Strendex updates.");
-    assert.equal(MARKETING_CONSENT_NOTE, "Optional. From Strendex, Ontario, Canada, ryan@strendex.fit. Unsubscribe any time.");
+    assert.equal(MARKETING_CONSENT_LABEL, "Send me tips to improve my Hybrid Score.");
+    assert.equal(
+      MARKETING_CONSENT_NOTE,
+      "Optional. Tips and occasional Strendex updates. No spam, unsubscribe any time. Strendex, Ontario, Canada, ryan@strendex.fit.",
+    );
+    assert.equal(CONSENT_WORDING_VERSION, "2026-12-21.v3");
+    // Consent must cover updates too, not only tips.
+    assert.match(MARKETING_CONSENT_NOTE, /Strendex updates/);
     assert.doesNotMatch(MARKETING_CONSENT_NOTE, /Ryan Woods/);
-    assert.match(MARKETING_CONSENT_NOTE, /ryan@strendex\.fit/);
-    assert.match(MARKETING_CONSENT_NOTE, /Unsubscribe any time/);
     const html = renderToStaticMarkup(createElement(EmailResults, { resultId: RESULT_ID, emailKey: "k".repeat(43) }));
     assert.ok(html.includes(MARKETING_CONSENT_LABEL));
     assert.ok(html.includes(MARKETING_CONSENT_NOTE.replace(/’/g, "’")));
@@ -422,7 +426,17 @@ describe("consent is stored correctly", () => {
 
 // ---- Unticked by default --------------------------------------------------------------
 
-describe("the training-insights box is unticked by default", () => {
+describe("save framing", () => {
+  it("the button says Save my results, with the come-back line under the email box", () => {
+    const html = renderToStaticMarkup(createElement(EmailResults, { resultId: RESULT_ID, emailKey: "k".repeat(43) }));
+    assert.match(html, />Save my results</);
+    assert.ok(html.includes("We’ll email you a link to your score card so you can come back to it anytime."));
+    assert.ok(html.indexOf('type="email"') < html.indexOf("score card so you can come back"));
+    assert.ok(html.indexOf("score card so you can come back") < html.indexOf('type="checkbox"'));
+  });
+});
+
+describe("the tips box is unticked by default", () => {
   it("renders an unchecked checkbox, separate from the email box", () => {
     const html = renderToStaticMarkup(createElement(EmailResults, { resultId: RESULT_ID, emailKey: "k".repeat(43) }));
     const box = /<input[^>]*type="checkbox"[^>]*>/.exec(html)?.[0];
