@@ -7,6 +7,9 @@
 //      decides what is abandoned and refuses anything else.
 //   3. Delete rate-limit counts (IP address, bucket, count) not used for
 //      RATE_LIMIT_RETENTION_DAYS. It runs even if the steps above had failures.
+//   4. Email upkeep (lib/server/email/service.ts runEmailMaintenance): retry
+//      failed Blueprint delivery emails and delete email records past their
+//      retention. Also runs even if the steps above had failures.
 //
 // Vercel Cron is best effort and can run a job twice or skip it, so every step
 // is idempotent: synthetic event ids make reconciliation replay-safe, and the
@@ -17,6 +20,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { logError, logInfo } from "@/lib/server/logging";
+import type { MaintenanceResult } from "@/lib/server/email/service";
 import { RATE_LIMIT_RETENTION_DAYS, type RateLimitStore } from "@/lib/server/rateLimit";
 
 import type { PaymentEnvironment } from "./config";
@@ -36,6 +40,8 @@ export type CleanupDeps = {
   orders: OrderRepository;
   stripe: StripeReader;
   rateLimits: RateLimitStore;
+  /** Absent before the email migrations are applied. */
+  emailMaintenance?: () => Promise<MaintenanceResult>;
   now?: () => number;
 };
 
@@ -100,10 +106,20 @@ export async function handleCleanup(req: Request, deps: CleanupDeps) {
       failures += 1;
     }
 
+    let email: MaintenanceResult = { retried: 0, failed: 0, deleted: 0 };
+    if (deps.emailMaintenance) {
+      try {
+        email = await deps.emailMaintenance();
+        failures += email.failed;
+      } catch {
+        failures += 1;
+      }
+    }
+
     const fields = {
       route: ROUTE,
       event: "cleanup",
-      reason: `reconciled=${reconciled} failed=${failures} expired=${cleaned.expired_unattached} deleted=${cleaned.snapshots_deleted} rate_limits_deleted=${rateLimitsDeleted}`,
+      reason: `reconciled=${reconciled} failed=${failures} expired=${cleaned.expired_unattached} deleted=${cleaned.snapshots_deleted} rate_limits_deleted=${rateLimitsDeleted} emails_retried=${email.retried} email_retry_failed=${email.failed} email_contacts_deleted=${email.deleted}`,
     };
     // A failed invocation is what shows up in Vercel's cron log.
     if (failures > 0) {
@@ -112,7 +128,13 @@ export async function handleCleanup(req: Request, deps: CleanupDeps) {
       logInfo("cleanup done", fields);
     }
     return NextResponse.json(
-      { reconciled, failures, ...cleaned, rate_limits_deleted: rateLimitsDeleted },
+      {
+        reconciled,
+        failures,
+        ...cleaned,
+        rate_limits_deleted: rateLimitsDeleted,
+        ...(deps.emailMaintenance ? { emails_retried: email.retried, email_contacts_deleted: email.deleted } : {}),
+      },
       { status: failures > 0 ? 500 : 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch {

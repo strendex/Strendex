@@ -51,6 +51,14 @@ export type WebhookDeps = {
   config: WebhookConfig;
   orders: OrderRepository;
   stripe: StripeReader;
+  /**
+   * Told once a checkout's payment is recorded as paid, with the buyer's email
+   * from the Checkout Session read back from Stripe (never the event payload).
+   * Sends the Blueprint delivery email after the response. It is called again
+   * for a redelivered event; the email itself is claimed once per order in the
+   * database. Nothing it does can change this handler's response.
+   */
+  onPaymentConfirmed?: (orderId: string, buyerEmail: string | null) => void;
 };
 
 type Ownership = { kind: "ours"; orderId: string } | { kind: "foreign" } | { kind: "corrupt" };
@@ -202,6 +210,7 @@ export async function handleStripeWebhook(req: Request, deps: WebhookDeps) {
 
   let orderId: string;
   let fact: FactCore | null;
+  let buyerEmail: string | null = null;
   try {
     if (isCheckout) {
       // Only to skip other environments' sessions; nothing is granted from it.
@@ -221,6 +230,7 @@ export async function handleStripeWebhook(req: Request, deps: WebhookDeps) {
       }
       orderId = owner.orderId;
       fact = checkoutFactFrom(session, orderId);
+      buyerEmail = session.customer_details?.email ?? null;
     } else {
       const paymentIntentId = idOf(snapshot.payment_intent);
       if (!paymentIntentId) return ignored("no_payment_intent");
@@ -268,6 +278,13 @@ export async function handleStripeWebhook(req: Request, deps: WebhookDeps) {
       logWarn("eligibility revoked", fields);
     } else {
       logInfo("webhook processed", fields);
+    }
+    if (fact.kind === "checkout_paid" && result.payment_status === "paid" && deps.onPaymentConfirmed) {
+      try {
+        deps.onPaymentConfirmed(orderId, buyerEmail);
+      } catch {
+        logError("delivery email not scheduled", { route: ROUTE, event: "delivery_hook_failed", reason: event.type });
+      }
     }
     return received();
   } catch {

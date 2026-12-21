@@ -3,6 +3,7 @@
 // date in lib/site.ts, not here.
 
 import { ContactEmail, ExternalLink, LEGAL_LIST, LegalLink, LegalPage, LegalSection, LegalSubhead } from "@/components/LegalPage";
+import { EMAIL_RETENTION_MONTHS } from "@/lib/email/consent";
 import { RATE_LIMIT_RETENTION_DAYS } from "@/lib/server/rateLimit";
 import { ORDER_COOKIE_DAYS } from "@/lib/site";
 
@@ -54,12 +55,43 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          <strong className="text-white">Your order records don’t include your name, email address or card details.</strong>
+          <strong className="text-white">Your order records don’t include your name or card details.</strong> Once your
+          payment is confirmed, we keep the email address Stripe has for you, linked to your order, so we can email you
+          your Blueprint link (see “When you give us your email” below).
         </p>
         <p>
           <strong className="text-white">Payments</strong> are handled by Stripe (via Link), which acts as the merchant of
           record for your purchase. Stripe collects your email address and payment details under its own privacy policy.
           We never see your card number.
+        </p>
+
+        <LegalSubhead>When you give us your email</LegalSubhead>
+        <ul className={LEGAL_LIST}>
+          <li>
+            <strong className="text-white">“Email me my results”</strong> (optional, on your calculator result): your
+            email address and which result it’s for, so we can send you a link that reopens that result. With it we keep a
+            record of your choice about updates: whether you ticked “Send me tips to improve my Hybrid Score”, the
+            exact wording shown beside that box, which page it was on, and when. The box is never ticked for you.
+          </li>
+          <li>
+            <strong className="text-white">Tips and occasional Strendex updates</strong> are sent only if you tick that box and
+            then confirm with the button in the email we send you. Every one will have a one-click unsubscribe link.
+          </li>
+          <li>
+            <strong className="text-white">When you buy a Performance Blueprint:</strong> the email address Stripe has for
+            your payment, so we can email you the link to your Blueprint once, when your payment is confirmed.
+          </li>
+          <li>
+            <strong className="text-white">“Find my results” and “Lost your plan?”</strong> resend those links to the
+            address they were sent to. They always show the same message, whether or not we have anything for the address
+            you enter, so they can’t be used to find out who uses Strendex.
+          </li>
+        </ul>
+        <p>
+          Anyone with an emailed results or Blueprint link can open it, so keep those emails private. We store an
+          internal number for each link, never the link itself. To stop the forms being used to send email to other
+          people, we limit how many emails go to one address and from one IP address each day; those counts are kept
+          as a one-way fingerprint of the address, never the address itself.
         </p>
 
         <LegalSubhead>Analytics</LegalSubhead>
@@ -73,7 +105,7 @@ export default function PrivacyPage() {
           its own cookie and uses your browser’s local storage to recognise return visits. PostHog receives your IP address when an event is sent and
           may use it to estimate your approximate location (such as country and city), but our analytics settings
           discard it: IP addresses are not stored by our analytics. We don’t record your screen: session recording is
-          off.
+          off. Nothing you type into an email box is sent to PostHog.
         </p>
 
         <LegalSubhead>Technical data</LegalSubhead>
@@ -134,6 +166,9 @@ export default function PrivacyPage() {
           <li>
             <strong className="text-white">PostHog:</strong> analytics (USA)
           </li>
+          <li>
+            <strong className="text-white">Resend:</strong> sending our emails (USA)
+          </li>
         </ul>
         <p>Some of these providers process data outside Canada.</p>
       </LegalSection>
@@ -157,12 +192,22 @@ export default function PrivacyPage() {
             <strong className="text-white">Request counts by IP address</strong> are deleted automatically after{" "}
             {RATE_LIMIT_RETENTION_DAYS} days.
           </li>
+          <li>
+            <strong className="text-white">Your email address</strong>, the links and record of your choices kept with
+            it, are deleted automatically {EMAIL_RETENTION_MONTHS} months after the last email we sent you, or as soon
+            as you ask. Resend keeps a short log of each email it delivers under its own privacy policy.
+          </li>
         </ul>
       </LegalSection>
 
       <LegalSection title="Your choices and rights">
         <p>
-          You can ask to see, correct or delete your information by emailing <ContactEmail />. We’ll reply within 30
+          To stop tips and updates, use the “Manage email preferences” link at the bottom of any email
+          from us: one click, no login. You’ll still get emails you ask for, like a link to your results.
+        </p>
+        <p>
+          You can ask to see, correct or delete your information, including your email address and everything linked
+          to it, by emailing <ContactEmail />. We’ll reply within 30
           days. To help us find your data, tell us roughly when you used Strendex and, for a purchase, the email address
           you paid with.
         </p>

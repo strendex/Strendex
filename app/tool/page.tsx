@@ -2,16 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import StrendexChart from "./StrendexChart";
 import RunTimeInput from "./RunTimeInput";
 import ScoreCountUp from "./ScoreCountUp";
-import KeyboardDock, { useKeyboardInset } from "@/components/KeyboardDock";
+import EmailResults from "./EmailResults";
+import KeyboardDock from "@/components/KeyboardDock";
 import Spinner from "@/components/Spinner";
 import AthleteReviewCTA, {
-  ATHLETE_REVIEW_CTA_ID,
-  startBlueprint,
+  AthleteReviewEndCTA,
   type AthleteReviewCTAProps,
 } from "@/components/AthleteReviewCTA";
 import { createResultViewTracker, scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
@@ -26,6 +25,7 @@ import {
   type RunTimeBoxes,
 } from "@/lib/tool/runTimeBoxes";
 import { clearSnapshot } from "@/lib/athleteReview/snapshot";
+import { postEmailForm, readSavedResultFragment } from "@/lib/email/client";
 import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
 import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
@@ -47,6 +47,8 @@ import {
   buildScoreRequestDraft,
   createSubmissionSession,
   parseRunTime,
+  parseSavedInputs,
+  parseScoreResponse,
   runTimeRangeText,
   runTimeTooLong,
   submissionSignature,
@@ -265,8 +267,6 @@ async function downloadCard(node: HTMLElement) {
 // ---------- Page ----------
 
 export default function ToolPage() {
-  const keyboardOpen = useKeyboardInset() > 0;
-  const router = useRouter();
 
   // identity + units
   const [displayName, setDisplayName] = useState<string>("");
@@ -334,12 +334,13 @@ export default function ToolPage() {
     result: ScoreResultView;
     inputs: ScoreRequestDraft;
     signature: string;
+    /** Lets this browser have the result emailed. Null while email is off. */
+    emailKey: string | null;
   };
   const [saved, setSaved] = useState<SavedSubmission | null>(null);
   const result = saved?.result ?? null;
   // A result exists only once the server has returned one. A shared link that
   // pre-fills the form is NOT a result.
-  const hasResults = saved !== null;
 
   // Top of the Athlete Review funnel: once per saved result, never per render.
   const [trackResultViewed] = useState(createResultViewTracker);
@@ -706,6 +707,7 @@ export default function ToolPage() {
         result: outcome.result,
         inputs: built.draft,
         signature: submissionSignature(built.draft),
+        emailKey: outcome.emailKey,
       });
       setShowDetails(false);
       setShowExplainer(false);
@@ -798,6 +800,61 @@ export default function ToolPage() {
     }
   };
 
+  // An emailed results link: /tool#saved=<link id>.<key>. Reopens that SAVED
+  // result exactly as it was shown after scoring: the server returns the row
+  // and the inputs it was scored from, and the form is filled with those
+  // inputs so the result isn't shown as stale. Nothing is recalculated or saved.
+  useEffect(() => {
+    const token = readSavedResultFragment(window.location.hash);
+    if (!token) return;
+    // Keep the key out of the address bar and this page's history entry.
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    let cancelled = false;
+    void (async () => {
+      setIsWorking(true);
+      const { state, payload } = await postEmailForm("/api/email/open-result", { link: token });
+      if (cancelled) return;
+      setIsWorking(false);
+      const parsed = state === "opened" ? parseScoreResponse(payload) : null;
+      const inputs = state === "opened" ? parseSavedInputs(payload.inputs) : null;
+      if (!parsed || !inputs) {
+        setStatus({
+          tone: "error",
+          text:
+            state === "rate_limited"
+              ? "Too many tries. Wait a minute, then open your link again."
+              : state === "unavailable"
+                ? "We couldn’t open your saved result. Check your connection and open the link again."
+                : "This results link isn’t valid. Use “Find my results” to get a new one.",
+        });
+        return;
+      }
+      setDisplayName(inputs.display_name);
+      setUnitSystem(inputs.unit_system);
+      setSex(inputs.sex);
+      setWeight(String(inputs.bodyweight));
+      setBench(String(inputs.bench));
+      setSquat(String(inputs.squat));
+      setDeadlift(String(inputs.deadlift));
+      setLiftMode(ALL_MAX);
+      setLiftReps(NO_REPS);
+      setRunDistance(inputs.run_distance);
+      setRunTime(boxesFromText(formatSecondsToTime(inputs.run_seconds), inputs.run_distance) ?? EMPTY_RUN_TIME);
+      setPublishToLeaderboard(inputs.visibility === "public");
+      setSaved({
+        result: parsed.result,
+        inputs,
+        signature: submissionSignature(inputs),
+        emailKey: parsed.emailKey,
+      });
+      setStep(4);
+      revealResultPending.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // load share params + localStorage name
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -886,32 +943,6 @@ export default function ToolPage() {
     };
   }, [saved, savedView, isWorking, arIntent]);
 
-  // The mobile result bar repeats "Build my Blueprint", so it stays hidden
-  // while the inline card is on screen: never two identical lime buttons in
-  // view. Starts hidden (true) so the bar cannot flash in before the first
-  // observation of a newly shown card.
-  // It also gives way to the footer, so it never covers the last item on the page.
-  const [ctaOnScreen, setCtaOnScreen] = useState(true);
-  const barHidden = ctaOnScreen || keyboardOpen;
-  const ctaMounted = blueprintProps !== null;
-  const ctaKey = saved?.result.resultId ?? null;
-  useEffect(() => {
-    if (!ctaMounted) return;
-    const card = document.getElementById(ATHLETE_REVIEW_CTA_ID);
-    const footer = document.querySelector("footer");
-    if (!card || typeof IntersectionObserver === "undefined") return;
-    const seen = new Map<Element, boolean>();
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) seen.set(entry.target, entry.isIntersecting);
-      setCtaOnScreen([...seen.values()].some(Boolean));
-    });
-    observer.observe(card);
-    if (footer) observer.observe(footer);
-    return () => {
-      observer.disconnect();
-      setCtaOnScreen(true);
-    };
-  }, [ctaMounted, ctaKey]);
 
   const submitLabel = isWorking
     ? "Calculating…"
@@ -921,9 +952,7 @@ export default function ToolPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <section
-      className={`mx-auto max-w-7xl ${hasResults && !isWorking ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0" : ""}`}
-    >
+    <section className="mx-auto max-w-7xl">
       {/* One line of context, then straight into the form. */}
       <div className="mb-5 sm:mb-6">
         <h1 className="type-h1 text-white sm:text-3xl">
@@ -1522,6 +1551,13 @@ export default function ToolPage() {
                   ) : null}
                 </div>
 
+                {/* Email me my results: on the result itself, not inside the collapsed breakdown. */}
+                {saved?.emailKey ? (
+                  <div className="mt-6">
+                    <EmailResults key={result.resultId} resultId={result.resultId} emailKey={saved.emailKey} />
+                  </div>
+                ) : null}
+
                 {/* Full breakdown */}
                 <AnimatePresence initial={false}>
                   {showDetails ? (
@@ -1800,39 +1836,15 @@ export default function ToolPage() {
                     </motion.div>
                   ) : null}
                 </AnimatePresence>
+
+                {/* The page ends with the Blueprint, after everything else. */}
+                {blueprintProps ? <AthleteReviewEndCTA {...blueprintProps} /> : null}
               </div>
             )}
           </motion.div>
         </div>
       </div>
 
-      {/* Mobile result bar (floating glass, .sticky-glass in globals.css): the
-          saved score and the Blueprint stay in reach while scrolling. Hidden
-          while the inline Blueprint card is on screen;
-          the athlete card and the breakdown stay in the page ("See full
-          breakdown"). */}
-      {blueprintProps && result ? (
-        <div
-          aria-hidden={barHidden}
-          inert={barHidden}
-          data-shown={!barHidden}
-          className="sticky-glass lg:hidden"
-        >
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pl-2">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="text-xs text-white/60">Hybrid Score</span>
-              <span className="type-score text-[18px] text-accent">{result.hybridScore}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => startBlueprint(router, blueprintProps, "sticky")}
-              className={`inline-flex h-[52px] shrink-0 items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] hover:brightness-105 ${PRESS} ${FOCUS_RING}`}
-            >
-              Build my Blueprint
-            </button>
-          </div>
-        </div>
-      ) : null}
     </section>
     </MotionConfig>
   );

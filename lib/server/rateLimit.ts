@@ -10,7 +10,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type RateLimitScope = "rank" | "submit" | "score" | "review" | "checkout" | "report" | "preview" | "claim";
+// Email scopes: "email" (the email forms, per IP), "email-open" (opening
+// emailed results links, per IP), "email-prefs" (confirm and unsubscribe, per
+// IP), "email-to" (emails to one address, keyed by an HMAC of it, never the
+// address) and "email-send" (every email the site sends, one shared key).
+export type RateLimitScope = "rank" | "submit" | "score" | "review" | "checkout" | "report" | "preview" | "claim"
+  | "email" | "email-open" | "email-prefs" | "email-to" | "email-send";
 
 export type RateLimitDecision =
   | { ok: true }

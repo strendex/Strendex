@@ -13,8 +13,11 @@
 //     fragment from every URL-valued property of each captured event —
 //     $current_url, $referrer, $session_entry_*, $initial_*, and $set/$set_once.
 //
-// Not claimed: session replay, which is not enabled in code and is not covered
-// by this module.
+//  3. Also at send: any email address anywhere in an event (a property, $set,
+//     element text) is replaced with "[email]", so nothing typed into the
+//     email forms can reach PostHog even if a future change captured it.
+//
+// Session replay is switched off in instrumentation-client.ts.
 //
 // PURE MODULE — no DOM access; safe to unit test.
 
@@ -24,6 +27,12 @@ import type { CaptureResult } from "posthog-js";
 export const SHARE_LINK_PARAMS = ["name", "bw", "b", "s", "d", "u", "dist", "t"] as const;
 
 const URL_KEY = /(url|referrer|href|pathname)$/i;
+const EMAIL_ANYWHERE = /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+
+/** Every email address in a string replaced with "[email]". */
+export function redactEmails(value: string): string {
+  return value.includes("@") ? value.replace(EMAIL_ANYWHERE, "[email]") : value;
+}
 const MAX_DEPTH = 4;
 
 /** `https://h/p?q#f` → `https://h/p`. Non-URLs are returned unchanged. */
@@ -43,7 +52,9 @@ export function stripQueryAndFragment(value: string, keyLooksLikeUrl = false): s
 }
 
 function sanitizeValue(value: unknown, key: string, depth: number): unknown {
-  if (typeof value === "string") return stripQueryAndFragment(value, URL_KEY.test(key) || key === "u" || key === "r");
+  if (typeof value === "string") {
+    return redactEmails(stripQueryAndFragment(value, URL_KEY.test(key) || key === "u" || key === "r"));
+  }
   if (depth >= MAX_DEPTH || value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((v) => sanitizeValue(v, key, depth + 1));
   const out: Record<string, unknown> = {};

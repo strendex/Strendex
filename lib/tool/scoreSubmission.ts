@@ -26,11 +26,14 @@ import {
   MODERATION_STATUSES,
   PROVENANCES,
   RUN_DISTANCES,
+  SEXES,
   ScoringError,
   TIERS,
+  UNIT_SYSTEMS,
   VALIDATION_BOUNDS,
   VERIFICATION_STATUSES,
   VISIBILITIES,
+  isRunDistance,
   kilogramsToPounds,
   parseCanonicalBenchmark,
   parseDisplayName,
@@ -127,7 +130,7 @@ export type SubmissionError = {
 };
 
 export type SubmissionOutcome =
-  | { status: "ok"; result: ScoreResultView; replayed: boolean }
+  | { status: "ok"; result: ScoreResultView; replayed: boolean; emailKey: string | null }
   | { status: "error"; error: SubmissionError }
   /** A request was already in flight; this click did nothing. */
   | { status: "busy" };
@@ -666,7 +669,7 @@ function member<T extends string>(
  */
 export function parseScoreResponse(
   payload: unknown,
-): { result: ScoreResultView; replayed: boolean } | null {
+): { result: ScoreResultView; replayed: boolean; emailKey: string | null } | null {
   if (!isRecord(payload) || !isRecord(payload.result)) return null;
   const raw = payload.result;
 
@@ -725,6 +728,8 @@ export function parseScoreResponse(
 
   return {
     replayed: payload.idempotentReplay === true,
+    // Present only while email is on. Lets this browser have the result emailed.
+    emailKey: typeof payload.emailKey === "string" && /^[A-Za-z0-9_-]{43}$/.test(payload.emailKey) ? payload.emailKey : null,
     result: {
       resultId,
       hybridScore,
@@ -747,6 +752,48 @@ export function parseScoreResponse(
       calculatedAt,
       leaderboard,
     },
+  };
+}
+
+/**
+ * The inputs an emailed results link returns with its saved result
+ * (POST /api/email/open-result), FAIL CLOSED. They are what that result was scored
+ * from, so the calculator shows them exactly as it would after scoring.
+ */
+export function parseSavedInputs(value: unknown): ScoreRequestDraft | null {
+  if (!isRecord(value)) return null;
+  const displayName = typeof value.display_name === "string" ? value.display_name : null;
+  const unitSystem = member(value.unit_system, UNIT_SYSTEMS);
+  const sex = member(value.sex, SEXES);
+  const visibility = member(value.visibility, VISIBILITIES);
+  const runDistance = isRunDistance(value.run_distance) ? value.run_distance : null;
+  const weights = [value.bodyweight, value.bench, value.squat, value.deadlift].map(num);
+  const runSeconds = num(value.run_seconds);
+  if (
+    displayName === null ||
+    unitSystem === null ||
+    sex === null ||
+    visibility === null ||
+    runDistance === null ||
+    runSeconds === null ||
+    !Number.isInteger(runSeconds) ||
+    runSeconds <= 0 ||
+    weights.some((w) => w === null || w <= 0)
+  ) {
+    return null;
+  }
+  const [bodyweight, bench, squat, deadlift] = weights as number[];
+  return {
+    display_name: displayName,
+    unit_system: unitSystem,
+    sex,
+    bodyweight,
+    bench,
+    squat,
+    deadlift,
+    run_distance: runDistance,
+    run_seconds: runSeconds,
+    visibility,
   };
 }
 
@@ -869,7 +916,7 @@ export async function submitScore(
       };
     }
 
-    return { status: "ok", result: parsed.result, replayed: parsed.replayed };
+    return { status: "ok", result: parsed.result, replayed: parsed.replayed, emailKey: parsed.emailKey };
   } finally {
     session.inFlight = false;
   }

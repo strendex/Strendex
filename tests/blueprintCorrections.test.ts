@@ -384,8 +384,8 @@ describe("clarity (M3, L1, L2) and boundaries", () => {
     assert.doesNotMatch(read("../lib/athleteReview/prompt.ts"), /"realistic"/);
   });
 
-  it("no new public route was added", () => {
+  it("no new public route was added (email capture adds /api/email, on purpose)", () => {
     const routes = readdirSync(new URL("../app/api/", import.meta.url)).sort();
-    assert.deepEqual(routes, ["athlete-review", "blueprint", "cron", "health", "rank", "score", "stripe", "submit"]);
+    assert.deepEqual(routes, ["athlete-review", "blueprint", "cron", "email", "health", "rank", "score", "stripe", "submit"]);
   });
 });

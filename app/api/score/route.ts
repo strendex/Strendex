@@ -10,6 +10,8 @@
 import { NextResponse } from "next/server";
 import { getClientIp } from "@/lib/clientIp";
 import { logError, logInfo, logWarn } from "@/lib/server/logging";
+import { loadEmailConfig } from "@/lib/server/email/config";
+import { resultEmailKey } from "@/lib/server/email/tokens";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { createSupabaseScoreRepository } from "@/lib/server/scoreRepository";
 import {
@@ -206,8 +208,13 @@ export async function POST(req: Request) {
       durationMs: Date.now() - startedAt,
     });
 
+    // Lets this browser ask for this result to be emailed ("Email me my
+    // results"). Only while email is switched on; nothing about the score.
+    const email = loadEmailConfig(process.env);
+    const emailKey = email.ok ? resultEmailKey(email.value.linkSecret, result.resultId) : undefined;
+
     return NextResponse.json(
-      { result, idempotentReplay: replayed },
+      { result, idempotentReplay: replayed, ...(emailKey ? { emailKey } : {}) },
       { status: replayed ? 200 : 201 },
     );
   } catch (error: unknown) {
