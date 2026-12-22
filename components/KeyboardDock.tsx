@@ -57,7 +57,7 @@ export function useKeyboardInset(): number {
 }
 
 /**
- * The calculator's main button: in the form as usual, and docked above the
+ * The calculator's buttons: in the form as usual, and docked above the
  * keyboard while typing on a phone. The wrapper keeps its space in the form.
  */
 export default function KeyboardDock({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -68,7 +68,7 @@ export default function KeyboardDock({ children, className = "" }: { children: R
   }, [docked]);
 
   return (
-    <div className={`h-[52px] w-full ${className}`}>
+    <div className={`h-[54px] w-full lg:h-14 ${className}`}>
       <div
         data-action-bar
         // Keep the field focused while the button is pressed: its blur would

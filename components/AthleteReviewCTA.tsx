@@ -1,7 +1,7 @@
 "use client";
 
-// Performance Blueprint invitation, shown directly under the Hybrid Score row
-// and above the tiles and the breakdown — the score always comes first.
+// Performance Blueprint invitation, shown directly under the score and the two
+// percentiles — the score always comes first. Styled by app/tool/tool.css.
 // Saves the result for the Blueprint as soon as it shows, so it carries over
 // however the athlete gets to /athlete-review (this card, the header, a later
 // visit in the same tab).
@@ -82,7 +82,7 @@ export function startBlueprint(
 export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
   const router = useRouter();
   const viewedRef = useRef(false);
-  const { variant, summary, copy } = ctaTension(props);
+  const { variant, summary } = ctaTension(props);
 
   const snapshot = snapshotFor(props);
   // Re-save only when the result itself changes, never on an ordinary render.
@@ -112,35 +112,19 @@ export default function AthleteReviewCTA(props: AthleteReviewCTAProps) {
     <section
       id={ATHLETE_REVIEW_CTA_ID}
       aria-labelledby="athlete-review-cta-heading"
-      className={`mt-8 rounded-2xl border bg-[#21252D] p-5 sm:p-6 ${
-        props.emphasized ? "border-white/35" : "border-white/20"
-      }`}
+      className={`rcard ${props.emphasized ? "ring-1 ring-white/35" : ""}`}
     >
-      <div className="type-label text-white/55">
-        Performance Blueprint
-      </div>
-
-      <h3
-        id="athlete-review-cta-heading"
-        className="type-h3 mt-3 text-white"
-      >
+      <h3 id="athlete-review-cta-heading" className="tool-title mb-2">
         Your score is the starting point.
       </h3>
-      <p className="mt-2 text-base leading-relaxed text-white/80">
+      <p className="rcard-text mb-4">
+        <span className="font-semibold text-ink">{summary}</span>{" "}
         Get an 8-week plan built around your score, your goals and your schedule.
       </p>
-      <p className="mt-4 border-t border-white/10 pt-4 text-sm leading-relaxed text-white/65">
-        <span className="font-semibold text-white">{summary}</span> {copy}
-      </p>
-
-      <button
-        type="button"
-        onClick={handleClick}
-        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] press hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21252D]"
-      >
+      <button type="button" onClick={handleClick} className="tool-btn tool-btn-main w-full">
         Build my Blueprint
       </button>
-      <p className="mt-3 text-center text-xs leading-relaxed text-white/60">
+      <p className="mt-2.5 text-center text-sm text-subtle">
         Your numbers carry over.
       </p>
     </section>
@@ -156,19 +140,21 @@ export function AthleteReviewEndCTA(props: AthleteReviewCTAProps) {
   return (
     <section
       aria-labelledby="athlete-review-end-heading"
-      className="mt-8 rounded-2xl border border-white/10 bg-black/30 p-5 sm:p-6"
+      className="rcard rcard-wide lg:flex lg:items-center lg:justify-between lg:gap-8"
       data-testid="athlete-review-end-cta"
     >
-      <h3 id="athlete-review-end-heading" className="type-h3 text-white">
-        Ready for what’s next?
-      </h3>
-      <p className="mt-2 text-sm leading-relaxed text-white/60">
-        Your 8-week Blueprint starts from this score.
-      </p>
+      <div className="mb-4 lg:mb-0">
+        <h3 id="athlete-review-end-heading" className="tool-title rcard-close mb-2 lg:mb-1.5">
+          Ready for what’s next?
+        </h3>
+        <p className="rcard-text">
+          Your 8-week Blueprint starts from this score.
+        </p>
+      </div>
       <button
         type="button"
         onClick={() => startBlueprint(router, props, "end")}
-        className="mt-5 inline-flex h-[52px] w-full items-center justify-center rounded-[14px] bg-accent px-5 text-[16px] font-semibold text-[#0E1014] press hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]"
+        className="tool-btn tool-btn-main w-full lg:w-auto lg:flex-none"
       >
         Build my Blueprint
       </button>

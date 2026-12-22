@@ -326,7 +326,8 @@ reason:
 1. Open a **private** browser window and go to https://www.strendex.fit/tool
 2. Enter ordinary numbers, for example: bodyweight 180 lb, bench 225, squat
    315, deadlift 405, 5K in 25:00.
-3. On the last step (Review), type the display name **`ZZ Launch check`**.
+3. Type the display name **`ZZ Launch check`** (on the first step since the
+   December 2026 redesign; on the last step, Review, before it).
    There is no publish or leaderboard checkbox to look for: rankings are
    closed, so every score is saved privately.
 4. Get the score.
@@ -423,11 +424,9 @@ reload. If it still fails, do an **Instant Rollback** (rule 3). Then stop.
 
 1. New private window → https://www.strendex.fit/tool
 2. Choose **Male** or **Female**, enter the same numbers as step 4, and choose
-   **kg** or **lb**. The example numbers in the boxes should change with the
-   unit, for example 125 kg for bench.
-3. On the Review step, check that **Sex** is listed and type the display name
-   **`ZZ Launch check 3.0`**. There is no publish checkbox, as in step 4. Get
-   the score.
+   **kg** or **lb**. The unit beside each box should change with it.
+3. On the first step, type the display name **`ZZ Launch check 3.0`**. There is
+   no publish checkbox, as in step 4. Get the score.
 4. Run the same check as step 4 (`check_launch_score.sql`, Appendix F):
 
 ```bash
@@ -591,7 +590,7 @@ done either way. Note it down. **Needs Claude** (it's not urgent).
 PostHog → **Activity** (the live events list). Filter to the last hour, and to
 your own session if you can. You should find these events, in this order:
 
-1. `calculator_step_completed` (steps 1 to 4)
+1. `calculator_step_completed` (steps 1 to 3)
 2. `calculator_score_submitted`
 3. `athlete_review_result_viewed`
 4. `athlete_review_cta_clicked`

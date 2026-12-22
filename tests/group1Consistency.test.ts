@@ -29,6 +29,7 @@ import { computeScore, type ScoringDataset } from "../lib/scoring";
 import { computeDatasetHash } from "../lib/server/hashing";
 import { createSupabaseScoreRepository } from "../lib/server/scoreRepository";
 import { SCORE_VERSION, computeCanonicalScore } from "./helpers/v2";
+import { toolSource } from "./helpers/toolSource";
 
 const DATASET_ID = "44444444-4444-4444-4444-444444444444";
 const OTHER_DATASET_ID = "55555555-5555-5555-5555-555555555555";
@@ -295,10 +296,7 @@ describe("the Athlete Review shares the benchmark", () => {
 });
 
 describe("the calculator holds no scoring math of its own", () => {
-  const source = readFileSync(
-    new URL("../app/tool/page.tsx", import.meta.url),
-    "utf8",
-  );
+  const source = toolSource();
 
   it("no longer reimplements the tier or archetype bands", () => {
     assert.ok(

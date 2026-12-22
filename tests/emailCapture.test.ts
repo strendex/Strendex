@@ -1138,10 +1138,10 @@ describe("PostHog never records an email address", () => {
 });
 
 describe("where the box sits on the results page", () => {
-  it("is shown with the result, not inside the collapsed full breakdown", () => {
-    const page = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
-    const box = page.indexOf("<EmailResults ");
-    const breakdown = page.indexOf("{/* Full breakdown */}");
-    assert.ok(box > 0 && breakdown > 0 && box < breakdown);
+  it("is shown with the result, not inside a dropdown", () => {
+    const view = readFileSync(new URL("../app/tool/components/ResultsView.tsx", import.meta.url), "utf8");
+    const box = view.indexOf("{emailKey ? <EmailResults ");
+    assert.ok(box > view.indexOf("</TiersCard>") && box < view.indexOf("<AthleteReviewEndCTA {"));
+    assert.doesNotMatch(view, /<details/);
   });
 });

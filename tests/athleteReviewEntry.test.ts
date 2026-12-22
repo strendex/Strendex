@@ -21,6 +21,7 @@ import {
 import { BLUEPRINT_PRICE, BLUEPRINT_PRICE_SHORT, BLUEPRINT_PRICE_TERMS } from "../lib/athleteReview/pricing";
 import type { AssessmentAnswers, ResultSnapshotV1 } from "../lib/athleteReview/types";
 import { getArchetype, toCanonicalEnduranceSeconds } from "../lib/scoring/core";
+import { toolSource } from "./helpers/toolSource";
 
 /** Wording that would claim the lower side is the best place to gain. */
 const OVERCLAIM = /biggest|opportunit|greatest|most room|best (place|lever|chance)|fastest|worth more|pinpoint|guarantee|will (raise|reach|score|hit)/i;
@@ -85,19 +86,23 @@ function intro(resuming: boolean, snap = snapshot()) {
 
 describe("results page: Blueprint placement", () => {
   const tool = read("../app/tool/page.tsx");
+  const results = read("../app/tool/components/ResultsView.tsx");
 
-  it("sits directly under the Hybrid Score row, above the tiles and the full breakdown", () => {
+  it("sits directly under the score and the two percentiles, above everything else", () => {
     const order = [
-      "ref={resultHeadingRef}",
-      ">Tier</div>",
-      "<AthleteReviewCTA",
-      "How is this calculated?",
-      'label="Strength percentile"',
-      'label="Endurance percentile"',
-      'label="Athlete type"',
-      '"See full breakdown"',
-      'id="result-details"',
-    ].map((marker) => tool.indexOf(marker));
+      "ref={headingRef}",
+      "<ScoreCountUp",
+      "tierRow(result.tier).name",
+      "<PercentilesCard",
+      "<AthleteReviewCTA {",
+      "<AthleteTypeCard",
+      "<SignatureCard",
+      "<AthleteCard",
+      "<TiersCard",
+      "<EmailResults ",
+      "<AthleteReviewEndCTA {",
+      "Start again",
+    ].map((marker) => results.indexOf(marker));
     assert.ok(order.every((i) => i >= 0), "every marker is present");
     assert.deepEqual([...order].sort((a, b) => a - b), order);
   });
@@ -116,7 +121,8 @@ describe("results page: Blueprint placement", () => {
   it("is the only invitation: no modal, bottom sheet or overlay on the results page", () => {
     const cta = flat("../components/AthleteReviewCTA.tsx");
     assert.doesNotMatch(cta, /role="dialog"|aria-modal|fixed inset|fixed bottom|position: ?fixed/);
-    assert.equal(read("../app/tool/page.tsx").match(/<AthleteReviewCTA/g)?.length, 1);
+    assert.equal(toolSource().match(/<AthleteReviewCTA /g)?.length, 1);
+    assert.doesNotMatch(results, /role="dialog"|aria-modal|fixed inset|fixed bottom|position: ?fixed/);
   });
 });
 
@@ -124,11 +130,9 @@ describe("results page: Blueprint invitation", () => {
   const cta = flat("../components/AthleteReviewCTA.tsx");
 
   it("leads with the approved copy and the athlete's own line", () => {
-    assert.match(cta, />\s*Performance Blueprint\s*</);
     assert.match(cta, /Your score is the starting point\./);
     assert.match(cta, /Get an 8-week plan built around your score, your goals and your schedule\./);
     assert.match(cta, /\{summary\}/);
-    assert.match(cta, /\{copy\}/);
     assert.doesNotMatch(cta, /Athlete Review</);
   });
 
@@ -150,27 +154,30 @@ describe("results page: Blueprint invitation", () => {
   });
 
   it("is the only lime action between the score and the end of the results", () => {
-    const tool = read("../app/tool/page.tsx");
-    const results = tool.slice(tool.indexOf("<AthleteReviewCTA"), tool.indexOf("<AthleteReviewEndCTA"));
-    assert.match(results, /onClick=\{downloadScorecard\}/);
-    assert.match(results, /onClick=\{copyShareLink\}/);
-    assert.doesNotMatch(results, /(?<![\w/])bg-(?:accent|\[#DFFF00\])(?![\w/-])/);
+    const between = ["ResultsView", "PercentilesCard", "AthleteTypeCard", "SignatureCard", "AthleteCard", "TiersCard"]
+      .map((c) => read(`../app/tool/components/${c}.tsx`))
+      .concat(read("../app/tool/EmailResults.tsx"))
+      .join("\n");
+    assert.match(between, /download\(card\.url\)/);
+    assert.match(between, /onClick=\{copyLink\}/);
+    const lime = /tool-btn-main|(?<![\w/])bg-(?:accent|\[#DFFF00\])(?![\w/-])/g;
+    assert.equal(between.match(lime), null);
     // One lime button in the inline card, one in the closing card.
-    assert.equal(cta.match(/bg-accent(?![\w/-])|bg-\[#DFFF00\]/g)?.length, 2);
+    assert.equal(cta.match(lime)?.length, 2);
   });
 
   it("has no sticky result bar, on any screen size", () => {
-    const tool = read("../app/tool/page.tsx");
+    const tool = toolSource();
     assert.doesNotMatch(tool, /sticky-glass|Mobile result bar|barHidden|"sticky"/);
     assert.doesNotMatch(cta, /"sticky"/);
   });
 
   it("ends the results with one calm Blueprint offer, after everything else", () => {
-    const tool = read("../app/tool/page.tsx");
+    const tool = read("../app/tool/components/ResultsView.tsx");
     const end = tool.indexOf("<AthleteReviewEndCTA {...blueprintProps} />");
-    assert.ok(end > tool.indexOf('id="result-details"'));
+    assert.ok(end > tool.indexOf("<TiersCard"));
     assert.ok(end > tool.indexOf("<EmailResults "));
-    assert.equal(tool.split("<AthleteReviewEndCTA").length - 1, 1);
+    assert.equal(toolSource().split("<AthleteReviewEndCTA").length - 1, 1);
     const closing = cta.slice(cta.indexOf("export function AthleteReviewEndCTA"));
     assert.match(closing, /startBlueprint\(router, props, "end"\)/);
     assert.match(closing, />\s*Build my Blueprint\s*</);

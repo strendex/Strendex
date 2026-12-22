@@ -124,6 +124,7 @@ export default function PrivacyPage() {
           browser can then open that one Blueprint. Anyone with the link can open your Blueprint, so keep it private. We
           store only a one-way fingerprint of each browser’s cookie, never the link itself. Your browser also keeps
           your questionnaire answers for the current tab, and your preferred units for the Blueprint, on your device.
+          Your browser also remembers your display name so you don’t have to retype it.
           PostHog sets its own analytics cookie.
         </p>
       </LegalSection>
