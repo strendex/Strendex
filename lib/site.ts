@@ -1,5 +1,8 @@
 // Site-wide facts shown to people: change them here and every page follows.
 
+/** The public calculator: what "Copy link" on a result copies. Never with anyone's numbers in it. */
+export const CALCULATOR_URL = "https://www.strendex.fit/tool";
+
 /** The one address for questions, privacy requests and refunds. Also the reply-to of every email we send. */
 export const CONTACT_EMAIL = "ryan@strendex.fit";
 
