@@ -3,7 +3,7 @@
 // markup as a phone sees it; layout and motion are checked in a browser.
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { createElement } from "react";
@@ -17,7 +17,7 @@ import { ARCHETYPE_COPY } from "../lib/archetypeCopy";
 import { getTier, type Archetype, type Tier } from "../lib/scoring/core";
 import { ATHLETE_TYPE, TIER_ROWS } from "../lib/tool/athleteType";
 import type { ScoreResultView } from "../lib/tool/scoreSubmission";
-import { fitNameLine, nameLine, shareCardAlt, shareCardText } from "../lib/tool/shareCard";
+import { fitNameLine, nameLine, realFamily, shareCardAlt, shareCardText, waitForFonts } from "../lib/tool/shareCard";
 
 const TYPES = Object.keys(ARCHETYPE_COPY) as Archetype[];
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
@@ -189,6 +189,45 @@ describe("share card", () => {
         assert.match(fitted.text, /Hybrid Score$/);
       }
     }
+  });
+
+  // Next lists a second, local("Arial") font after each real one. Loading a list
+  // that holds a missing font rejects, as it does on a phone without Arial.
+  const ARCHIVO = '"Archivo", "Archivo Fallback"';
+  const withoutArial = (asked: string[]) => ({
+    load: async (font: string) => {
+      asked.push(font);
+      if (font.includes("Fallback")) throw new DOMException("A network error occurred.", "NetworkError");
+      return [];
+    },
+  });
+
+  it("waits for the real fonts only, so a device without Arial is fine", async () => {
+    const asked: string[] = [];
+    assert.equal(realFamily(ARCHIVO), '"Archivo"');
+    assert.equal(realFamily('"Geist","Geist Fallback"'), '"Geist"');
+    await waitForFonts(withoutArial(asked), [{ font: `700 67px ${realFamily(ARCHIVO)}`, text: "a" }]);
+    assert.deepEqual(asked, ['700 67px "Archivo"']);
+    const source = readFileSync(new URL("../lib/tool/shareCard.ts", import.meta.url), "utf8");
+    const wait = source.slice(source.indexOf("waitForFonts(document.fonts"), source.indexOf("const canvas ="));
+    assert.equal(wait.match(/font: /g)?.length, 3);
+    assert.equal(wait.match(/realFamily\((display|body)\)/g)?.length, 3);
+  });
+
+  it("a font that cannot load, or never answers, does not stop the card", async () => {
+    await waitForFonts(withoutArial([]), [{ font: `700 67px ${ARCHIVO}`, text: "a" }]);
+    const broken = { load: () => { throw new SyntaxError("bad font"); } };
+    await waitForFonts(broken, [{ font: "?", text: "a" }]);
+    await waitForFonts({ load: () => new Promise<FontFace[]>(() => {}) }, [{ font: "x", text: "a" }], 5);
+  });
+
+  it("nothing else on the site waits on a font", () => {
+    const roots = ["app", "components", "lib"].map((dir) => new URL(`../${dir}/`, import.meta.url));
+    const waiting = roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.tsx?$/.test(file) && /document\.fonts|new FontFace\(/.test(readFileSync(new URL(file, root), "utf8"))),
+    );
+    assert.deepEqual(waiting, ["tool/shareCard.ts"]);
   });
 
   it("is given nothing private: no bodyweight, lifts, time, tier or type", () => {

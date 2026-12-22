@@ -4,10 +4,10 @@
 // a spin button, so arrows, Page Up/Down, Home, End and digits work too, and a
 // screen reader hears "22 minutes".
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RunDistance } from "@/lib/scoring/core";
 import { boxesFor, type RunTimeBox, type RunTimeBoxes } from "@/lib/tool/runTimeBoxes";
-import { setWheel, wheelDigit, wheelKey, wheelMax, wheelValue } from "@/lib/tool/timeWheel";
+import { moveWheel, wheelColumn, wheelDigit, wheelKey, wheelMax, wheelValue } from "@/lib/tool/timeWheel";
 
 /** Height of one number. In step with .wheel-scroll in app/tool/tool.css. */
 const ROW = 50;
@@ -36,7 +36,8 @@ export default function TimeWheel({
   invalid: boolean;
   distance: RunDistance;
   value: RunTimeBoxes;
-  onChange: (next: RunTimeBoxes) => void;
+  /** Given a change to make to the latest time: two columns can move in the same moment. */
+  onChange: (change: (latest: RunTimeBoxes) => RunTimeBoxes) => void;
 }) {
   return (
     <div role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} className="wheel">
@@ -44,14 +45,15 @@ export default function TimeWheel({
         const current = wheelValue(value, box);
         return (
           <Column
-            key={box}
+            // A new distance starts its columns afresh, at rest on the new time.
+            key={`${distance}-${box}`}
             id={i === 0 ? id : `${id}-${box}`}
             box={box}
             value={current}
             max={wheelMax(box, distance, current)}
             describedBy={describedBy}
             invalid={invalid}
-            onChange={(next) => onChange(setWheel(value, box, next))}
+            onChange={(next) => onChange(moveWheel(box, next))}
           />
         );
       })}
@@ -78,14 +80,14 @@ function Column({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const typed = useRef({ text: "", at: 0 });
+  const [wheel] = useState(() => wheelColumn(ROW));
   const { label, unit, one, many } = COLUMN[box];
 
-  // Keep the wheel on the value. While a finger is moving it, the value comes
-  // from the wheel, so it is already there and nothing is touched.
+  // Keep the wheel on the value, but never move it while it is being scrolled.
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && Math.round(el.scrollTop / ROW) !== value) el.scrollTop = value * ROW;
-  }, [value]);
+    if (ref.current) wheel.show(ref.current, value);
+  }, [wheel, value]);
+  useLayoutEffect(() => () => wheel.stop(), [wheel]);
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -117,9 +119,13 @@ function Column({
         aria-describedby={describedBy}
         className="wheel-scroll"
         onScroll={(e) => {
-          const next = Math.min(max, Math.max(0, Math.round(e.currentTarget.scrollTop / ROW)));
-          if (next !== value) onChange(next);
+          const next = wheel.scrolled(e.currentTarget);
+          // `value` may be a moment old here, so the change itself checks for "no difference".
+          if (next !== null) onChange(Math.min(max, Math.max(0, next)));
         }}
+        onTouchStart={() => wheel.hold(true)}
+        onTouchEnd={(e) => wheel.hold(e.targetTouches.length > 0)}
+        onTouchCancel={(e) => wheel.hold(e.targetTouches.length > 0)}
         onKeyDown={onKeyDown}
         onClick={(e) => {
           // Tapping a number above or below brings it to the middle.

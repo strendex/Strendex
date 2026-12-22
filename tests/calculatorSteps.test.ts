@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -16,7 +16,7 @@ import { REPS_MISSING_MESSAGE, REPS_TOO_HIGH_MESSAGE, estimatedMaxInput } from "
 import { EMPTY_RUN_TIME, boxesToText } from "../lib/tool/runTimeBoxes";
 import { buildScoreRequestDraft, type ScoreFormValues } from "../lib/tool/scoreSubmission";
 import { bodyweightProblem, liftProblem, stepProblem, type StepForm } from "../lib/tool/stepCheck";
-import { setWheel, wheelDigit, wheelKey, wheelMax, wheelValue } from "../lib/tool/timeWheel";
+import { WHEEL_STOP_MS, moveWheel, setWheel, wheelColumn, wheelDigit, wheelKey, wheelMax, wheelValue } from "../lib/tool/timeWheel";
 import { FIELDS_ON_STEP, convertWeightText, switchUnits, type ConvertedFrom, type Weights } from "../lib/tool/unitSwitch";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -219,6 +219,110 @@ describe("time wheel", () => {
     assert.equal(html.match(/role="spinbutton"/g)?.length, 3);
     assert.match(html, /aria-label="Hours"[^>]*aria-valuenow="1"[^>]*aria-valuetext="1 hour"/);
     assert.match(html, /aria-label="Minutes"[^>]*aria-valuenow="45"[^>]*aria-valuetext="45 minutes"/);
+  });
+});
+
+describe("time wheel, both columns at once", () => {
+  const ROW = 50;
+
+  /** The two columns and the page's time, wired as TimeWheel does. The page redraws only when `draw` is called. */
+  function wheels(start = EMPTY_RUN_TIME) {
+    let time = start;
+    const column = (box: "m" | "s") => {
+      const el = { scrollTop: 0 };
+      const wheel = wheelColumn(ROW);
+      return {
+        el,
+        wheel,
+        draw: () => wheel.show(el, wheelValue(time, box)),
+        scrollTo(row: number) {
+          el.scrollTop = row * ROW;
+          const next = wheel.scrolled(el);
+          if (next !== null) time = moveWheel(box, next)(time);
+        },
+      };
+    };
+    const m = column("m");
+    const s = column("s");
+    const draw = () => [m, s].forEach((c) => c.draw());
+    draw();
+    return { m, s, draw, time: () => time, set: (next: typeof time) => (time = next) };
+  }
+  const clock = (t: TestContext) => t.mock.timers.enable({ apis: ["setTimeout"] });
+
+  it("keeps both numbers when both columns move before the page redraws", (t) => {
+    clock(t);
+    const w = wheels();
+    w.m.scrollTo(22);
+    w.s.scrollTo(30);
+    w.draw();
+    assert.deepEqual(w.time(), { h: "", m: "22", s: "30" });
+    t.mock.timers.tick(WHEEL_STOP_MS * 3);
+    assert.deepEqual([w.m.el.scrollTop, w.s.el.scrollTop], [22 * ROW, 30 * ROW]);
+  });
+
+  it("keeps up with a column that turns back before the page redraws", (t) => {
+    clock(t);
+    const w = wheels({ h: "", m: "22", s: "30" });
+    w.m.scrollTo(23);
+    w.m.scrollTo(22);
+    w.draw();
+    assert.equal(w.time().m, "22");
+  });
+
+  it("changes nothing, not even the object, when the number is the same", () => {
+    const time = { h: "", m: "22", s: "30" };
+    assert.equal(moveWheel("m", 22)(time), time);
+    assert.equal(moveWheel("s", 0)(EMPTY_RUN_TIME), EMPTY_RUN_TIME);
+  });
+
+  it("never moves a column while it is still being scrolled", (t) => {
+    clock(t);
+    const w = wheels();
+    w.m.scrollTo(10);
+    // The phone has scrolled on, and the page redraws with the number from before.
+    w.m.el.scrollTop = 14 * ROW + 20;
+    w.draw();
+    assert.equal(w.m.el.scrollTop, 14 * ROW + 20);
+    // Too busy to report it in time: still not stopped, so still not moved.
+    t.mock.timers.tick(WHEEL_STOP_MS);
+    assert.equal(w.m.el.scrollTop, 14 * ROW + 20);
+    w.m.scrollTo(15);
+    w.draw();
+    t.mock.timers.tick(WHEEL_STOP_MS * 3);
+    assert.equal(w.m.el.scrollTop, 15 * ROW);
+    assert.equal(w.time().m, "15");
+  });
+
+  it("nor while a finger is resting on it, but catches up afterwards", (t) => {
+    clock(t);
+    const w = wheels();
+    w.m.wheel.hold(true);
+    w.m.scrollTo(10);
+    w.set({ h: "", m: "12", s: "00" });
+    w.draw();
+    t.mock.timers.tick(5000);
+    assert.equal(w.m.el.scrollTop, 10 * ROW);
+    w.m.wheel.hold(false);
+    t.mock.timers.tick(WHEEL_STOP_MS);
+    assert.equal(w.m.el.scrollTop, 12 * ROW);
+  });
+
+  it("a move made by the page is not mistaken for the person's scrolling", () => {
+    const w = wheels();
+    w.set({ h: "", m: "05", s: "00" });
+    w.draw();
+    assert.equal(w.m.wheel.scrolled(w.m.el), null);
+    // So the next key press shows at once.
+    w.set({ h: "", m: "06", s: "00" });
+    w.draw();
+    assert.equal(w.m.el.scrollTop, 6 * ROW);
+  });
+
+  it("the wheel hands the page a change to the latest time, never a finished time", () => {
+    const source = read("../app/tool/components/TimeWheel.tsx");
+    assert.match(source, /onChange=\{\(next\) => onChange\(moveWheel\(box, next\)\)\}/);
+    assert.match(tool, /onTime=\{\(next\) => \{\s*setRunTime\(next\);/);
   });
 });
 

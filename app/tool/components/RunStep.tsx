@@ -3,6 +3,7 @@
 // Step 3: which distance, and the time. A wheel on phones and tablets, typed
 // boxes on a desktop; both fill the same run-time boxes.
 
+import type { Dispatch, SetStateAction } from "react";
 import { useMediaQuery } from "@/components/home/motion";
 import type { RunDistance } from "@/lib/scoring/core";
 import type { RunTimeBoxes } from "@/lib/tool/runTimeBoxes";
@@ -42,7 +43,7 @@ export default function RunStep({
   onDistance: (v: RunDistance) => void;
   distanceError: string | null;
   time: RunTimeBoxes;
-  onTime: (v: RunTimeBoxes) => void;
+  onTime: Dispatch<SetStateAction<RunTimeBoxes>>;
   timeError: string | null;
 }) {
   const typed = useMediaQuery(DESKTOP);

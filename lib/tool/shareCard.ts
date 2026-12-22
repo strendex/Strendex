@@ -76,6 +76,34 @@ export function fitNameLine(
   return { text: nameLine(null), size: NAME_SIZE.min };
 }
 
+/** The first family of a CSS font list, as written: `"Archivo", "Archivo Fallback"` gives `"Archivo"`. */
+export function realFamily(list: string): string {
+  return list.split(",")[0].trim();
+}
+
+/** The longest the card waits for a font before it is drawn with what there is. */
+const FONT_WAIT_MS = 6000;
+
+/**
+ * Waits for the card's fonts, and never fails. Ask only for the real family:
+ * next/font lists a "Fallback" one after it that is just local("Arial"), and
+ * asking for that rejects on a device without Arial, as most Android phones are.
+ */
+export async function waitForFonts(
+  fonts: Pick<FontFaceSet, "load">,
+  wanted: ReadonlyArray<{ font: string; text: string }>,
+  waitMs: number = FONT_WAIT_MS,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(wanted.map(async ({ font, text }) => fonts.load(font, text))),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, waitMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -98,22 +126,26 @@ function drawSpaced(ctx: CanvasRenderingContext2D, text: string, left: number, b
   return width;
 }
 
-/** Draws the card. Rejects when the photo or the browser's canvas is not available. */
+/** Draws the card. Rejects only when the photo or the browser's canvas is not available. */
 export async function drawShareCard(data: ShareCardData): Promise<Blob> {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   const display = token("--font-archivo") || "sans-serif";
   const body = token("--font-geist") || "sans-serif";
-  const line = `700 expanded 67px ${display}`;
-  const number = `800 expanded 210px ${display}`;
-  const label = (size: number) => `500 ${size}px ${body}`;
+  const lineIn = (family: string) => `700 expanded 67px ${family}`;
+  const numberIn = (family: string) => `800 expanded 210px ${family}`;
+  const line = lineIn(display);
+  const number = numberIn(display);
+  const label = (size: number, family = body) => `500 ${size}px ${family}`;
   const text = shareCardText(data);
 
   const [photo] = await Promise.all([
     loadImage(SHARE_CARD_BASE),
-    document.fonts.load(line, "Stronger than 0123456789%"),
-    document.fonts.load(number, "0123456789"),
-    document.fonts.load(label(38), nameLine(text.name)),
+    waitForFonts(document.fonts, [
+      { font: lineIn(realFamily(display)), text: "Stronger than Faster than 0123456789%" },
+      { font: numberIn(realFamily(display)), text: "0123456789" },
+      { font: label(38, realFamily(body)), text: `${nameLine(text.name)}… strendex.fit` },
+    ]),
   ]);
 
   const canvas = document.createElement("canvas");
