@@ -455,8 +455,10 @@ These take effect for deployments built afterwards.
 ### 9. Commit, push and verify the preview (owner authorises the commit and push)
 - **Commit** the Group 1–5 working tree, including the 12 staged entries.
   Never touch the 3 stashes.
-- **Push** the branch for a `strendex-krk1` preview. Its Preview variables
-  resolve to **production**.
+- **Push** the branch for a `strendex-krk1` preview. It uses the **staging**
+  database, not production. (Corrected 2026-12-22: a request to a preview's
+  `/api/health` showed up in the staging project's logs. This step used to say
+  production.)
 - **Verify on laptop and mobile:**
   - `/`, `/tool` and `/rankings` (empty);
   - one **private** labelled score, `ZZ Launch check`, saved private with
