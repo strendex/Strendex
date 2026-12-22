@@ -187,7 +187,9 @@ describe("opt-in publication: calculator wiring", () => {
     const reset = source.slice(start, source.indexOf("goToStep(1);", start));
     assert.match(reset, /setPublishToLeaderboard\(false\)/);
     // …and it is what the "Start again" button runs.
-    assert.match(source, /onClick=\{resetForm\}[^>]*>\s*Start again\s*</);
+    assert.match(source, /onStartAgain=\{resetForm\}/);
+    const results = readFileSync(new URL("../app/tool/components/ResultsView.tsx", import.meta.url), "utf8");
+    assert.match(results, /onClick=\{onStartAgain\}[^>]*>\s*Start again\s*</);
   });
 
   it("no hardcoded public publication remains", () => {

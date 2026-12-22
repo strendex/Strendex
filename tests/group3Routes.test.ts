@@ -17,6 +17,7 @@ import * as submitRoute from "../app/api/submit/route";
 import * as rankRoute from "../app/api/rank/route";
 import { around, makeSnapshot } from "./helpers/dataset";
 import { createCanonicalResultRankingsOpen as createCanonicalResult, SCORE_VERSION } from "./helpers/v2";
+import { TOOL_FILES, toolSource } from "./helpers/toolSource";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 const OLDER = "11111111-2222-3333-4444-555555555555";
@@ -119,22 +120,23 @@ describe("calculator placement uses the shared leaderboard rule", () => {
   });
 
   it("the calculator shows placement only as the server returned it", () => {
-    const source = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
+    const source = toolSource();
     // Verified on staging (docs/group-3-leaderboard-moderation.md), then
     // withheld while rankings are closed: the one shared switch.
     assert.match(source, /const LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;/);
     // The results line is the tested pure helper, not ad-hoc formatting.
     assert.match(source, /\{placementLine\(result\)\.text\}/);
-    // The share card shows a rank only when the server returned one.
-    assert.match(source, /LEADERBOARD_PLACEMENT_AVAILABLE && result\?\.leaderboard\s*\?\s*`#\$\{result\.leaderboard\.rank\} \/ \$\{result\.leaderboard\.total\}`\s*:\s*"CAN YOU BEAT THIS\?"/);
+    // The share card shows no rank at all.
+    assert.doesNotMatch(readFileSync(new URL("../lib/tool/shareCard.ts", import.meta.url), "utf8"), /leaderboard|\.rank\b/);
     // The review snapshot gets the server's values or null — never a default —
     // whether or not placement is shown on screen.
     assert.match(source, /rank: saved\.result\.leaderboard\?\.rank \?\? null,/);
     assert.match(source, /totalAthletes: saved\.result\.leaderboard\?\.total \?\? null,/);
     // Every link to /rankings sits behind the same gate.
     assert.equal(source.match(/href="\/rankings"/g)?.length, 2);
-    assert.match(source, /\{LEADERBOARD_PLACEMENT_AVAILABLE \? \(\s*<Link href="\/rankings" className=\{BTN_SECONDARY\}>\s*View rankings/);
-    assert.match(source, /\{LEADERBOARD_PLACEMENT_AVAILABLE \? \(\s*<Link\s+href="\/rankings"[^>]*>\s*Open rankings/);
+    assert.match(source, /showRankings=\{LEADERBOARD_PLACEMENT_AVAILABLE\}/);
+    assert.match(source, /\{showRankings \? \(\s*<div[^>]*data-testid="leaderboard-placement">(?:(?!\) : null)[\s\S])*<Link href="\/rankings"[^>]*>\s*View rankings/);
+    assert.match(source, /\{showRankings \? \(\s*<Link\s+href="\/rankings"[^>]*>\s*Open rankings/);
     // No placement-derived percentage anywhere on the page.
     assert.match(source, /betterThanPercent: null,/);
     assert.equal(/beatPercent/.test(source), false);
@@ -168,7 +170,7 @@ describe("retired legacy routes", () => {
   }
 
   it("nothing in the app calls the retired routes", () => {
-    for (const file of ["../app/tool/page.tsx", "../lib/tool/scoreSubmission.ts", "../app/rankings/RankingsView.tsx"]) {
+    for (const file of [...TOOL_FILES, "../lib/tool/scoreSubmission.ts", "../app/rankings/RankingsView.tsx"]) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       assert.ok(!/["'`]\/api\/(submit|rank)["'`]/.test(source), file);
     }

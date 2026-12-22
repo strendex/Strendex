@@ -1,4 +1,4 @@
-// One big number: label on the left, the number and its unit on the right.
+// One big number: its label first, then the number and its unit.
 
 import type { ReactNode } from "react";
 import type { UnitSystem } from "@/lib/scoring/core";

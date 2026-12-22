@@ -15,7 +15,8 @@ import { clamp } from "@/lib/scoring/core";
 import type { ScoreResultView } from "./scoreSubmission";
 
 /**
- * The score explanation shown behind the "?" beside the Hybrid Score.
+ * The score explanation in full. The redesigned results (Dec 2026) link to
+ * /methodology instead ("Who am I compared with?"), so no page shows this now.
  *
  * This is ALSO the benchmark disclosure, so it must stay honest in plain
  * language: what the score blends, what a percentile actually measures, and what
@@ -176,8 +177,8 @@ export function wholePercent(percentile: number): string {
  * The line under each percentile tile, with the same number as the tile.
  *
  * "Better than … of athletes" is an owner decision (Ryan, Dec 16 2026) that
- * overrides the CLAUDE.md dataset rule for this line only. The explanation
- * behind "How is this calculated?" still says what the comparison group is.
+ * overrides the CLAUDE.md dataset rule for this line only. "Who am I compared
+ * with?" under the percentiles says what the comparison group is.
  */
 export function betterThanLine(percentile: number): string {
   return `Better than ${wholePercent(percentile)} of athletes`;

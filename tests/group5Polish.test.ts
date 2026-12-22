@@ -6,9 +6,10 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { buildScoreRequestDraft } from "../lib/tool/scoreSubmission";
+import { toolSource } from "./helpers/toolSource";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const tool = read("../app/tool/page.tsx");
+const tool = toolSource();
 
 describe("homepage copy", () => {
   const home = ["Hero", "AssessmentPreview", "BalanceStory", "HowItWorks", "LeaderboardPreview", "FinalCTA"]
@@ -52,7 +53,8 @@ describe("calculator", () => {
       assert.doesNotMatch(steps, new RegExp(`\\b${tier}\\b`, "i"), tier);
     }
     // The tier table marks only the saved result's tier.
-    assert.match(tool, /const active = result\.tier === \(row\.label as Tier\);/);
+    assert.match(read("../app/tool/components/TiersCard.tsx"), /aria-current=\{row\.tier === tier/);
+    assert.match(read("../app/tool/components/ResultsView.tsx"), /<TiersCard tier=\{result\.tier\}/);
     // A shared link pre-fills the form but is not a result.
     assert.doesNotMatch(tool, /setHasResults/);
   });

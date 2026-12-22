@@ -51,7 +51,15 @@ export default function StepScreen({
             ))}
           </div>
           <p className="sr-only">Step {step} of 3</p>
-          <div key={step} className="steps-form">
+          <div
+            key={step}
+            className="steps-form"
+            // While typing, pressing a button leaves the field focused: its blur
+            // would unfold the photo and move the button away before the tap lands.
+            onMouseDown={
+              typing ? (e) => (e.target as Element).closest("button") && e.preventDefault() : undefined
+            }
+          >
             <div className="steps-head">
               <h2
                 id="step-title"

@@ -35,6 +35,7 @@ import {
   loadLeaderboardPage,
 } from "../lib/server/scoreRepository";
 import RankingsView from "../app/rankings/RankingsView";
+import { TOOL_FILES } from "./helpers/toolSource";
 
 const ACTIVE = "8bd76e2f-4cfb-47f0-8407-e5b812a6709d";
 const OTHER = "11111111-2222-3333-4444-555555555555";
@@ -603,7 +604,7 @@ describe("placement SQL and the application share one eligibility rule", () => {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       if (marker) assert.ok(source.includes(marker), `${file} uses the service role`);
     }
-    for (const file of ["../app/rankings/RankingsView.tsx", "../app/tool/page.tsx", "../lib/tool/scoreSubmission.ts"]) {
+    for (const file of ["../app/rankings/RankingsView.tsx", ...TOOL_FILES, "../lib/tool/scoreSubmission.ts"]) {
       assert.ok(!readFileSync(new URL(file, import.meta.url), "utf8").includes("ai_rl_hit"), file);
     }
   });

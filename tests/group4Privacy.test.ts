@@ -11,6 +11,8 @@ import {
   sanitizeCaptureResult,
   stripQueryAndFragment,
 } from "../lib/analytics/sanitize";
+import { CALCULATOR_URL } from "../lib/site";
+import { toolSource } from "./helpers/toolSource";
 // The installed SDK's own masking function — the at-source layer.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { maskQueryParams } = require("../node_modules/posthog-js/lib/src/utils/request-utils.js") as {
@@ -114,10 +116,18 @@ describe("PostHog at-source masking (the SDK's own function)", () => {
     assert.match(masked, /^https:\/\/www\.strendex\.fit\/tool\?/);
   });
 
-  it("SHARE_LINK_PARAMS is exactly what the share link writes", () => {
+  it("SHARE_LINK_PARAMS is exactly what an older share link is read for", () => {
     const page = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
-    const written = [...page.matchAll(/params\.set\("([a-z]+)"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(written, [...SHARE_LINK_PARAMS].sort());
+    const read = [...page.matchAll(/params\.get\("([a-z-]+)"/g)].map((m) => m[1]).filter((p) => p !== "intent").sort();
+    assert.deepEqual(read, [...SHARE_LINK_PARAMS].sort());
+  });
+
+  it("a copied link carries no name and no numbers", () => {
+    assert.equal(CALCULATOR_URL, "https://www.strendex.fit/tool");
+    const source = toolSource();
+    assert.match(source, /clipboard\.writeText\(CALCULATOR_URL\)/);
+    assert.equal(source.match(/writeText\(/g)?.length, 1);
+    assert.doesNotMatch(source, /params\.set\(/);
   });
 
   it("instrumentation-client wires both layers", () => {

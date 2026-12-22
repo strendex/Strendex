@@ -2,23 +2,18 @@
 
 import "./tool.css";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import StrendexChart from "./StrendexChart";
-import ScoreCountUp from "./ScoreCountUp";
-import EmailResults from "./EmailResults";
+import { MotionConfig } from "motion/react";
 import BasicsStep from "./components/BasicsStep";
 import LiftsStep, { type LiftEntry, type LiftMode } from "./components/LiftsStep";
+import ResultsView from "./components/ResultsView";
 import RunStep from "./components/RunStep";
 import StepScreen, { StepButtons } from "./components/StepScreen";
 import { ErrorMark } from "./components/controls";
 import { fieldId } from "./components/fields";
 import Spinner from "@/components/Spinner";
-import AthleteReviewCTA, {
-  AthleteReviewEndCTA,
-  type AthleteReviewCTAProps,
-} from "@/components/AthleteReviewCTA";
+import type { AthleteReviewCTAProps } from "@/components/AthleteReviewCTA";
 import { createResultViewTracker, scoreBand, trackAthleteReview } from "@/lib/athleteReview/analytics";
 import { estimatedMaxInput } from "@/lib/scoring/oneRepMax";
 import { haptic } from "@/lib/haptics";
@@ -33,20 +28,15 @@ import {
 } from "@/lib/tool/runTimeBoxes";
 import { clearSnapshot } from "@/lib/athleteReview/snapshot";
 import { postEmailForm, readSavedResultFragment } from "@/lib/email/client";
-import { EASE } from "@/components/home/motion";
 import { findBannedWord } from "@/lib/nameFilter";
-import { ARCHETYPE_COPY } from "@/lib/archetypeCopy";
 import { RANKINGS_OPEN } from "@/lib/leaderboard";
-import { toPng } from "html-to-image";
 import {
   engineFor,
   isRunDistance,
   kilogramsToPounds,
   poundsToKilograms,
-  type Archetype,
   type RunDistance,
   type Sex,
-  type Tier,
   type UnitSystem,
 } from "@/lib/scoring/core";
 import {
@@ -66,13 +56,7 @@ import {
 } from "@/lib/tool/scoreSubmission";
 import { LIFTS, bodyweightProblem, liftProblem, stepProblem, type Lift, type StepForm, type StepNumber } from "@/lib/tool/stepCheck";
 import { FIELDS_ON_STEP, switchUnits, type ConvertedFrom } from "@/lib/tool/unitSwitch";
-import {
-  betterThanLine,
-  placementLine,
-  savedStatusText,
-  scoreExplanation,
-  wholePercent,
-} from "@/lib/tool/resultPresentation";
+import { savedStatusText } from "@/lib/tool/resultPresentation";
 
 // Tier, Archetype, RunDistance and UnitSystem are imported from the canonical
 // domain rather than redeclared here: the calculator must not be able to drift
@@ -109,29 +93,6 @@ function lbToKg(lb: number): number {
 function kgToLb(kg: number): number {
   return kilogramsToPounds(kg);
 }
-
-const tierMeta: Record<Tier, { pill: string; glow: string }> = {
-  "WORLD CLASS": {
-    pill: "border-white/15 bg-white/[0.04] text-white/80",
-    glow: "",
-  },
-  ELITE: {
-    pill: "border-white/15 bg-white/[0.04] text-white/80",
-    glow: "",
-  },
-  ADVANCED: {
-    pill: "border-white/15 bg-white/[0.04] text-white/80",
-    glow: "",
-  },
-  INTERMEDIATE: {
-    pill: "border-white/15 bg-white/[0.04] text-white/80",
-    glow: "",
-  },
-  NOVICE: {
-    pill: "border-white/10 bg-white/[0.03] text-zinc-300",
-    glow: "",
-  },
-};
 
 // ---------- Flow and presentation constants ----------
 
@@ -177,29 +138,6 @@ const hasTouchKeyboard = () => !isDesktop() && window.matchMedia("(pointer: coar
 // reason there is none (placementLine). Opens with RANKINGS_OPEN in
 // lib/leaderboard.ts, together with /rankings and public saves.
 const LEADERBOARD_PLACEMENT_AVAILABLE = RANKINGS_OPEN;
-
-// Controls. Lime marks the one primary action in view; everything else is
-// neutral. Focus is a visible white ring on every control.
-const FOCUS_RING =
-  "outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1014]";
-const PRESS = "press";
-const BTN_SECONDARY = `inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-white hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-40 ${PRESS} ${FOCUS_RING}`;
-async function downloadCard(node: HTMLElement) {
-  try {
-    const dataUrl = await toPng(node, {
-      cacheBust: true,
-      pixelRatio: 3,
-      backgroundColor: "#07070A",
-    });
-    const link = document.createElement("a");
-    link.download = "strendex-card.png";
-    link.href = dataUrl;
-    link.click();
-  } catch (err) {
-    console.error(err);
-    alert("Could not generate image. Try again.");
-  }
-}
 
 // ---------- Page ----------
 
@@ -250,8 +188,6 @@ export default function ToolPage() {
   const [typing, setTyping] = useState(false);
   // An emailed results link is being opened.
   const [opening, setOpening] = useState(false);
-  const [showDetails, setShowDetails] = useState<boolean>(false);
-  const [showExplainer, setShowExplainer] = useState<boolean>(false);
 
   // True only while POST /api/score is genuinely in flight. There is no staged
   // "calibrating" theatre and no artificial delay: the spinner is the request.
@@ -305,9 +241,7 @@ export default function ToolPage() {
   const sessionRef = useRef(createSubmissionSession());
   const submitting = useRef(false);
 
-  const [siteLabel, setSiteLabel] = useState<string>("strendex");
   const [arIntent, setArIntent] = useState<boolean>(false);
-  const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Focus and scroll requests. Each is set by an explicit action (a step
   // button, an error, a finished request) and applied once the element it
@@ -369,15 +303,11 @@ export default function ToolPage() {
 
     return {
       displayName: i.display_name,
-      unitLabel: i.unit_system,
-      bodyweight: i.bodyweight,
-      totalLift: i.bench + i.squat + i.deadlift,
-      runDistance: i.run_distance,
       runTimeText: formatSecondsToTime(i.run_seconds),
       ...lifts,
       enduranceSeconds: engine.runToStored(i.run_seconds, i.run_distance),
-      liftBars: engine.liftBars(lifts),
-      runBar: engine.runBar(saved.result),
+      // Every side describes the SAME submission, by the engine that scored it.
+      signature: { ...engine.liftBars(lifts), endurance: engine.runBar(saved.result) },
     };
   }, [saved]);
 
@@ -421,25 +351,6 @@ export default function ToolPage() {
     if (!built.ok) return true;
     return submissionSignature(built.draft) !== saved.signature;
   }, [saved, currentForm]);
-
-  // Tier and archetype come from the SAVED result. Before a result exists there
-  // is nothing to show, and the result panel shows a neutral preview instead of
-  // a guessed tier or athlete type.
-  const tier: Tier = result?.tier ?? "NOVICE";
-  const archetype: Archetype | null = result?.archetype ?? null;
-  const archetypeInfo = archetype ? ARCHETYPE_COPY[archetype] : null;
-
-  // Every axis describes the SAME submission. The lift bars used to come from the
-  // live form while endurance came from the saved result, so editing a lift after
-  // scoring redrew three axes and left the fourth behind.
-  const chartData = useMemo(() => {
-    return [
-      { subject: "Bench", value: savedView?.liftBars.bench ?? 0, side: "strength" },
-      { subject: "Squat", value: savedView?.liftBars.squat ?? 0, side: "strength" },
-      { subject: "Deadlift", value: savedView?.liftBars.deadlift ?? 0, side: "strength" },
-      { subject: "Endurance", value: savedView?.runBar ?? 0, side: "endurance" },
-    ] as const;
-  }, [savedView]);
 
   const nameError = findBannedWord(displayName)
     ? "Please choose a different display name."
@@ -526,8 +437,13 @@ export default function ToolPage() {
   // the step's title, field and button are all in view, then check the field.
   useEffect(() => {
     if (!typing) return;
-    window.scrollTo({ top: 0, behavior: "instant" });
-    const timer = setTimeout(() => keepFieldVisible(document.activeElement), 480);
+    // Again once it has folded: the keyboard opening may have scrolled meanwhile.
+    const settle = () => window.scrollTo({ top: 0, behavior: "instant" });
+    settle();
+    const timer = setTimeout(() => {
+      settle();
+      keepFieldVisible(document.activeElement);
+    }, 480);
     return () => clearTimeout(timer);
   }, [typing]);
 
@@ -712,8 +628,6 @@ export default function ToolPage() {
         signature: submissionSignature(built.draft),
         emailKey: outcome.emailKey,
       });
-      setShowDetails(false);
-      setShowExplainer(false);
       trackAthleteReview("calculator_score_submitted", { replayed: outcome.replayed });
       // "Saved privately…" only means something once rankings exist.
       if (LEADERBOARD_PLACEMENT_AVAILABLE) flashStatus(savedStatusText(outcome.result, outcome.replayed));
@@ -762,48 +676,12 @@ export default function ToolPage() {
     // while any change rotates the key on its own. Clearing the session here
     // would turn "reset, retype the same values" into a duplicate leaderboard
     // entry.
-    setShowDetails(false);
-    setShowExplainer(false);
     setStatus(null);
     setFieldError(null);
     // Publication consent is never carried over a reset.
     setPublishToLeaderboard(false);
     goToStep(1);
   }
-
-  async function downloadScorecard() {
-    if (cardRef.current) await downloadCard(cardRef.current);
-  }
-
-  const copyShareLink = async () => {
-    // Shares the SAVED submission. This used to serialise the live form, so a
-    // link copied after editing a field described numbers that were never
-    // scored — and whoever opened it got a different result than the card.
-    if (!saved) {
-      alert("Generate your profile first, then copy your link.");
-      return;
-    }
-
-    const i = saved.inputs;
-    const params = new URLSearchParams();
-    params.set("name", i.display_name);
-    params.set("bw", String(i.bodyweight));
-    params.set("b", String(i.bench));
-    params.set("s", String(i.squat));
-    params.set("d", String(i.deadlift));
-    params.set("u", i.unit_system);
-    params.set("dist", i.run_distance);
-    params.set("t", formatSecondsToTime(i.run_seconds));
-
-    const url = `${window.location.origin}/tool?${params.toString()}`;
-
-    try {
-      await navigator.clipboard.writeText(url);
-      alert("Share link copied.");
-    } catch {
-      alert("Could not copy link.");
-    }
-  };
 
   // An emailed results link: /tool#saved=<link id>.<key>. Reopens that SAVED
   // result exactly as it was shown after scoring: the server returns the row
@@ -865,7 +743,6 @@ export default function ToolPage() {
   // the first step with every number in place. New links carry no numbers.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setSiteLabel(window.location.host);
 
     if (params.get("intent") === "athlete-review") setArIntent(true);
 
@@ -1143,613 +1020,22 @@ export default function ToolPage() {
         </StepScreen>
       ) : null}
 
-      {screen === "results" ? (
-      <section className="mx-auto max-w-6xl px-4 pt-24 pb-12 text-base sm:px-6 lg:px-8">
-        <div>
-          <motion.div
-            id="results"
-            data-screen-top
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: EASE, delay: 0.05 }}
-            aria-busy={isWorking}
-            className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6"
-          >
-            {!result ? null : (
-              <div className={`transition-opacity duration-200 ${isWorking ? "opacity-60" : ""}`}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-sm font-medium text-white/60">
-                    {resultIsStale ? "Your saved result" : "Your result"}
-                  </div>
-                  {isWorking ? (
-                    <div role="status" className="inline-flex items-center gap-2 text-sm text-white/70">
-                      <Spinner /> Calculating…
-                    </div>
-                  ) : null}
-                </div>
-
-                {/*
-                  The inputs have changed since this result was saved. The score
-                  below is still the real, saved one — it is just no longer a
-                  score for what is in the form. Say that plainly rather than
-                  silently showing a number beside numbers it was not computed
-                  from.
-                */}
-                <AnimatePresence initial={false}>
-                  {resultIsStale && !isWorking ? (
-                    <motion.div
-                      key="stale"
-                      role="status"
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.2, ease: EASE }}
-                      className="mt-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white/80"
-                    >
-                      Your entries have changed since this result was saved. Use
-                      “Update my score” to score them.
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-
-                {/* Keyed on the saved row: a new result reveals once; a replay
-                    of the same row does not animate again. */}
-                <motion.div
-                  key={result.resultId}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.18, ease: EASE }}
-                >
-                  <div className="mt-4 flex items-end justify-between gap-4">
-                    <h2
-                      ref={resultHeadingRef}
-                      tabIndex={-1}
-                      className="scroll-mt-24 rounded-lg outline-none"
-                    >
-                      <span className="block text-sm font-medium text-white/60">Hybrid Score</span>
-                      <span className="mt-1 flex items-baseline gap-2">
-                        <span className="type-score text-[64px] leading-none text-accent">
-                          <ScoreCountUp value={result.hybridScore} />
-                        </span>
-                        <span className="text-base font-medium text-white/50">/ 100</span>
-                      </span>
-                    </h2>
-
-                    <div className="text-right">
-                      <div className="text-sm text-white/55">Tier</div>
-                      <div className="mt-2 inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 type-label text-white/85">
-                        {result.tier}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* The Blueprint sits directly under the score row, above the
-                      tiles and the breakdown, so on a phone its button is on the
-                      first screen after the result appears. */}
-                  {blueprintProps ? <AthleteReviewCTA {...blueprintProps} /> : null}
-
-                  {/* The score explanation, behind a real disclosure. Built from
-                      the SAVED row, so it describes the dataset this result was
-                      actually scored against — including saying plainly when that
-                      comparison group is still provisional. */}
-                  <button
-                    type="button"
-                    aria-expanded={showExplainer}
-                    aria-controls="score-explainer"
-                    onClick={() => setShowExplainer((v) => !v)}
-                    className={`mt-3 inline-flex items-center gap-1.5 rounded-md text-sm text-white/65 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline ${FOCUS_RING}`}
-                  >
-                    How is this calculated?
-                    <Chevron open={showExplainer} />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {showExplainer ? (
-                      <motion.div
-                        id="score-explainer"
-                        key="explainer"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.25, ease: EASE }}
-                        className="overflow-hidden"
-                      >
-                        <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-black/30 p-4 text-sm leading-relaxed text-white/70">
-                          {scoreExplanation(result).map((line) => (
-                            <p key={line}>{line}</p>
-                          ))}
-                          <p>
-                            <Link
-                              href="/methodology"
-                              className={`rounded text-white underline underline-offset-4 ${FOCUS_RING}`}
-                            >
-                              Read the full methodology
-                            </Link>
-                          </p>
-                        </div>
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
-
-                  {/*
-                    The tiles are the two component percentiles and the athlete
-                    type. The percentiles are measured against the frozen
-                    reference dataset, NOT the leaderboard, so leaderboard
-                    placement is kept out of them: it is the single labelled line
-                    below the tiles, and it never shows a percentage.
-                  */}
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile side="strength" label="Strength percentile" value={wholePercent(result.strengthPercentile)} note={betterThanLine(result.strengthPercentile)} />
-                    <StatTile side="endurance" label="Endurance percentile" value={wholePercent(result.endurancePercentile)} note={betterThanLine(result.endurancePercentile)} />
-                    <StatTile
-                      label="Athlete type"
-                      value={result.archetype}
-                      note={archetypeInfo?.tagline ?? ""}
-                      compact
-                      className="col-span-2 sm:col-span-1"
-                    />
-                  </div>
-
-                  {/* Leaderboard placement: the server's rank and total, or why there is none. */}
-                  {LEADERBOARD_PLACEMENT_AVAILABLE && result ? (
-                    <div className="mt-4 text-sm text-white/65" data-testid="leaderboard-placement">
-                      {placementLine(result).text}
-                    </div>
-                  ) : null}
-                </motion.div>
-
-                <div className={`mt-5 grid grid-cols-1 gap-2 ${LEADERBOARD_PLACEMENT_AVAILABLE ? "sm:grid-cols-2" : ""}`}>
-                  <button
-                    type="button"
-                    id="details-toggle-btn"
-                    aria-expanded={showDetails}
-                    aria-controls="result-details"
-                    onClick={() => setShowDetails((v) => !v)}
-                    className={BTN_SECONDARY}
-                  >
-                    {showDetails ? "Hide full breakdown" : "See full breakdown"}
-                    <Chevron open={showDetails} />
-                  </button>
-                  {LEADERBOARD_PLACEMENT_AVAILABLE ? (
-                    <Link href="/rankings" className={BTN_SECONDARY}>
-                      View rankings
-                    </Link>
-                  ) : null}
-                </div>
-
-                {/* Email me my results: on the result itself, not inside the collapsed breakdown. */}
-                {saved?.emailKey ? (
-                  <div className="mt-6">
-                    <EmailResults key={result.resultId} resultId={result.resultId} emailKey={saved.emailKey} />
-                  </div>
-                ) : null}
-
-                {/* Full breakdown */}
-                <AnimatePresence initial={false}>
-                  {showDetails ? (
-                    <motion.div
-                      id="result-details"
-                      key="details"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: EASE }}
-                      className="mt-6 scroll-mt-24 space-y-6"
-                    >
-                      <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="type-label text-white/65">Athlete type</div>
-                        {archetype && archetypeInfo ? (
-                          <>
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <ArchetypeBadge archetype={archetype} />
-                              <span className="text-sm text-white/70">{archetypeInfo.tagline}</span>
-                            </div>
-
-                            <div className="mt-3 text-sm text-white/60 leading-relaxed">{archetypeInfo.description}</div>
-                            <div className="mt-3 text-sm">
-                              <span className="font-semibold text-white">Focus:</span>{" "}
-                              <span className="text-white/60">{archetypeInfo.focus}</span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className="mt-2 text-sm text-white/55">
-                            Generate your profile to see your athlete type.
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="type-label text-white/65">Performance signature</div>
-                        <div className="mt-4 grid place-items-center rounded-2xl border border-hairline bg-surface p-5 md:p-4">
-                          <StrendexChart data={chartData} />
-                        </div>
-                      </div>
-
-                      {/* Share Card */}
-                      <div className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                          <div className="mt-1 type-h3 text-white">Your athlete card</div>
-                          <div className="mt-1 text-sm text-white/60">Post your card. Tag someone who thinks they&apos;d beat you.</div>
-                          </div>
-
-                          <div className="flex flex-col gap-2 sm:flex-row">
-                            <button
-                              onClick={downloadScorecard}
-                              className={`whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06] ${FOCUS_RING}`}
-                            >
-                              Download
-                            </button>
-                            <button
-                              onClick={copyShareLink}
-                              className="whitespace-nowrap rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white press hover:bg-white/[0.06]"
-                            >
-                              Copy link
-                            </button>
-                          </div>
-                        </div>
-                  
-
-                        <div style={{ display: "flex", justifyContent: "center", width: "100%", marginTop: "16px" }}>
-                        <div
-      ref={cardRef}
-      className="relative overflow-hidden"
-      style={{
-      width: "min(360px, 100%)",
-      aspectRatio: "9/16",
-      borderRadius: "28px",
-      background: "linear-gradient(160deg, #0D0F14 0%, #07070A 45%, #050507 100%)",
-      border: "1px solid rgba(255,255,255,0.1)",
-      flexShrink: 0,
-        }}
-      >
-        {/* Background effects */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0 }}>
-          <div style={{
-            position: "absolute", top: "-60px", left: "50%", transform: "translateX(-50%)",
-            width: "300px", height: "220px", borderRadius: "50%",
-            background: "radial-gradient(circle at center, rgba(255,255,255,0.06), transparent 65%)",
-            filter: "blur(50px)",
-          }} />
-          <div style={{
-            position: "absolute", inset: 0, opacity: 0.06,
-            backgroundImage: "linear-gradient(to right, rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.1) 1px, transparent 1px)",
-            backgroundSize: "28px 28px",
-            maskImage: "linear-gradient(to bottom, rgba(0,0,0,0.7), transparent 65%)",
-          }} />
-          <div style={{
-            position: "absolute", inset: 0,
-            background: "radial-gradient(85% 55% at 50% 0%, transparent 0%, rgba(7,7,10,0.5) 55%, rgba(7,7,10,0.97) 100%)",
-          }} />
-        </div>
-
-        <div style={{ position: "relative", zIndex: 10, padding: "6% 7%", height: "100%", display: "flex", flexDirection: "column" }}>
-
-          {/* Header */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-            <div style={{ fontSize: "clamp(9px, 3vw, 13px)", fontWeight: 800, letterSpacing: "0.3em", color: "rgba(255,255,255,0.92)", textTransform: "uppercase" }}>
-                STRENDEX
-      </div>
-      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.04em", lineHeight: 1.2, whiteSpace: "nowrap", color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "3px" }}>
-                Hybrid Athlete Card
-      </div>
-            </div>
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10px] font-bold tracking-[0.02em] ${tierMeta[tier].pill}`}
-              style={{ backdropFilter: "blur(8px)" }}>
-              <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
-              {result ? result.tier : "—"}
-            </span>
-          </div>
-
-          {/* Divider accent */}
-          <div style={{ marginTop: "12px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent)" }} />
-
-          {/* Athlete name */}
-          <div style={{ marginTop: "10px" }}>
-            <div style={{ fontSize: "11px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginBottom: "4px" }}>
-              Athlete
-            </div>
-            <div style={{ fontSize: "clamp(18px, 6vw, 26px)", fontWeight: 700, color: "white", letterSpacing: "-0.03em", lineHeight: 1.05, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {savedView ? savedView.displayName : "—"}
-            </div>
-            <div style={{ fontSize: "clamp(11px, 2.9vw, 13px)", lineHeight: 1.25, color: "rgba(255,255,255,0.8)", marginTop: "4px", letterSpacing: "0.06em" }}>
-              {archetype ?? ""}
-            </div>
-          </div>
-
-          {/* Score — hero */}
-          <div style={{
-            marginTop: "12px", flex: 1,
-            display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-            borderRadius: "20px",
-            border: "0.5px solid rgba(255,255,255,0.1)",
-            background: "linear-gradient(180deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0.01) 100%)",
-            position: "relative", overflow: "hidden",
-            padding: "8px 0",
-          }}>
-            <div style={{
-              position: "absolute", bottom: "-40px", left: "50%", transform: "translateX(-50%)",
-              width: "200px", height: "200px", borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(255,255,255,0.04), transparent 68%)",
-              filter: "blur(20px)", pointerEvents: "none",
-            }} />
-            <div style={{ fontSize: "12px", letterSpacing: "0.2em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
-              Hybrid Score
-            </div>
-            <div className="type-score" style={{
-      fontSize: "clamp(68px, 20vw, 92px)", lineHeight: 0.9,
-      color: "#DFFF00", marginTop: "10px",
-      WebkitTextFillColor: "#DFFF00",
-            }}>
-              {result ? result.hybridScore : "—"}
-            </div>
-            <div style={{ fontSize: "12px", letterSpacing: "0.16em", lineHeight: 1.2, color: "rgba(255,255,255,0.72)", textTransform: "uppercase", marginTop: "8px" }}>
-              out of 100
-            </div>
-            {/*
-              No "Better than X% of athletes" here: a leaderboard-derived percentage
-              would read like the benchmark percentiles. The card carries the
-              archetype; placement, when the server returned one, is in the footer.
-            */}
-            {archetype && (
-              <div style={{
-                marginTop: "10px", display: "inline-flex", alignItems: "center", gap: "7px",
-                borderRadius: "999px", border: "0.5px solid rgba(255,255,255,0.15)",
-                background: "rgba(255,255,255,0.05)", padding: "9px 16px",
-                fontSize: "clamp(9px, 2.5vw, 12px)", fontWeight: 700, color: "rgba(255,255,255,0.9)", letterSpacing: "0.02em", lineHeight: 1,
-              }}>
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "rgba(255,255,255,0.6)" }} />
-                {archetype}
-              </div>
-            )}
-          </div>
-
-          {/* Stats row */}
-          <div style={{ marginTop: "10px", display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
-            {/* The card describes the SAVED submission, not the live form. */}
-            {[
-              { k: "BW", v: savedView ? `${Math.round(savedView.bodyweight)} ${savedView.unitLabel}` : "—" },
-              { k: "Total", v: savedView ? `${Math.round(savedView.totalLift)} ${savedView.unitLabel}` : "—" },
-              { k: (savedView?.runDistance ?? runDistance).toUpperCase(), v: savedView?.runTimeText ?? "—" },
-            ].map((x) => (
-              <div key={x.k} style={{
-                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                borderRadius: "12px", border: "0.5px solid rgba(255,255,255,0.06)",
-                background: "rgba(255,255,255,0.02)", padding: "9px 4px",
-              }}>
-                <div style={{ fontSize: "clamp(10px, 2.6vw, 11px)", letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.72)", lineHeight: 1, whiteSpace: "nowrap" }}>
-                  {x.k}
-                </div>
-                <div style={{ fontSize: "clamp(12px, 3.2vw, 14px)", fontWeight: 600, color: "rgba(255,255,255,0.95)", marginTop: "5px", lineHeight: 1, whiteSpace: "nowrap" }}>
-                  {x.v}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Footer */}
-          <div style={{ marginTop: "10px", height: "0.5px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.12), transparent)" }} />
-          <div style={{ marginTop: "8px", lineHeight: 1.3, whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
-      {siteLabel}
-      </div>
-      <div style={{ fontSize: "clamp(9px, 2.5vw, 11px)", letterSpacing: "0.08em", color: "rgba(255,255,255,0.72)", textTransform: "uppercase" }}>
-              {LEADERBOARD_PLACEMENT_AVAILABLE && result?.leaderboard
-                ? `#${result.leaderboard.rank} / ${result.leaderboard.total}`
-                : "CAN YOU BEAT THIS?"}
-            </div>
-          </div>
-
-        </div>
-        </div>
-      </div>
-      </div>
-                      {/* Tiers */}
-                      <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-                        <div className="flex items-center justify-between px-5 py-4">
-                          <div>
-                            <div className="type-label text-white/65">Tiers</div>
-                            <div className="mt-1 text-base font-semibold text-white">Where your score sits</div>
-                          </div>
-                          {LEADERBOARD_PLACEMENT_AVAILABLE ? (
-                            <Link
-                              href="/rankings"
-                              className={`rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/[0.06] ${FOCUS_RING}`}
-                            >
-                              Open rankings
-                            </Link>
-                          ) : null}
-                        </div>
-
-                        <div className="border-t border-white/10">
-                          <table className="w-full text-left text-sm">
-                            <thead className="bg-white/[0.03] type-label text-white/65">
-                              <tr>
-                                <th className="px-5 py-3 font-semibold">Tier</th>
-                                <th className="px-5 py-3 font-semibold">Score</th>
-                              </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-white/10">
-                              {[
-                                { label: "WORLD CLASS", range: "90+" },
-                                { label: "ELITE", range: "75 – 89" },
-                                { label: "ADVANCED", range: "60 – 74" },
-                                { label: "INTERMEDIATE", range: "40 – 59" },
-                                { label: "NOVICE", range: "0 – 39" },
-                              ].map((row) => {
-                                // Only a saved result has a tier to mark.
-                                const active = result.tier === (row.label as Tier);
-                                return (
-                                  <tr
-                                    key={row.label}
-                                    aria-current={active ? "true" : undefined}
-                                    className={active ? "bg-white/[0.07]" : ""}
-                                  >
-                                    <td className="px-5 py-3 font-semibold text-white">
-                                      {row.label}
-                                      {active ? <span className="ml-2 text-xs font-medium text-white/55">Your tier</span> : null}
-                                    </td>
-                                    <td className="px-5 py-3 text-white/60">{row.range}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-
-                {/* The page ends with the Blueprint, after everything else. */}
-                {blueprintProps ? <AthleteReviewEndCTA {...blueprintProps} /> : null}
-                <button type="button" onClick={resetForm} className="tool-btn tool-btn-quiet mt-4 w-full">
-                  Start again
-                </button>
-              </div>
-            )}
-          </motion.div>
-        </div>
-      </section>
+      {screen === "results" && saved && savedView ? (
+        <ResultsView
+          key={saved.result.resultId}
+          result={saved.result}
+          displayName={savedView.displayName}
+          signature={savedView.signature}
+          emailKey={saved.emailKey}
+          blueprintProps={blueprintProps}
+          headingRef={resultHeadingRef}
+          showRankings={LEADERBOARD_PLACEMENT_AVAILABLE}
+          notice={status?.tone === "info" ? <p role="status">{status.text}</p> : null}
+          onEdit={() => goToStep(1)}
+          onStartAgain={resetForm}
+        />
       ) : null}
     </div>
     </MotionConfig>
-  );
-}
-
-// ---------- Small UI components ----------
-
-function StatTile({
-  label,
-  value,
-  note,
-  side,
-  compact = false,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  note: string;
-  /** Colours the number: blue for strength, orange for endurance. */
-  side?: "strength" | "endurance";
-  compact?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={`rounded-2xl border border-white/10 bg-black/20 p-4 ${className}`}>
-      <div className="text-sm text-white/55">{label}</div>
-      <div
-        className={`mt-1 font-semibold ${side === "strength" ? "text-strength" : side === "endurance" ? "text-endurance" : "text-white"} ${compact ? "text-sm leading-snug" : "text-2xl tabular-nums"}`}
-      >
-        {value}
-      </div>
-      {note ? <div className="mt-1 text-xs leading-snug text-white/55">{note}</div> : null}
-    </div>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ArchetypeBadge({ archetype }: { archetype: Archetype }) {
-  const meta: Record<Archetype, { label: string; ring: string; bg: string; icon: ReactNode }> = {
-    "STRENGTH BEAST": {
-      label: "Strength Beast",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M4 12c2.5-3.5 5.5-5 8-5s5.5 1.5 8 5c-2.5 3.5-5.5 5-8 5s-5.5-1.5-8-5Z" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M9 12h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      ),
-    },
-    "ENDURANCE MACHINE": {
-      label: "Endurance Machine",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M13 2 4 14h7l-1 8 10-14h-7l0-6Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
-      ),
-    },
-    "BALANCED HYBRID": {
-      label: "Balanced Hybrid",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M12 3v18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M6 7h12M7.5 17h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      ),
-    },
-    "POWER HYBRID": {
-      label: "Power Hybrid",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M12 2 5 9l7 13 7-13-7-7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
-      ),
-    },
-    "ENDURANCE-LEANING HYBRID": {
-      label: "Endurance-leaning hybrid",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M7 14c2-6 4-9 5-9s3 3 5 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M5 19h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      ),
-    },
-    "STRENGTH-LEANING HYBRID": {
-      label: "Strength-leaning hybrid",
-      ring: "border-white/15",
-      bg: "bg-white/[0.04] text-white/80",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M7 9h10M9 7v10M15 7v10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      ),
-    },
-    "BASE BUILDER": {
-      label: "Base Builder",
-      ring: "border-white/10",
-      bg: "bg-white/[0.03] text-zinc-200",
-      icon: (
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
-          <path d="M5 19V9l7-4 7 4v10" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
-      ),
-    },
-  };
-
-  const m = meta[archetype];
-
-  return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 type-label ${m.ring} ${m.bg}`}
-      title={m.label}
-    >
-      <span className="grid place-items-center">{m.icon}</span>
-      {m.label}
-    </span>
   );
 }

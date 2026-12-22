@@ -7,9 +7,11 @@
 // internals — labels, versions, kinds, ids — may leak into consumer copy.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
+import PercentilesCard from "../app/tool/components/PercentilesCard";
 import {
   betterThanLine,
   leaderboardExclusion,
@@ -233,10 +235,14 @@ describe("results page: percentile wording", () => {
   });
 
   it("each tile uses its own percentile", () => {
-    const tool = readFileSync(new URL("../app/tool/page.tsx", import.meta.url), "utf8");
-    assert.match(tool, /label="Strength percentile" value=\{wholePercent\(result\.strengthPercentile\)\} note=\{betterThanLine\(result\.strengthPercentile\)\}/);
-    assert.match(tool, /label="Endurance percentile" value=\{wholePercent\(result\.endurancePercentile\)\} note=\{betterThanLine\(result\.endurancePercentile\)\}/);
-    assert.equal(tool.match(/betterThanLine\(/g)?.length, 2);
+    const html = renderToStaticMarkup(
+      createElement(PercentilesCard, { result: { strengthPercentile: 72.4, endurancePercentile: 27.5 } as ScoreResultView, ticks: 60 }),
+    );
+    const strength = html.slice(0, html.indexOf("Endurance percentile"));
+    const endurance = html.slice(html.indexOf("Endurance percentile"));
+    assert.match(strength, /Strength percentile<small>Better than 72% of athletes<\/small><\/span><b class="text-strength">72<\/b>/);
+    assert.match(endurance, /Endurance percentile<small>Better than 28% of athletes<\/small><\/span><b class="text-endurance">28<\/b>/);
+    assert.equal(html.match(/Better than/g)?.length, 2);
   });
 
   it("keeps the percentage as one unbreakable token", () => {

@@ -693,11 +693,17 @@
   );
 }
 .result-top {
+  --photo-clear: max(var(--header-h), min(56.5svh, 100svh - 250px));
   position: relative;
   max-width: 640px;
   margin: 0 auto;
   /* 56.5% of the screen, less on short ones: score and tier always fit. */
-  padding: max(var(--header-h), min(56.5svh, 100svh - 250px)) 16px 0;
+  padding: var(--photo-clear) 16px 0;
+}
+.result-mark {
+  position: absolute;
+  top: 0;
+  height: var(--photo-clear, 0);
 }
 .result-score {
   --digits: 2;
@@ -709,8 +715,10 @@
   margin: 12px 0 22px -6px;
 }
 .result-tier {
-  font-size: 26px;
   margin-bottom: 40px;
+}
+.result-tier .tool-title {
+  font-size: 26px;
 }
 .result-cards {
   display: grid;
@@ -718,6 +726,12 @@
 }
 .result-cards > * {
   min-width: 0;
+}
+.result-hero .result-cards {
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px;
 }
 .result-rest {
   max-width: 640px;
@@ -730,7 +744,7 @@
   padding: 20px;
 }
 .rcard h3 {
-  font-size: 21px;
+  font-size: min(21px, 5.6vw);
 }
 .rcard-text {
   color: var(--ink-2);
@@ -821,6 +835,18 @@
   font-size: 14px;
   line-height: 1.5;
 }
+/* The longest type names still fit beside the emblem on a 320px phone. */
+@media (width < 360px) {
+  .drop summary {
+    gap: 8px;
+  }
+  .drop summary b {
+    font-size: 15px;
+  }
+  .drop .emblem {
+    width: 54px;
+  }
+}
 .drop {
   interpolate-size: allow-keywords;
 }
@@ -858,6 +884,10 @@
   }
 }
 
+/* Three-figure labels may reach into the card's padding. */
+.signature {
+  overflow: visible;
+}
 .signature text {
   fill: var(--muted);
   font-family: var(--font-body);
@@ -911,7 +941,89 @@
   font-weight: 400;
 }
 
+/* Email me my results: one column on phones; on a desktop the tips box sits
+   beside the address. */
+.email-card {
+  display: grid;
+}
+.email-title {
+  margin-bottom: 14px;
+}
+.email-input {
+  width: 100%;
+  min-width: 0;
+  height: 54px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--elevated);
+}
+.email-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.email-input[aria-invalid] {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.email-tips {
+  margin-top: 18px;
+}
+.email-error {
+  margin-top: 14px;
+}
+.email-find {
+  margin-top: 16px;
+}
+.result-end {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding-top: 4px;
+}
+.result-end .tool-btn {
+  width: 100%;
+}
+
 @media (width >= 1024px) {
+  .rcard-wide,
+  .result-end {
+    grid-column: 1 / -1;
+  }
+  .email-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .email-title,
+  .email-entry,
+  .email-error,
+  .email-find {
+    grid-column: 1;
+  }
+  .email-input {
+    height: 56px;
+    padding: 0 18px;
+  }
+  .email-tips {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: start;
+    margin-top: 6px;
+  }
+  .email-tips small {
+    margin-top: 6px;
+    font-size: 15px;
+  }
+  .result-end {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding-top: 14px;
+  }
+  .result-end .tool-btn {
+    width: auto;
+  }
   .result-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(480px, 37%);
@@ -956,8 +1068,10 @@
     margin: 16px 0 0 -10px;
   }
   .result-tier {
+    margin-bottom: 0;
+  }
+  .result-tier .tool-title {
     font-size: 34px;
-    margin-bottom: 6px;
   }
   .result-hero .rcard {
     background: rgba(22, 25, 31, 0.86);
@@ -966,7 +1080,9 @@
     padding: 24px;
   }
   .result-hero .result-cards {
-    position: relative;
+    max-width: none;
+    margin: 0;
+    padding: 0;
   }
   .result-rest {
     display: grid;
@@ -981,6 +1097,9 @@
   }
   .rcard h3 {
     font-size: 24px;
+  }
+  .rcard h3.rcard-close {
+    font-size: 30px;
   }
   .pct b {
     font-size: 44px;
