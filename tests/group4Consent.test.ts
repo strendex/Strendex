@@ -181,13 +181,13 @@ describe("opt-in publication: calculator wiring", () => {
     assert.equal(/verified entries/i.test(source), false);
   });
 
-  it("Reset returns the checkbox to unticked", () => {
+  it("Start again returns the checkbox to unticked", () => {
     const start = source.indexOf("function resetForm()");
     assert.ok(start >= 0, "resetForm exists");
     const reset = source.slice(start, source.indexOf("goToStep(1);", start));
     assert.match(reset, /setPublishToLeaderboard\(false\)/);
-    // …and it is what the Reset button runs.
-    assert.match(source, /onClick=\{resetForm\}\s*className=\{BTN_SECONDARY\}\s*>\s*Reset\s*</);
+    // …and it is what the "Start again" button runs.
+    assert.match(source, /onClick=\{resetForm\}[^>]*>\s*Start again\s*</);
   });
 
   it("no hardcoded public publication remains", () => {

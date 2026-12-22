@@ -20,7 +20,7 @@ export function isCurrent(pathname: string, href: string) {
 
 /** The lime mark and white wordmark: 18px tall on phones, 20px from md,
  *  20–28px from lg with the width of the screen. */
-export function Logo() {
+export function Logo({ className = "" }: { className?: string }) {
   return (
     <Image
       src="/brand/strendex-logo-on-dark.svg"
@@ -29,7 +29,21 @@ export function Logo() {
       height={926}
       preload
       unoptimized
-      className="h-[18px] w-auto md:h-5 lg:h-[clamp(20px,1.6vw,28px)]"
+      className={`h-[18px] w-auto md:h-5 lg:h-[clamp(20px,1.6vw,28px)] ${className}`}
+    />
+  );
+}
+
+/** The lime mark on its own: the calculator's steps on phones and tablets. */
+export function LogoMark({ className = "" }: { className?: string }) {
+  return (
+    <Image
+      src="/brand/strendex-mark-lime.svg"
+      alt="Strendex"
+      width={100}
+      height={100}
+      unoptimized
+      className={`h-[27px] w-auto ${className}`}
     />
   );
 }

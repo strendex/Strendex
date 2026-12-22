@@ -46,9 +46,10 @@ describe("calculator", () => {
   });
 
   it("shows no tier or athlete type before a saved result exists", () => {
-    const preview = tool.slice(tool.indexOf("function ResultPreview()"), tool.indexOf("function ResultLoading()"));
+    // The steps never mention a tier or athlete type, even as an example.
+    const steps = ["StepScreen", "BasicsStep", "LiftsStep", "RunStep"].map((c) => read(`../app/tool/components/${c}.tsx`)).join("\n");
     for (const tier of ["WORLD CLASS", "ELITE", "ADVANCED", "INTERMEDIATE", "NOVICE"]) {
-      assert.ok(!preview.includes(tier), tier);
+      assert.doesNotMatch(steps, new RegExp(`\\b${tier}\\b`, "i"), tier);
     }
     // The tier table marks only the saved result's tier.
     assert.match(tool, /const active = result\.tier === \(row\.label as Tier\);/);
@@ -70,8 +71,8 @@ describe("calculator", () => {
     for (const field of ["bodyweight", "bench", "squat", "deadlift", "run_distance", "run_seconds"]) {
       assert.match(map, new RegExp(`\\b${field}: [1-3],`), field);
     }
-    // The optional display name lives on the review step (funnel session 1).
-    assert.match(map, /\bdisplay_name: 4,/);
+    // The optional display name lives on the first step (redesign, Dec 2026).
+    assert.match(map, /\bdisplay_name: 1,/);
   });
 });
 

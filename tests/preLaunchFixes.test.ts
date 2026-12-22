@@ -1,5 +1,5 @@
-// Pre-launch fixes (Dec 18 2026): sex on both review summaries, lift and
-// bodyweight placeholders in the chosen unit, the analytics privacy sentence,
+// Pre-launch fixes (Dec 18 2026): sex on the calculator and the Blueprint check
+// screen, weights in the chosen unit, the analytics privacy sentence,
 // and no click autocapture inside the questionnaire or on the paywall's tick boxes.
 
 import assert from "node:assert/strict";
@@ -17,7 +17,6 @@ import { toCanonicalEnduranceSeconds, type Sex } from "../lib/scoring/core";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-const tool = read("../app/tool/page.tsx");
 
 function snapshot(sex?: Sex): ResultSnapshotV1 {
   return {
@@ -64,7 +63,7 @@ const checkScreen = (sex?: Sex) =>
     ),
   );
 
-describe("sex on the review summaries", () => {
+describe("sex is asked and shown", () => {
   it("the Blueprint check screen shows the sex the score used", () => {
     assert.match(checkScreen("female"), /Sex Female Bodyweight 82 kg/);
     assert.match(checkScreen("male"), /Sex Male Bodyweight 82 kg/);
@@ -74,28 +73,31 @@ describe("sex on the review summaries", () => {
     assert.doesNotMatch(checkScreen(), /\bSex\b/);
   });
 
-  it("the calculator Review step lists sex first", () => {
-    const review = tool.slice(tool.indexOf("{/* STEP 4"), tool.indexOf('label="Run"'));
-    assert.match(review, /<Row label="Sex" value=\{sex \? SEX_LABEL\[sex\] : "—"\} \/>\s*<Row label="Bodyweight"/);
+  it("the calculator asks for sex first, on its first step", () => {
+    const step = read("../app/tool/components/BasicsStep.tsx");
+    assert.ok(step.indexOf(">Sex</span>") > 0);
+    assert.ok(step.indexOf(">Sex</span>") < step.indexOf('label="Bodyweight"'));
   });
 });
 
-describe("placeholders follow the unit", () => {
-  it("each lift has an lb and a kg example of the same lift", () => {
-    const block = tool.slice(tool.indexOf("const LIFT_PLACEHOLDER"), tool.indexOf("const BODYWEIGHT_PLACEHOLDER"));
-    assert.match(block, /lb: \{ bench: "e\.g\., 275", squat: "e\.g\., 365", deadlift: "e\.g\., 425" \}/);
-    assert.match(block, /kg: \{ bench: "e\.g\., 125", squat: "e\.g\., 165", deadlift: "e\.g\., 195" \}/);
-    // Same lift either way: within 2% of 275 / 365 / 425 lb.
-    for (const [lb, kg] of [[275, 125], [365, 165], [425, 195]]) {
-      assert.ok(Math.abs(kg * 2.20462 - lb) / lb < 0.02, `${kg} kg ≈ ${lb} lb`);
+describe("weights follow the unit", () => {
+  const field = read("../app/tool/components/NumberField.tsx");
+
+  it("an empty weight shows 0 and the chosen unit, never an example in the wrong one", () => {
+    assert.match(field, /placeholder="0"/);
+    assert.match(field, /<span aria-hidden="true">\{unit\}<\/span>/);
+    // Heard with the label too.
+    assert.match(field, /in \{UNIT_NAME\[unit\]\}/);
+    for (const file of ["page", "components/BasicsStep", "components/LiftsStep"]) {
+      assert.doesNotMatch(read(`../app/tool/${file}.tsx`), /e\.g\.,/, file);
     }
-    assert.match(tool, /placeholder=\{LIFT_PLACEHOLDER\[unitSystem\]\[lift\]\}/);
   });
 
-  it("bodyweight too", () => {
-    assert.match(tool, /const BODYWEIGHT_PLACEHOLDER: Record<UnitSystem, string> = \{ lb: "e\.g\., 195", kg: "e\.g\., 88" \};/);
-    assert.match(tool, /placeholder=\{BODYWEIGHT_PLACEHOLDER\[unitSystem\]\}/);
-    assert.doesNotMatch(tool, /placeholder="e\.g\., (195|275|365|425)"/);
+  it("every weight on the calculator is that field, in the chosen unit", () => {
+    for (const step of ["BasicsStep", "LiftsStep"]) {
+      const source = read(`../app/tool/components/${step}.tsx`);
+      assert.match(source, /<NumberField[\s\S]*?unit=\{unit\}/, step);
+    }
   });
 });
 

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { useToolScreen } from "@/lib/ui/toolScreen";
 import HeaderTestButton from "./HeaderTestButton";
 import MobileMenu from "./MobileMenu";
-import { Logo, NAV_LINKS, isCurrent } from "./siteNav";
+import { Logo, LogoMark, NAV_LINKS, isCurrent } from "./siteNav";
 
 /**
  * Site header, shared by every page.
@@ -15,6 +16,9 @@ import { Logo, NAV_LINKS, isCurrent } from "./siteNav";
  * dark ramp under it for contrast). Once the hero has scrolled up behind it,
  * its base fill fades in. The hero ends on the page's own colour, so that
  * change is never seen as a jump.
+ * The calculator's results (/tool): the same as the homepage, over their photo.
+ * The calculator's steps (/tool): only the logo, over the step's photo, and it
+ * scrolls away with it. No menu, so nothing competes with the form.
  * Every other page: sticky with the solid base fill and hairline, as before.
  *
  * ── Why the bar is opaque and unblurred when solid ────────────────────────
@@ -56,15 +60,30 @@ function heroIsBehindHeader() {
 
 export default function Header() {
   const pathname = usePathname();
-  const isHome = pathname === "/";
+  const toolScreen = useToolScreen();
+  const isTool = pathname === "/tool";
+  const hasHero = pathname === "/" || (isTool && toolScreen === "results");
   const pastHero = useSyncExternalStore(subscribe, heroIsBehindHeader, () => false);
-  const overPhoto = isHome && !pastHero;
+  const overPhoto = hasHero && !pastHero;
+
+  if (isTool && toolScreen === "steps") {
+    return (
+      <header id="site-header" className="absolute inset-x-0 top-0 z-50">
+        <div className="flex h-[var(--header-h)] items-center px-[var(--gutter)]">
+          <Link href="/" className="flex shrink-0 items-center">
+            <LogoMark className="lg:hidden" />
+            <Logo className="hidden lg:block" />
+          </Link>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header
       id="site-header"
       data-over-photo={overPhoto}
-      className={`${isHome ? "fixed inset-x-0" : "sticky"} top-0 z-50 w-full`}
+      className={`${hasHero ? "fixed inset-x-0" : "sticky"} top-0 z-50 w-full`}
     >
       {/* The fill. Faded rather than swapped, so the change reads as the page
           settling, not a bar appearing. */}

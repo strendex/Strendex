@@ -20,7 +20,7 @@ properties, and as first-touch `$initial_utm_*` person properties. Click IDs suc
 | # | Step | Event | Properties | Where |
 |---|------|-------|------------|-------|
 | 1 | "Test yourself" clicked | `home_cta_clicked` | `placement`: `hero` \| `header` \| `sticky` \| `final` | `components/home/CtaButton.tsx`, `components/HeaderTestButton.tsx` |
-| 2 | Calculator step completed | `calculator_step_completed` | `step`: 1–4 | `app/tool/page.tsx`. Steps 1–3 fire on Continue. Step 4 fires on "Get my score" once the inputs pass validation. |
+| 2 | Calculator step completed | `calculator_step_completed` | `step`: 1–3 | `app/tool/page.tsx`. Steps 1 (basics) and 2 (lifts) fire on Continue. Step 3 (run) fires on "Get my score" once the inputs pass validation. Before the redesign (December 2026) there was a fourth step, Review, and step 4 was "Get my score". |
 | 3 | Score submitted | `calculator_score_submitted` | `replayed`: boolean (an unchanged resubmission replayed the saved row) | `app/tool/page.tsx`, after POST /api/score saves the result |
 | 4 | Score shown | `athlete_review_result_viewed` *(existing)* | `score_band`, `archetype` | `app/tool/page.tsx`, once per saved result |
 | 5 | Blueprint card seen | `athlete_review_cta_viewed` *(existing)* | `variant`, `score_band`, `archetype`, `emphasized` | `components/AthleteReviewCTA.tsx` |
